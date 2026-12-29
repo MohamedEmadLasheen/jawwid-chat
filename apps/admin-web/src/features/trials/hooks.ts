@@ -37,6 +37,16 @@ export function useNewStudents() {
   return useQuery({ queryKey: trialKeys.newStudents, queryFn: trialsApi.newStudents, staleTime: 15_000, refetchInterval: 15_000 })
 }
 
+/** The New Students numbers. An empty `from`/`to` is the academy's current month; an empty `supervisorId` is every supervisor. */
+export function useNewStudentStats(from: string, to: string, supervisorId: string) {
+  return useQuery({
+    queryKey: trialKeys.newStudentStats(from, to, supervisorId),
+    queryFn: () => trialsApi.newStudentStats({ from, to, supervisorId, months: 12 }),
+    staleTime: 30_000,
+    placeholderData: (previous) => previous,
+  })
+}
+
 /** Every trial action can change the list, the free times and the New Students page: refresh all of them. */
 export function useTrialOp<TArgs>(fn: (args: TArgs) => Promise<unknown>) {
   const qc = useQueryClient()

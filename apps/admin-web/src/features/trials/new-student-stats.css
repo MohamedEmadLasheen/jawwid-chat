@@ -1,0 +1,57 @@
+/* The New Students numbers. Tokens only; logical properties only; one column on a phone. */
+
+.nss { container: nss / inline-size; margin-block-end: var(--space-4); }
+.nss__controls { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--line-2); }
+.nss__field { display: grid; gap: 4px; min-inline-size: 0; }
+.nss__dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.nss__dates .field__error { grid-column: 1 / -1; margin: 0; }
+.nss__body { display: grid; gap: var(--space-4); padding: var(--space-4); }
+.nss__body--stale { opacity: 0.5; transition: opacity 0.15s; }
+.nss__empty, .nss__hint { margin: var(--space-2) 0 0; font-size: var(--fs-sm); color: var(--ink-muted); }
+
+.nss-block { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.nss-block__title { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+details > .nss-block__title { cursor: pointer; min-block-size: var(--tap, 44px); display: flex; align-items: center; gap: var(--space-2); }
+
+/* This month: the two numbers stand side by side, even on a phone. */
+.nss-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.nss-tile { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2, var(--surface)); }
+.nss-tile__label { font-size: var(--fs-sm); color: var(--ink-muted); }
+.nss-tile__value { font-size: 32px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+.nss-tile__note { font-size: var(--fs-xs); color: var(--ink-muted); }
+
+.nss-scroll { overflow-x: auto; }
+.nss-table { inline-size: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums lining-nums; }
+.nss-table th, .nss-table td { padding: var(--space-2) var(--space-3); text-align: start; border-block-end: 1px solid var(--line-2); white-space: nowrap; }
+.nss-table thead th { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-muted); }
+.nss-table tbody th { font-weight: 600; }
+.nss-table__sub { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--ink-muted); white-space: normal; }
+.nss-table__diff th, .nss-table__diff td { font-weight: 700; border-block-end: 0; }
+
+.nss-chart { margin: 0; display: grid; gap: var(--space-2); }
+.nss-chart__scroll { overflow-x: auto; border: 1px solid var(--line-2); border-radius: 10px; padding-block: var(--space-2); }
+.nss-chart__svg { display: block; }
+.nss-chart__axis { stroke: var(--line-strong); stroke-width: 1; }
+.nss-chart__value { font-size: 11px; fill: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+.nss-chart__tick { font-size: 11px; fill: var(--ink-muted); }
+.nss-bar--families, .nss-swatch--families { fill: var(--accent); background: var(--accent); }
+.nss-bar--students, .nss-swatch--students { fill: var(--brand-gold, #dea854); background: var(--brand-gold, #dea854); }
+.nss-chart__legend { display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: var(--fs-sm); color: var(--ink-muted); }
+.nss-chart__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.nss-swatch { inline-size: 12px; block-size: 12px; border-radius: 3px; display: inline-block; }
+
+.nss-names__list, .nss-names__kids, .nss-unknown__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.nss-names__family { display: grid; gap: 2px; padding-block: var(--space-2); border-block-end: 1px solid var(--line-2); }
+.nss-names__kids { padding-inline-start: var(--space-4); gap: 2px; font-size: var(--fs-sm); }
+.nss-names__sup, .nss-names__meta { color: var(--ink-muted); font-size: var(--fs-sm); }
+.nss-unknown__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--line-2); }
+.nss-unknown { padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: 10px; }
+
+.nss__rule { font-size: var(--fs-sm); color: var(--ink-muted); }
+.nss__rule summary { cursor: pointer; min-block-size: var(--tap, 44px); display: flex; align-items: center; }
+.nss__rule ul { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-1, 4px); }
+
+@container nss (min-width: 720px) {
+  .nss__controls { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: end; }
+  .nss__dates { grid-column: 1 / -1; max-inline-size: 420px; }
+}

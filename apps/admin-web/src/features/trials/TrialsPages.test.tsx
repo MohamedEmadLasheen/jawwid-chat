@@ -6,6 +6,7 @@ import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import { destinationsFor, entriesOf } from '@/app/navigation'
+import { QUIET_STATS } from './newStudentStatsFixture'
 import type { NewStudentDto, TrialDto, TrialGroupContextDto } from './api'
 import { TrialCardDialog, TrialGroupBar } from './TrialCardDialog'
 import { chooseOption, optionsOf } from '@/test/select'
@@ -127,6 +128,7 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', fetchMock)
   tokenStore.set({ accessToken: 'access-1', refreshToken: 'refresh-1' })
+  on('GET', /\/trials\/new-students\/stats/, () => json(QUIET_STATS))
   on('GET', /\/trials(\?.*)?$/, () => json({ trials: TRIALS }))
   on('GET', /\/trials\/prospects$/, () =>
     json({ prospects: [{ id: 'p-9', displayName: 'Prospect Delta', level: null, note: null, learnerId: null, createdAt: '2026-10-19T09:00:00Z' }] }),

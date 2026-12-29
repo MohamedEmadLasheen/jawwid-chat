@@ -33,6 +33,7 @@ import { LessonLengthService } from './lesson-length.service';
 import { LessonReasonService } from './lesson-reason.service';
 import { LessonPanelService } from './lesson-panel.service';
 import { NewStudentEnrolmentService } from '../new-students/enrolment.service';
+import { NewStudentStatsService } from '../new-students/new-students-stats.service';
 import { FamilyIntakeService } from '../new-students/intake.service';
 import { SignupCodeIssuer } from '../new-students/signup-code-issuer';
 import { FIRST_LOGIN_MAILER, selectMailSender } from '../account-recovery/recovery-delivery';
@@ -68,6 +69,7 @@ import { ReportDigestService } from './report-digest.service';
     // PD-16: enrolling a new student. The file lives in src/new-students (it reads
     // the confined form); it is provided here, beside the scheduling it calls.
     NewStudentEnrolmentService,
+    NewStudentStatsService,
     // PD-42: entering families by hand (the intake from Jawwid Core), beside PD-16.
     FamilyIntakeService,
     SignupCodeIssuer,
