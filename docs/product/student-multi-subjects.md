@@ -42,3 +42,21 @@ Rule 3: payroll counts distinct learner per teacher; the teacher lookup reads su
 
 ## Migration slots (unconfirmed by the lead)
 20261229210000 (tables and columns), 20261229210100 (functions). Both additive; rollback files in `db/rollback/`.
+
+## Built so far
+Migration `20261229210000_chat_student_subjects.sql` (written, NOT yet run against a database). Owner, 2026-12-29: no commission for an added
+subject's packages for now: the added-subject packages live in `chat.subject_package`, which the payroll award query never reads.
+Decision: subject packages are a separate table (not a column on `learner_subscription`) so every existing balance, card, commission and
+old-app flow stays byte-identical; the cost is a second small ledger, kept to the same shape.
+
+## API contract (all new; nothing existing changes shape except optional fields)
+Subject id `null` = the primary subject. Permissions: Operations, Sales, super admin as for adding a package today; extra lessons as
+`chat.can_grant_subject_extra_lessons`.
+- `GET  /learners/:id/subjects` -> `[{id, isPrimary, course:{id,name}, teacher:{id,name}, supervisor:{id,name}|null, conversationId, package:{included,used,left,state:'open'|'closed'|'none'}, extrasLeft}]`
+- `POST /learners/:id/subjects {courseId, teacherId, supervisorId?, sameChat:boolean}` (`sameChat` only when teacher = the student's teacher: case B, links the student's chat; otherwise case A creates the subject's own student group chat with `conversation.subject_id`)
+- `PATCH /learner-subjects/:id {teacherId?, supervisorId?: uuid|null}` (teacher change re-points the subject's open lessons and slots only)
+- `POST /learner-subjects/:id/packages {lessons, planMonths?, startsOn?, note?}`
+- `POST /learner-subjects/:id/extra-lessons {lessons, reason}`
+- Existing schedule-slot and lesson-create endpoints take optional `subjectId`.
+- Lesson, schedule, report, remaining-counter and student-page payloads add optional `subject: {id|null, name} | null`, present only for a student who has added subjects (so an old student's payloads are unchanged).
+- `/me/billing`: the legacy one-row-per-child fields stay (primary subject only); new optional `packages: [{subjectId|null, subjectName, lessonsIncluded, lessonsUsed, lessonsLeft, state}]` per child.
