@@ -23,6 +23,7 @@ export class StudentSubjectsController {
 
   /** { courseId, teacherId, supervisorId?, sameChat? } */
   @Requires('subscriptions.manage')
+  @RequiresLegal()
   @Post('learners/:id/subjects')
   add(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.subjects.add(actorId, id, body ?? {});
@@ -30,6 +31,7 @@ export class StudentSubjectsController {
 
   /** { teacherId?, supervisorId?: uuid | null } */
   @Requires('subscriptions.manage')
+  @RequiresLegal()
   @Patch('learner-subjects/:id')
   patch(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.subjects.patch(actorId, id, body ?? {});
@@ -37,6 +39,7 @@ export class StudentSubjectsController {
 
   /** { lessons, planMonths?, startsOn?, note? } */
   @Requires('subscriptions.manage')
+  @RequiresLegal()
   @Post('learner-subjects/:id/packages')
   addPackage(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.subjects.addPackage(actorId, id, body ?? {});
