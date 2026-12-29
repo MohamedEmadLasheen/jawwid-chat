@@ -190,7 +190,7 @@ export class HiringApplicationService {
         FROM chat.teacher_application_file WHERE application_id = ${a.id}::uuid AND status = 'ready' ORDER BY created_at`;
     const tasks = await this.sentTasks(a.id);
     const current = messages.find((m) => m.stage === a.stage) ?? null;
-    const baseText = current?.body ?? renderStageMessage({ stage: a.stage, name: a.name, texts, prefix: HIRE_PREFIX, interviewAt: a.interview_at, timeZone: a.interview_time_zone, visibleReason: a.visible_reason });
+    const baseText = current?.body ?? renderStageMessage({ stage: a.stage, name: a.name, texts, prefix: HIRE_PREFIX, interviewAt: a.interview_at, timeZone: a.interview_time_zone, visibleReason: a.visible_reason, jobTitle: a.job_title, taskDue: a.task_due_at ? formatInterview(a.task_due_at, a.interview_time_zone ?? 'UTC') : null });
     const track = trackingUrl(a.token);
     const out = outgoingText({
       message: baseText, stage: a.stage, subject: null, texts, meetingLink: a.meeting_link, trackingUrl: track,
@@ -347,7 +347,7 @@ export class HiringApplicationService {
     }
 
     const texts = await loadTexts(this.prisma, g.org);
-    const messageBody = override ?? renderStageMessage({ stage: to, name: a.name, texts, prefix: HIRE_PREFIX, interviewAt, timeZone, visibleReason });
+    const messageBody = override ?? renderStageMessage({ stage: to, name: a.name, texts, prefix: HIRE_PREFIX, interviewAt, timeZone, visibleReason, jobTitle: a.job_title, taskDue: taskDueAt ? formatInterview(taskDueAt, timeZone ?? 'UTC') : null });
     const messageId = randomUUID();
     await this.prisma.$transaction(async (tx) => {
       const n = await tx.$executeRaw`

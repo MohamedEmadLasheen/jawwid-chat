@@ -46,6 +46,9 @@ export interface RenderInput {
   interviewAt?: Date | null;
   timeZone?: string | null;
   visibleReason?: string | null;
+  /** PD-96: {الوظيفة} (the job's title) and {التسليم} (the practical task's due date, formatted), staff hiring only. */
+  jobTitle?: string | null;
+  taskDue?: string | null;
 }
 
 export function renderStageMessage(input: RenderInput): string {
@@ -57,7 +60,10 @@ export function renderStageMessage(input: RenderInput): string {
   return template
     .replaceAll('{الاسم}', firstName(input.name))
     .replaceAll('{الموعد}', when)
-    .replaceAll('{الملاحظة}', note);
+    .replaceAll('{الملاحظة}', note)
+    .replaceAll('{الوظيفة}', input.jobTitle ?? '')
+    .replaceAll('{التسليم}', input.taskDue ?? '')
+    .trim();
 }
 
 /** The trial lesson instructions sent with the first interview: the subject's, the all-subjects one, and the dialect rule (not English). */

@@ -114,15 +114,23 @@ export const HIRING_TASK_SEEDS: Readonly<Record<string, string | null>> = {
     'ولي أمر حضر ابنه (7 سنوات) حصة تجريبية وأعجبته، ثم كتب لك: (الحصة ممتازة لكن السعر غالي، ولقيت أكاديمية أرخص. خليني أفكر.) المطلوب: 1. اكتب ردك عليه كما سترسله تمامًا. 2. سجّل مكالمة قصيرة في دقيقتين، كأنك تكلمه. 3. اكتب سؤالين تسألهما له لتفهم سبب تردده الحقيقي. 4. لم يرد عليك يومين، فاكتب رسالة المتابعة. لا تذم الأكاديمية الأخرى، ولا تعرض خصمًا من نفسك، ولا تضغط عليه.',
   'teachers-supervisor':
     'حضرت حصة قرآن لطفل عمره 6 سنوات، ولاحظت: بدأت متأخرة 7 دقائق، والمعلم صوته جميل وتصحيحه دقيق، لكنه تكلم أغلب الوقت، والطفل فقد تركيزه بعد 10 دقائق، وانتهت الحصة دون مراجعة أو تشجيع. المطلوب: 1. اكتب نقطتي قوة، وأهم 3 ملاحظات بالترتيب. 2. اكتب رسالتك للمعلم، صادقة ولطيفة وتحفظ كرامته. 3. اقترح نشاطًا أو لعبة تعيد تركيز الطفل. 4. ماذا تفعل لو تكرر التأخير؟',
-  // ---- SEED SLOTS: the owner's 8 other task texts arrive in his next message. Do not invent them.
-  'content-creator': null,
-  designer: null,
-  'motion-graphics': null,
-  'voice-over': null,
-  'video-editing': null,
-  'media-buying': null,
-  accounts: null,
-  programming: null,
+  // ---- the owner's other 8 task texts (his second message, 2026-12-29), verbatim.
+  'content-creator':
+    'اكتب سكريبت ريل مدته 30 ثانية يقنع أمًا في الخليج بحصة تجريبية لابنها، ومعه 3 بدايات مختلفة لأول 3 ثوانٍ، ونص البوست.',
+  'designer':
+    'صمم بوست واحدًا لحصة تجريبية في القرآن للأطفال بمقاسي 1080×1350 و1080×1920، واكتب في 3 أسطر سبب اختيارك للألوان والخط.',
+  'motion-graphics':
+    'حرّك جملة (رحلة طفلك مع القرآن تبدأ من هنا) في 8 إلى 10 ثوانٍ بمقاس الموبايل، وأرسل الفيديو وصورة من ملف العمل.',
+  'voice-over':
+    'سجّل هذا النص مرتين، مرة بالفصحى ومرة باللهجة الخليجية: (كل طفل يستحق معلمًا يحبه ويصبر عليه. في جَوِّد، نبدأ مع طفلك خطوة بخطوة.) بدون موسيقى.',
+  'video-editing':
+    'اختر فيديو من تصويرك مدته دقيقة أو أكثر، وحوّله لريل 30 ثانية فيه بداية قوية وترجمة مكتوبة، وأرسل الأصل والنتيجة.',
+  'media-buying':
+    'معك ميزانية افتراضية 1000 دولار لشهر، والهدف حجز حصص تجريبية من السعودية. اكتب تقسيم الميزانية والجمهور والإعلانات، ومتى توقف إعلانًا ومتى تزود ميزانيته، وأهم 3 أرقام تتابعها.',
+  'accounts':
+    'إيراد الشهر 50,000، ورواتب المعلمين 22,000، ورواتب الموظفين 9,000، والإعلانات 8,000، واسترداد لأولياء أمور 1,500. كتب زميلك أن الصافي 11,000. احسب الصافي الصحيح، ووضّح الخطأ، واكتب 3 أشياء تراجعها قبل اعتماد أي كشف رواتب.',
+  'programming':
+    'ولي أمر ضغط زر الحجز مرتين فسُجلت له حصتان. اشرح السبب المحتمل، واكتب حلًا يمنع التكرار بأي لغة تختارها، وكيف تختبره، واشرح المشكلة في 3 أسطر لشخص غير مبرمج.',
 };
 
 export function taskBody(text: string): string {
@@ -132,24 +140,24 @@ export function taskBody(text: string): string {
 // ----------------------------------------------------------------------------------- the messages of the stages
 /**
  * One warm message per stage ({الاسم} first name, {الموعد} the interview time, {الملاحظة}/{السبب} a visible rejection reason).
- * `null` is a SEED SLOT: the owner's 8 stage messages arrive in his next message. Until a slot is filled the stage has no
+ * `null` is a SEED SLOT: the owner's stage messages are filled below (2026-12-29). A slot that is ever null again the stage has no
  * automatic text: the staff member writes the message before sending (the screen says so) and nothing empty is e-mailed.
  */
 export const HIRING_TEXT_SEEDS: Readonly<Record<string, string | null>> = {
-  'hire.stage.received': null,
-  'hire.stage.first_interview': null,
-  'hire.stage.second_interview': null,
-  'hire.stage.training': null,
-  'hire.stage.management_meeting': null,
-  'hire.stage.probation': null,
-  'hire.stage.contract': null,
-  'hire.stage.rejected': null,
+  'hire.stage.received': 'أهلًا {الاسم}، وصلنا طلبك لوظيفة {الوظيفة} في جَوِّد، وسعدنا باهتمامك. سنراجعه بعناية، وتقدر تتابع كل خطوة من هذا اللينك.',
+  'hire.stage.first_interview': 'أهلًا {الاسم}، أعجبنا طلبك ويسعدنا أن نتعرف عليك. موعد المقابلة {الموعد}، ومرفق مهمة عملية قصيرة تسلمها قبل {التسليم}. خذ راحتك وأرنا أسلوبك.',
+  'hire.stage.second_interview': 'أهلًا {الاسم}، سعدنا بحديثنا معك ونحب أن نكمله. موعد المقابلة الثانية {الموعد}.',
+  'hire.stage.training': 'أهلًا {الاسم}، خطوة جميلة. تبدأ معنا التدريب يوم {الموعد}، وفريقنا بجانبك في كل سؤال.',
+  'hire.stage.management_meeting': 'أهلًا {الاسم}، وصلت لخطوة مميزة. يسعد إدارة جَوِّد أن تلتقي بك شخصيًا {الموعد}، لنتعارف ونسمع منك.',
+  'hire.stage.probation': 'أهلًا بك في فريق جَوِّد يا {الاسم}. تبدأ العمل يوم {الموعد}، وهذه فترة نتعرف فيها على بعضنا أكثر، ونحن معك خطوة بخطوة.',
+  'hire.stage.contract': 'مبارك يا {الاسم}، أصبحت رسميًا من عائلة جَوِّد. سعداء بك، ونرسل لك تفاصيل العقد.',
+  'hire.stage.rejected': 'أهلًا {الاسم}، شكرًا على وقتك وجهدك معنا. لن نكمل معك هذه المرة، ونتمنى لك كل التوفيق، ويسعدنا تقديمك مرة أخرى مستقبلًا.\n{الملاحظة}',
   // The optional paragraph a visible rejection reason adds ({السبب}); also a slot.
-  'hire.stage.rejected.note': null,
+  'hire.stage.rejected.note': 'ملاحظة قد تفيدك: {السبب}.',
 };
 
 /** Bump when a slot above is filled, so organizations seeded earlier pick the new text up (insert-if-missing, never overwrite). */
-export const HIRING_SEED_VERSION = 1;
+export const HIRING_SEED_VERSION = 2;
 export const SEED_MARKER_KEY = `hire.seed.v${HIRING_SEED_VERSION}`;
 
 /** The saved texts the staff screen lists (key, label, placeholders). */
