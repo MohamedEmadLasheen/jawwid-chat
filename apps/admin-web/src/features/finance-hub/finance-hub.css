@@ -159,3 +159,14 @@
 .am-tick input { width: 22px; height: 22px; }
 .am-choice { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .am-choice .btn { min-height: 44px; flex: 1 1 auto; }
+
+/* The teacher's students at a glance: five big tappable numbers, wrapping on a phone. */
+.am-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0; }
+.am-stat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; min-height: 56px; padding: 0.4rem; border: 1px solid var(--border, #d8d3c8); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; font: inherit; color: inherit; }
+.am-stat strong { font-size: 1.35rem; line-height: 1.1; }
+.am-stat span { font-size: 0.85rem; }
+.am-stat--on { border-color: var(--primary, #1a5566); box-shadow: 0 0 0 2px var(--primary, #1a5566) inset; }
+.am-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+.am-bulk .btn { min-height: 44px; }
+.am-row { flex-wrap: wrap; }
+.am-row .am-choice .btn { min-height: 44px; }

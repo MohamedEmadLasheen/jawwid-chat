@@ -16,6 +16,7 @@ import { recordSignInEmail, seedFromEnrolment } from '../parent-profile/parent-r
 import { occasionDatesOf, writeOccasionDates } from '../occasions/occasion-dates';
 import { contactKeyHash } from './contact-key';
 import { courseNamed, minuteOf } from './enrolment.service';
+import { writeArabMark } from '../student-arab-mark/arab-mark-write';
 import {
   foldName,
   parseAddChildren,
@@ -959,6 +960,8 @@ export class FamilyIntakeService {
           after: { supervisorId }, reason: 'entered by hand (PD-42)',
         });
       }
+      // The Arab / non-Arab choice of the form is the student's one Arab mark (what the teacher's summary and the hourly tier read).
+      if (child.isArab !== null) await writeArabMark(tx, this.audit, { orgId: s.org, staffId: s.actor.actorId }, id, child.isArab, 'chosen when the student was added');
       const courseId = child.course ? await courseNamed(tx, this.audit, s.org, s.actor.actorId, child.course, 'course named when a family was entered') : null;
       if (courseId || child.age !== null || child.birthDate) {
         await tx.learnerEnrollment.create({
