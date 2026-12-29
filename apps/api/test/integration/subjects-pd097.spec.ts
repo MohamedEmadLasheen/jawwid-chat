@@ -355,3 +355,24 @@ describe('PD-97 teacher pay counts a student once for the teacher of an added su
     expect(both[0]!.days).toBeLessThanOrEqual(31);
   });
 });
+
+describe('PD-97 deleting a family completely (PD-73) that has added subjects', () => {
+  it('chat.account_purge removes the subjects, their packages, lessons and own chat with the family', async () => {
+    const s = await student();
+    const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id });
+    const sub = (added.json as any[]).find((x) => !x.isPrimary);
+    expect((await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 3, startsOn: addDays(today(), -6) })).status).toBe(201);
+    await lessonOf(s.child.id, other.id, sub.id);
+    const contact = await g.prisma.contact.findFirst({ where: { familyId: s.f.id } });
+    const out = (await g.prisma.$queryRawUnsafe<Array<{ r: { deleted: boolean } }>>(
+      `select chat.account_purge($1::uuid, $2::uuid, 'test account') as r`, contact!.accountId, m.superAdmin.id,
+    ))[0]!.r;
+    expect(out.deleted).toBe(true);
+    const n = async (q: string) => Number((await g.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(q))[0]!.n);
+    expect(await n(`select count(*) n from chat.learner_subject where learner_id = '${s.child.id}'`)).toBe(0);
+    expect(await n(`select count(*) n from chat.subject_package where learner_id = '${s.child.id}'`)).toBe(0);
+    expect(await n(`select count(*) n from chat.lesson where learner_id = '${s.child.id}'`)).toBe(0);
+    expect(await n(`select count(*) n from chat.conversation where subject_id = '${sub.id}'`)).toBe(0);
+  });
+});
