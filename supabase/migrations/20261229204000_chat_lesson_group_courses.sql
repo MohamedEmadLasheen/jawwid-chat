@@ -55,6 +55,20 @@ $$;
 revoke all on function chat.group_lesson_teacher_ok(uuid, uuid, uuid) from public;
 grant execute on function chat.group_lesson_teacher_ok(uuid, uuid, uuid) to chat_app;
 
+
+-- 5. Every supervisor of a group: the first one (lesson_group.supervisor_id) and the live extras.
+create or replace function chat.lesson_group_supervisor_ids(p_group uuid)
+returns uuid[]
+language sql stable security definer set search_path = chat, pg_temp
+as $$
+  select coalesce(array_agg(x), '{}'::uuid[]) from (
+    select g.supervisor_id as x from chat.lesson_group g where g.id = p_group
+    union
+    select e.staff_id from chat.lesson_group_supervisor e where e.group_id = p_group and e.removed_at is null) t;
+$$;
+revoke all on function chat.lesson_group_supervisor_ids(uuid) from public;
+grant execute on function chat.lesson_group_supervisor_ids(uuid) to chat_app;
+
 create or replace function chat.guard_lesson()
 returns trigger
 language plpgsql

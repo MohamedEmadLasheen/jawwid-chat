@@ -333,6 +333,7 @@ end;
 $$;
 
 drop function if exists chat.group_lesson_teacher_ok(uuid, uuid, uuid);
+drop function if exists chat.lesson_group_supervisor_ids(uuid);
 alter table chat.lesson_group_pay drop column if exists teacher_id;
 alter table chat.lesson_group drop column if exists supervisor_responsibility;
 alter table chat.lesson_group_slot drop column if exists subject_id;

@@ -3851,6 +3851,8 @@ model LessonGroup {
   lessonsTotal   Int?      @map("lessons_total")
   /// none | private | group
   trialMode      String    @default("none") @map("trial_mode")
+  /// A written note of what the first supervisor is responsible for (a note, not a permission).
+  supervisorResponsibility String? @map("supervisor_responsibility")
   closedAt       DateTime? @map("closed_at") @db.Timestamptz
   createdBy      String    @map("created_by") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -3897,10 +3899,44 @@ model LessonGroupSlot {
   timezone        String
   validFrom       DateTime  @map("valid_from") @db.Date
   validTo         DateTime? @map("valid_to") @db.Date
+  /// An extra subject of the course; null = the group's first subject.
+  subjectId       String?   @map("subject_id") @db.Uuid
   createdBy       String    @map("created_by") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   @@map("lesson_group_slot")
+  @@schema("chat")
+}
+
+/// An EXTRA subject of a course (its own teacher and weekly times). The group's own subject/teacher are the first subject.
+model LessonGroupSubject {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  groupId        String    @map("group_id") @db.Uuid
+  subject        String
+  teacherId      String    @map("teacher_id") @db.Uuid
+  position       Int       @default(1)
+  removedAt      DateTime? @map("removed_at") @db.Timestamptz
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("lesson_group_subject")
+  @@schema("chat")
+}
+
+/// An EXTRA supervisor of a group, with a written note of what they are responsible for.
+model LessonGroupSupervisor {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  groupId        String    @map("group_id") @db.Uuid
+  staffId        String    @map("staff_id") @db.Uuid
+  responsibility String?
+  position       Int       @default(1)
+  removedAt      DateTime? @map("removed_at") @db.Timestamptz
+  addedBy        String    @map("added_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("lesson_group_supervisor")
   @@schema("chat")
 }
 
@@ -3913,6 +3949,8 @@ model LessonGroupPay {
   hourlyRate     Decimal  @map("hourly_rate") @db.Decimal(12, 2)
   currency       String
   effectiveFrom  DateTime @map("effective_from") @db.Date
+  /// The teacher this rate is for; null = the whole group's rate.
+  teacherId      String?  @map("teacher_id") @db.Uuid
   createdBy      String   @map("created_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 

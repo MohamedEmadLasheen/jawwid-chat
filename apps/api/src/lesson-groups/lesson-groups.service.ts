@@ -69,6 +69,7 @@ interface GroupRow {
   ends_on: string | null;
   lessons_total: number | null;
   trial_mode: string;
+  supervisor_responsibility: string | null;
   closed_at: Date | null;
 }
 
@@ -149,7 +150,7 @@ export class LessonGroupsService {
     const [g] = await db.$queryRaw<GroupRow[]>`
       SELECT id::text, organization_id::text, kind, name, subject, teacher_id::text, supervisor_id::text, max_students,
              price_minor::text, currency, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on,
-             lessons_total, trial_mode, closed_at
+             lessons_total, trial_mode, supervisor_responsibility, closed_at
         FROM chat.lesson_group WHERE id = ${id.toLowerCase()}::uuid AND organization_id = ${orgId}::uuid`;
     if (!g) throw notFound(MSG.groupNotFound);
     return g;
@@ -159,7 +160,12 @@ export class LessonGroupsService {
   private async readableGroup(actorId: string, id: string): Promise<{ who: Who; group: GroupRow }> {
     const who = await this.who(actorId);
     const group = await this.loadGroup(who.orgId, id);
-    if (!who.manager && group.supervisor_id !== who.actor.actorId) throw denied(MSG.notYourGroup);
+    if (!who.manager) {
+      // Every supervisor of the group (the first and the extras) may read it; the responsibility note is a note, not a permission.
+      const [r] = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`
+        SELECT (${who.actor.actorId}::uuid = ANY (chat.lesson_group_supervisor_ids(${group.id}::uuid))) AS ok`;
+      if (r?.ok !== true) throw denied(MSG.notYourGroup);
+    }
     return { who, group };
   }
 
@@ -180,7 +186,11 @@ export class LessonGroupsService {
     const name = text(body.name, 120, MSG.nameRequired);
     const subject = text(body.subject, 120, MSG.subjectRequired);
     const teacherId = uuid(body.teacherId, 'teacherId');
-    const supervisorId = uuid(body.supervisorId, 'supervisorId');
+    // Several supervisors: `supervisors: [{staffId, responsibility}]`, the first one is the group's own supervisor. The old
+    // `supervisorId` still works alone.
+    const sups = body.supervisors === undefined ? null : parseSupervisors(body.supervisors);
+    const supervisorId = sups ? (sups[0] as SupervisorInput).staffId : uuid(body.supervisorId, 'supervisorId');
+    const extraSubjects = body.subjects === undefined ? [] : parseSubjects(body.subjects);
     const price = money(body.priceMinor);
     const max = maxField(body.maxStudents);
     const currency = body.currency === undefined ? 'EGP' : typeof body.currency === 'string' && /^[A-Z]{3}$/.test(body.currency) ? body.currency : (() => { throw invalid('العملة غير صحيحة'); })();
@@ -215,13 +225,16 @@ export class LessonGroupsService {
                 ${w.actor.actorId}::uuid)
         RETURNING id::text`;
       const gid = (row as { id: string }).id;
+      if (sups?.[0]?.responsibility) await tx.$executeRaw`UPDATE chat.lesson_group SET supervisor_responsibility = ${sups[0].responsibility} WHERE id = ${gid}::uuid`;
+      if (sups && sups.length > 1) await this.setExtraSupervisors(tx, w, gid, sups.slice(1));
       if (slots.length > 0) await this.replaceSlots(tx, w, gid, teacherId, slots, await this.dayOf(tx));
+      for (const sj of extraSubjects) await this.addSubjectIn(tx, w, gid, sj);
       await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.created', entity: 'lesson_group', entityId: gid, after: { kind, name, subject, teacherId, supervisorId, priceMinor: price, maxStudents: max }, reason: 'lesson group created' });
       return gid;
     });
     await this.syncChat(id, w.actor);
     // The weekly times become lessons now, not at the next sweep: the block must be on the schedule when the group is created.
-    if (slots.length > 0) await this.materializeBestEffort();
+    if (slots.length > 0 || extraSubjects.some((x) => x.slots.length > 0)) await this.materializeBestEffort();
     return this.detailFor(w, await this.loadGroup(w.orgId, id));
   }
 
@@ -243,8 +256,9 @@ export class LessonGroupsService {
         JOIN chat.staff s ON s.id = g.supervisor_id
        WHERE g.organization_id = ${w.orgId}::uuid
          AND (${status} = 'all' OR (${status} = 'open' AND g.closed_at IS NULL) OR (${status} = 'closed' AND g.closed_at IS NOT NULL))
-         AND (${teacherId}::uuid IS NULL OR g.teacher_id = ${teacherId}::uuid)
-         AND (${mine}::uuid IS NULL OR g.supervisor_id = ${mine}::uuid)
+         AND (${teacherId}::uuid IS NULL OR g.teacher_id = ${teacherId}::uuid
+              OR EXISTS (SELECT 1 FROM chat.lesson_group_subject x WHERE x.group_id = g.id AND x.removed_at IS NULL AND x.teacher_id = ${teacherId}::uuid))
+         AND (${mine}::uuid IS NULL OR ${mine}::uuid = ANY (chat.lesson_group_supervisor_ids(g.id)))
        ORDER BY g.created_at DESC LIMIT 500`;
     return {
       groups: rows.map((r) => ({
@@ -266,6 +280,7 @@ export class LessonGroupsService {
     const [sup] = await this.prisma.$queryRaw<Array<{ name: string }>>`SELECT name FROM chat.staff WHERE id = ${g.supervisor_id}::uuid`;
     const members = await this.members(g.id);
     const slots = await this.slotsOf(g.id);
+    const { subjects, supervisors } = await this.courseParts(g, teacher?.name ?? '', sup?.name ?? '');
     return {
       id: g.id, kind: g.kind, name: g.name, subject: g.subject,
       teacher: { id: g.teacher_id, name: teacher?.name ?? '' }, supervisor: { id: g.supervisor_id, name: sup?.name ?? '' },
@@ -273,6 +288,7 @@ export class LessonGroupsService {
       startsOn: g.starts_on, endsOn: g.ends_on, lessonsTotal: g.lessons_total, trialMode: g.trial_mode,
       closed: g.closed_at !== null, studentCount: members.length, canManage: who.manager,
       slots,
+      subjects, supervisors,
       members: members.map((m) => ({
         memberId: m.id, learnerId: m.learner_id, name: m.name, priceMinor: Number(m.price_minor), priceKind: m.price_kind,
         joinedOn: m.joined_on, renewalOn: m.renewal_on, lessonsLeft: m.lessons_left,
@@ -290,11 +306,36 @@ export class LessonGroupsService {
        WHERE m.group_id = ${groupId}::uuid AND m.left_on IS NULL ORDER BY l.name, m.id`;
   }
 
-  private async slotsOf(groupId: string, db: Pick<Tx, '$queryRaw'> = this.prisma) {
-    const rows = await db.$queryRaw<Array<{ id: string; weekday: number; start_minute: number; duration_minutes: number; timezone: string; valid_from: string }>>`
-      SELECT id::text, weekday::int, start_minute, duration_minutes, timezone, to_char(valid_from, 'YYYY-MM-DD') AS valid_from
-        FROM chat.lesson_group_slot WHERE group_id = ${groupId}::uuid AND valid_to IS NULL ORDER BY weekday, start_minute`;
-    return rows.map((r) => ({ id: r.id, weekday: r.weekday, startMinute: r.start_minute, durationMinutes: r.duration_minutes, timezone: r.timezone, validFrom: r.valid_from }));
+  /** The weekly times of the group's FIRST subject by default (what old clients read); `all` adds every extra subject's times. */
+  private async slotsOf(groupId: string, db: Pick<Tx, '$queryRaw'> = this.prisma, all = false) {
+    const rows = await db.$queryRaw<Array<{ id: string; weekday: number; start_minute: number; duration_minutes: number; timezone: string; valid_from: string; subject_id: string | null }>>`
+      SELECT id::text, weekday::int, start_minute, duration_minutes, timezone, to_char(valid_from, 'YYYY-MM-DD') AS valid_from, subject_id::text
+        FROM chat.lesson_group_slot WHERE group_id = ${groupId}::uuid AND valid_to IS NULL AND (${all}::boolean OR subject_id IS NULL)
+       ORDER BY weekday, start_minute`;
+    return rows.map((r) => ({ id: r.id, weekday: r.weekday, startMinute: r.start_minute, durationMinutes: r.duration_minutes, timezone: r.timezone, validFrom: r.valid_from, subjectId: r.subject_id }));
+  }
+
+  /** The subjects (the first one is the group's own) and the supervisors (the first one is the group's own) with their notes. */
+  private async courseParts(g: GroupRow, teacherName: string, supName: string, db: Pick<Tx, '$queryRaw'> = this.prisma) {
+    const extra = await db.$queryRaw<Array<{ id: string; subject: string; teacher_id: string; teacher_name: string }>>`
+      SELECT x.id::text, x.subject, x.teacher_id::text, t.name AS teacher_name
+        FROM chat.lesson_group_subject x JOIN chat.teacher t ON t.id = x.teacher_id
+       WHERE x.group_id = ${g.id}::uuid AND x.removed_at IS NULL ORDER BY x.position, x.created_at`;
+    const slots = await this.slotsOf(g.id, db, true);
+    const times = (sid: string | null) => slots.filter((x) => x.subjectId === sid).map((x) => ({ id: x.id, weekday: x.weekday, startMinute: x.startMinute, durationMinutes: x.durationMinutes, timezone: x.timezone, validFrom: x.validFrom }));
+    const subjects = [
+      { id: null as string | null, subject: g.subject, teacher: { id: g.teacher_id, name: teacherName }, primary: true, slots: times(null) },
+      ...extra.map((e) => ({ id: e.id as string | null, subject: e.subject, teacher: { id: e.teacher_id, name: e.teacher_name }, primary: false, slots: times(e.id) })),
+    ];
+    const more = await db.$queryRaw<Array<{ staff_id: string; name: string; responsibility: string | null }>>`
+      SELECT x.staff_id::text, s.name, x.responsibility
+        FROM chat.lesson_group_supervisor x JOIN chat.staff s ON s.id = x.staff_id
+       WHERE x.group_id = ${g.id}::uuid AND x.removed_at IS NULL ORDER BY x.position, x.created_at`;
+    const supervisors = [
+      { staffId: g.supervisor_id, name: supName, responsibility: g.supervisor_responsibility, primary: true },
+      ...more.map((m) => ({ staffId: m.staff_id, name: m.name, responsibility: m.responsibility, primary: false })),
+    ];
+    return { subjects, supervisors };
   }
 
   private async dayOf(db: Pick<Tx, '$queryRaw'>): Promise<string> {
@@ -315,6 +356,10 @@ export class LessonGroupsService {
     }
     let supervisorId: string | null = null;
     if ('supervisorId' in body) supervisorId = uuid(body.supervisorId, 'supervisorId');
+    // `supervisors: [{staffId, responsibility}]` replaces the whole list; the first one is the group's own supervisor.
+    const sups = 'supervisors' in body ? parseSupervisors(body.supervisors) : null;
+    if (sups) supervisorId = (sups[0] as SupervisorInput).staffId;
+    const newSubject = 'subject' in body ? text(body.subject, 120, MSG.subjectRequired) : null;
     let newTeacherId: string | null = null;
     if ('teacherId' in body) {
       const t = uuid(body.teacherId, 'teacherId');
@@ -331,6 +376,11 @@ export class LessonGroupsService {
         if (!sup[0]) throw invalid(MSG.supervisorNotFound);
         await tx.$executeRaw`UPDATE chat.lesson_group SET supervisor_id = ${supervisorId}::uuid, updated_at = now() WHERE id = ${g.id}::uuid`;
       }
+      if (sups) {
+        await tx.$executeRaw`UPDATE chat.lesson_group SET supervisor_responsibility = ${sups[0]?.responsibility ?? null}, updated_at = now() WHERE id = ${g.id}::uuid`;
+        await this.setExtraSupervisors(tx, w, g.id, sups.slice(1));
+      }
+      if (newSubject !== null) await tx.$executeRaw`UPDATE chat.lesson_group SET subject = ${newSubject}, updated_at = now() WHERE id = ${g.id}::uuid`;
       for (const [col, val] of sets) {
         if (col === 'name') await tx.$executeRaw`UPDATE chat.lesson_group SET name = ${val as string}, updated_at = now() WHERE id = ${g.id}::uuid`;
         else if (col === 'max_students') {
@@ -359,16 +409,18 @@ export class LessonGroupsService {
       SELECT id::text FROM chat.teacher WHERE id = ${teacherId}::uuid AND organization_id = ${w.orgId}::uuid AND is_active AND left_at IS NULL`;
     if (!t[0]) throw invalid('المعلم غير موجود أو غير نشط.');
     const slots = await tx.$queryRaw<Array<{ weekday: number; start_minute: number; duration_minutes: number }>>`
-      SELECT weekday::int, start_minute::int, duration_minutes::int FROM chat.lesson_group_slot WHERE group_id = ${g.id}::uuid AND valid_to IS NULL`;
+      SELECT weekday::int, start_minute::int, duration_minutes::int FROM chat.lesson_group_slot WHERE group_id = ${g.id}::uuid AND valid_to IS NULL AND subject_id IS NULL`;
     const [z] = await tx.$queryRaw<Array<{ tz: string | null }>>`SELECT chat.teacher_zone(${teacherId}::uuid) AS tz`;
     const learners = (await this.members(g.id, tx)).map((m) => m.learner_id);
     await this.assertFree(tx, g.id, teacherId, learners,
       slots.map((s) => ({ weekday: s.weekday, startMinute: s.start_minute, durationMinutes: s.duration_minutes })), z?.tz ?? 'Africa/Cairo');
     await tx.$executeRaw`UPDATE chat.lesson_group SET teacher_id = ${teacherId}::uuid, updated_at = now() WHERE id = ${g.id}::uuid`;
+    // Only the lessons of the group's FIRST subject follow: an extra subject keeps its own teacher.
+    const own = await tx.$queryRaw<Array<{ id: string }>>`SELECT id::text FROM chat.lesson_group_slot WHERE group_id = ${g.id}::uuid AND subject_id IS NULL`;
     await new LessonWriter(this.prisma).updateMany(
       tx,
       'moved',
-      { groupId: g.id, outcome: null, startsAt: { gt: new Date() } },
+      { groupId: g.id, outcome: null, startsAt: { gt: new Date() }, groupSlotId: { in: own.map((o) => o.id) } },
       { teacherId },
     );
     await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.teacher_changed', entity: 'lesson_group', entityId: g.id, before: { teacherId: g.teacher_id }, after: { teacherId }, reason: 'lesson group handed to another teacher' });
@@ -382,22 +434,25 @@ export class LessonGroupsService {
     const w = await this.requireManager(actorId);
     const g = await this.loadGroup(w.orgId, id);
     const slots = parseSlots(body.slots);
+    const subjectId = body.subjectId === undefined || body.subjectId === null ? null : uuid(body.subjectId, 'subjectId');
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM chat.lesson_group WHERE id = ${g.id}::uuid FOR UPDATE`;
-      await this.replaceSlots(tx, w, g.id, g.teacher_id, slots, await this.dayOf(tx));
+      const teacher = subjectId ? await this.subjectOf(tx, g.id, subjectId) : { teacher_id: g.teacher_id };
+      await this.replaceSlots(tx, w, g.id, teacher.teacher_id, slots, await this.dayOf(tx), subjectId);
       await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.slots_set', entity: 'lesson_group', entityId: g.id, after: { slots }, reason: 'group weekly times replaced' });
     });
     await this.materializeBestEffort();
-    return { slots: await this.slotsOf(g.id) };
+    return { slots: (await this.slotsOf(g.id, this.prisma, true)).filter((x) => x.subjectId === subjectId), subjectId };
   }
 
-  private async replaceSlots(tx: Tx, w: Who, groupId: string, teacherId: string, slots: SlotTime[], from: string) {
+  private async replaceSlots(tx: Tx, w: Who, groupId: string, teacherId: string, slots: SlotTime[], from: string, subjectId: string | null = null) {
     const [z] = await tx.$queryRaw<Array<{ tz: string | null }>>`SELECT chat.teacher_zone(${teacherId}::uuid) AS tz`;
     const tz = z?.tz ?? 'Africa/Cairo';
     const learners = (await this.members(groupId, tx)).map((m) => m.learner_id);
     await this.assertFree(tx, groupId, teacherId, learners, slots, tz);
+    await this.assertNoClashInside(tx, groupId, subjectId, slots, tz);
     const ended = await tx.$queryRaw<Array<{ id: string }>>`
-      UPDATE chat.lesson_group_slot SET valid_to = greatest(valid_from, ${from}::date) WHERE group_id = ${groupId}::uuid AND valid_to IS NULL RETURNING id::text`;
+      UPDATE chat.lesson_group_slot SET valid_to = greatest(valid_from, ${from}::date) WHERE group_id = ${groupId}::uuid AND valid_to IS NULL AND subject_id IS NOT DISTINCT FROM ${subjectId}::uuid RETURNING id::text`;
     // Open future lessons of the times that ended are moved away (never deleted), exactly as private schedule changes do.
     if (ended.length > 0) {
       // PD-46: every write of chat.lesson goes through LessonWriter, which announces each moved lesson.
@@ -410,8 +465,8 @@ export class LessonGroupsService {
     }
     for (const s of slots) {
       await tx.$executeRaw`
-        INSERT INTO chat.lesson_group_slot (organization_id, group_id, weekday, start_minute, duration_minutes, timezone, valid_from, created_by)
-        VALUES (${w.orgId}::uuid, ${groupId}::uuid, ${s.weekday}::smallint, ${s.startMinute}::int, ${s.durationMinutes}::int, ${tz}, ${from}::date, ${w.actor.actorId}::uuid)`;
+        INSERT INTO chat.lesson_group_slot (organization_id, group_id, weekday, start_minute, duration_minutes, timezone, valid_from, subject_id, created_by)
+        VALUES (${w.orgId}::uuid, ${groupId}::uuid, ${s.weekday}::smallint, ${s.startMinute}::int, ${s.durationMinutes}::int, ${tz}, ${from}::date, ${subjectId}::uuid, ${w.actor.actorId}::uuid)`;
     }
   }
 
@@ -425,7 +480,8 @@ export class LessonGroupsService {
       UNION ALL
       SELECT 'teacher', s.weekday::int, s.start_minute, s.duration_minutes, s.timezone
         FROM chat.lesson_group_slot s JOIN chat.lesson_group g ON g.id = s.group_id AND g.closed_at IS NULL
-       WHERE g.teacher_id = ${teacherId}::uuid AND g.id <> ${groupId}::uuid AND s.valid_to IS NULL
+        LEFT JOIN chat.lesson_group_subject sb ON sb.id = s.subject_id
+       WHERE coalesce(sb.teacher_id, g.teacher_id) = ${teacherId}::uuid AND g.id <> ${groupId}::uuid AND s.valid_to IS NULL
       UNION ALL
       SELECT 'student', s.weekday::int, s.start_minute, s.duration_minutes, s.timezone
         FROM chat.learner_schedule_slot s WHERE s.learner_id = ANY(${learnerIds}::uuid[]) AND (s.valid_to IS NULL OR s.valid_to >= current_date)
@@ -480,7 +536,7 @@ export class LessonGroupsService {
   }
 
   private async preview(db: Pick<Tx, '$queryRaw'>, g: GroupRow, memberPrice: number, joinOn: string, renewalOn: string | null): Promise<JoinPreview> {
-    const slots = (await this.slotsOf(g.id, db)).map((s) => ({ weekday: s.weekday, startMinute: s.startMinute, durationMinutes: s.durationMinutes }));
+    const slots = (await this.slotsOf(g.id, db, true)).map((s) => ({ weekday: s.weekday, startMinute: s.startMinute, durationMinutes: s.durationMinutes }));
     let done = 0;
     if (g.kind === 'course') {
       const [d] = await db.$queryRaw<Array<{ n: number }>>`
@@ -598,6 +654,146 @@ export class LessonGroupsService {
       UPDATE chat.lesson_group_member SET renewal_on = ${body.renewalOn}::date WHERE group_id = ${g.id}::uuid AND learner_id = ${uuid(learnerId, 'learnerId')}::uuid AND left_on IS NULL`;
     if (n === 0) throw notFound(MSG.notMember);
     return this.get(actorId, g.id);
+  }
+
+  // ------------------------------------------------------------------
+  // Courses with several subjects, and several supervisors (PD-94)
+  // ------------------------------------------------------------------
+
+  private async subjectOf(db: Pick<Tx, '$queryRaw'>, groupId: string, subjectId: string) {
+    const [x] = await db.$queryRaw<Array<{ id: string; subject: string; teacher_id: string }>>`
+      SELECT id::text, subject, teacher_id::text FROM chat.lesson_group_subject WHERE id = ${subjectId}::uuid AND group_id = ${groupId}::uuid AND removed_at IS NULL`;
+    if (!x) throw notFound('المادة غير موجودة في هذا الجروب.');
+    return x;
+  }
+
+  /** Two subjects of ONE group never meet at the same time: the students of the group attend all of them. */
+  private async assertNoClashInside(tx: Tx, groupId: string, subjectId: string | null, slots: SlotTime[], tz: string) {
+    const others = await tx.$queryRaw<Array<{ weekday: number; start_minute: number; duration_minutes: number; timezone: string }>>`
+      SELECT weekday::int, start_minute, duration_minutes, timezone FROM chat.lesson_group_slot
+       WHERE group_id = ${groupId}::uuid AND valid_to IS NULL AND subject_id IS DISTINCT FROM ${subjectId}::uuid`;
+    for (const s of slots) {
+      for (const o of others) {
+        if (o.timezone === tz && weeklyOverlap(s, { weekday: o.weekday, startMinute: o.start_minute, durationMinutes: o.duration_minutes })) throw conflict(MSG.subjectsClash);
+      }
+    }
+  }
+
+  private async activeTeacher(tx: Tx, orgId: string, teacherId: string) {
+    const [t] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id::text FROM chat.teacher WHERE id = ${teacherId}::uuid AND organization_id = ${orgId}::uuid AND is_active AND left_at IS NULL`;
+    if (!t) throw invalid(MSG.teacherNotFound);
+  }
+
+  /** Add an extra subject (its own teacher and weekly times) to a group, inside the caller's transaction. */
+  private async addSubjectIn(tx: Tx, w: Who, groupId: string, input: SubjectInput): Promise<string> {
+    await this.activeTeacher(tx, w.orgId, input.teacherId);
+    const [n] = await tx.$queryRaw<Array<{ n: number }>>`SELECT (count(*) + 1)::int AS n FROM chat.lesson_group_subject WHERE group_id = ${groupId}::uuid AND removed_at IS NULL`;
+    const [row] = await tx.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO chat.lesson_group_subject (organization_id, group_id, subject, teacher_id, position, created_by)
+      VALUES (${w.orgId}::uuid, ${groupId}::uuid, ${input.subject}, ${input.teacherId}::uuid, ${n?.n ?? 1}::int, ${w.actor.actorId}::uuid)
+      RETURNING id::text`;
+    const sid = (row as { id: string }).id;
+    if (input.slots.length > 0) await this.replaceSlots(tx, w, groupId, input.teacherId, input.slots, await this.dayOf(tx), sid);
+    await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.subject_added', entity: 'lesson_group', entityId: groupId, after: { subject: input.subject, teacherId: input.teacherId, subjectId: sid }, reason: 'a subject added to the course' });
+    return sid;
+  }
+
+  async addSubject(actorId: string, id: string, body: Record<string, unknown>) {
+    const w = await this.requireManager(actorId);
+    const g = await this.loadGroup(w.orgId, id);
+    const input = parseSubject(body);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM chat.lesson_group WHERE id = ${g.id}::uuid FOR UPDATE`;
+      await this.addSubjectIn(tx, w, g.id, input);
+    });
+    await this.syncChat(g.id, w.actor);
+    if (input.slots.length > 0) await this.materializeBestEffort();
+    return this.detailFor(w, await this.loadGroup(w.orgId, g.id));
+  }
+
+  /** Rename an extra subject, give it to another teacher (its coming lessons follow; held ones stay), or replace its weekly times. */
+  async updateSubject(actorId: string, id: string, subjectId: string, body: Record<string, unknown>) {
+    const w = await this.requireManager(actorId);
+    const g = await this.loadGroup(w.orgId, id);
+    const sid = uuid(subjectId, 'subjectId');
+    const name = 'subject' in body ? text(body.subject, 120, MSG.subjectRequired) : null;
+    const teacherId = 'teacherId' in body ? uuid(body.teacherId, 'teacherId') : null;
+    const slots = 'slots' in body ? parseSlots(body.slots) : null;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM chat.lesson_group WHERE id = ${g.id}::uuid FOR UPDATE`;
+      const cur = await this.subjectOf(tx, g.id, sid);
+      let teacher = cur.teacher_id;
+      if (teacherId && teacherId !== cur.teacher_id) {
+        await this.activeTeacher(tx, w.orgId, teacherId);
+        const own = await tx.$queryRaw<Array<{ weekday: number; start_minute: number; duration_minutes: number }>>`
+          SELECT weekday::int, start_minute::int, duration_minutes::int FROM chat.lesson_group_slot WHERE group_id = ${g.id}::uuid AND valid_to IS NULL AND subject_id = ${sid}::uuid`;
+        const [z] = await tx.$queryRaw<Array<{ tz: string | null }>>`SELECT chat.teacher_zone(${teacherId}::uuid) AS tz`;
+        const learners = (await this.members(g.id, tx)).map((m) => m.learner_id);
+        await this.assertFree(tx, g.id, teacherId, learners, own.map((o) => ({ weekday: o.weekday, startMinute: o.start_minute, durationMinutes: o.duration_minutes })), z?.tz ?? 'Africa/Cairo');
+        await tx.$executeRaw`UPDATE chat.lesson_group_subject SET teacher_id = ${teacherId}::uuid WHERE id = ${sid}::uuid`;
+        const ids = await tx.$queryRaw<Array<{ id: string }>>`SELECT id::text FROM chat.lesson_group_slot WHERE group_id = ${g.id}::uuid AND subject_id = ${sid}::uuid`;
+        await new LessonWriter(this.prisma).updateMany(tx, 'moved', { groupId: g.id, outcome: null, startsAt: { gt: new Date() }, groupSlotId: { in: ids.map((x) => x.id) } }, { teacherId });
+        teacher = teacherId;
+        await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.subject_teacher_changed', entity: 'lesson_group', entityId: g.id, before: { subjectId: sid, teacherId: cur.teacher_id }, after: { subjectId: sid, teacherId }, reason: 'a subject handed to another teacher' });
+      }
+      if (name !== null) await tx.$executeRaw`UPDATE chat.lesson_group_subject SET subject = ${name} WHERE id = ${sid}::uuid`;
+      if (slots) {
+        await this.replaceSlots(tx, w, g.id, teacher, slots, await this.dayOf(tx), sid);
+        await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.slots_set', entity: 'lesson_group', entityId: g.id, after: { subjectId: sid, slots }, reason: 'subject weekly times replaced' });
+      }
+    });
+    await this.syncChat(g.id, w.actor);
+    if (slots || teacherId) await this.materializeBestEffort();
+    return this.detailFor(w, await this.loadGroup(w.orgId, g.id));
+  }
+
+  /** Take an extra subject off the course: its coming open lessons are moved away (never deleted), held ones stay with their teacher. */
+  async removeSubject(actorId: string, id: string, subjectId: string) {
+    const w = await this.requireManager(actorId);
+    const g = await this.loadGroup(w.orgId, id);
+    const sid = uuid(subjectId, 'subjectId');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM chat.lesson_group WHERE id = ${g.id}::uuid FOR UPDATE`;
+      await this.subjectOf(tx, g.id, sid);
+      const ended = await tx.$queryRaw<Array<{ id: string }>>`
+        UPDATE chat.lesson_group_slot SET valid_to = greatest(valid_from, ${await this.dayOf(tx)}::date) WHERE group_id = ${g.id}::uuid AND subject_id = ${sid}::uuid AND valid_to IS NULL RETURNING id::text`;
+      if (ended.length > 0) {
+        await new LessonWriter(this.prisma).updateMany(
+          tx, 'moved',
+          { groupId: g.id, outcome: null, startsAt: { gt: new Date() }, groupSlotId: { in: ended.map((e) => e.id) } },
+          { outcome: LessonOutcome.RESCHEDULED, outcomeNote: 'subject removed from the course', outcomeByKind: 'staff', outcomeBy: w.actor.actorId, outcomeAt: new Date() },
+        );
+      }
+      await tx.$executeRaw`UPDATE chat.lesson_group_subject SET removed_at = now() WHERE id = ${sid}::uuid`;
+      await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.subject_removed', entity: 'lesson_group', entityId: g.id, after: { subjectId: sid }, reason: 'a subject removed from the course' });
+    });
+    await this.syncChat(g.id, w.actor);
+    return this.detailFor(w, await this.loadGroup(w.orgId, g.id));
+  }
+
+  /** The extra supervisors become exactly `list` (each with a written note). Everyone listed must be an active staff member. */
+  private async setExtraSupervisors(tx: Tx, w: Who, groupId: string, list: SupervisorInput[]) {
+    const [g] = await tx.$queryRaw<Array<{ supervisor_id: string }>>`SELECT supervisor_id::text FROM chat.lesson_group WHERE id = ${groupId}::uuid`;
+    const ids = list.map((x) => x.staffId).filter((x) => x !== g?.supervisor_id);
+    if (ids.length > 0) {
+      const ok = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id::text FROM chat.staff WHERE id = ANY (${ids}::uuid[]) AND organization_id = ${w.orgId}::uuid AND is_active AND left_at IS NULL`;
+      if (ok.length !== new Set(ids).size) throw invalid(MSG.supervisorNotFound);
+    }
+    await tx.$executeRaw`UPDATE chat.lesson_group_supervisor SET removed_at = now() WHERE group_id = ${groupId}::uuid AND removed_at IS NULL AND NOT (staff_id = ANY (${ids}::uuid[]))`;
+    let position = 1;
+    for (const x of list) {
+      if (x.staffId === g?.supervisor_id) continue;
+      const upd = await tx.$executeRaw`UPDATE chat.lesson_group_supervisor SET responsibility = ${x.responsibility}, position = ${position}::int WHERE group_id = ${groupId}::uuid AND staff_id = ${x.staffId}::uuid AND removed_at IS NULL`;
+      if (upd === 0) {
+        await tx.$executeRaw`
+          INSERT INTO chat.lesson_group_supervisor (organization_id, group_id, staff_id, responsibility, position, added_by)
+          VALUES (${w.orgId}::uuid, ${groupId}::uuid, ${x.staffId}::uuid, ${x.responsibility}, ${position}::int, ${w.actor.actorId}::uuid)`;
+      }
+      position += 1;
+    }
+    await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.supervisors_set', entity: 'lesson_group', entityId: groupId, after: { supervisors: list.map((x) => x.staffId) }, reason: 'the group supervisors changed' });
   }
 
   // ------------------------------------------------------------------
@@ -857,4 +1053,28 @@ function maxField(v: unknown): number | null {
   if (v === undefined || v === null) return null;
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 2 || v > 100000) throw invalid(MSG.maxInvalid);
   return v;
+}
+
+interface SupervisorInput { staffId: string; responsibility: string | null }
+interface SubjectInput { subject: string; teacherId: string; slots: SlotTime[] }
+
+/** `[{staffId, responsibility?}]`: at least one, no repeats, at most 8; the first is the group's own supervisor. */
+function parseSupervisors(raw: unknown): SupervisorInput[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8) throw invalid(MSG.supervisorsInvalid);
+  const out = raw.map((r) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const note = o.responsibility;
+    if (note !== undefined && note !== null && (typeof note !== 'string' || note.length > 300)) throw invalid(MSG.responsibilityInvalid);
+    return { staffId: uuid(o.staffId, 'staffId'), responsibility: typeof note === 'string' && note.trim() !== '' ? note.trim() : null };
+  });
+  if (new Set(out.map((x) => x.staffId)).size !== out.length) throw invalid(MSG.supervisorsInvalid);
+  return out;
+}
+function parseSubject(raw: unknown): SubjectInput {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  return { subject: text(o.subject, 120, MSG.subjectRequired), teacherId: uuid(o.teacherId, 'teacherId'), slots: o.slots === undefined ? [] : parseSlots(o.slots) };
+}
+function parseSubjects(raw: unknown): SubjectInput[] {
+  if (!Array.isArray(raw) || raw.length > 8) throw invalid(MSG.subjectsInvalid);
+  return raw.map(parseSubject);
 }
