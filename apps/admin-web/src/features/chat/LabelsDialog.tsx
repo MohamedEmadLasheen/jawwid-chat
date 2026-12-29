@@ -11,12 +11,33 @@ import { chatCopyFor } from './copy'
 
 export const LABEL_COLORS = ['1', '2', '3', '4', '5', '6', '7', '8'] as const
 
-/** A label as a small chip in its colour. */
+/** A label as a small chip: a tinted box in its colour, the name in a lighter shade of the same colour (like WhatsApp). */
 export function LabelChip({ label }: { label: Pick<ChatLabel, 'name' | 'color'> }) {
   return (
     <span className={`cw-label cw-tone--${label.color}`}>
-      <span className="cw-label__dot" aria-hidden="true" />
       <span dir="auto">{label.name}</span>
+    </span>
+  )
+}
+
+/** The most chips a chat row shows; the rest collapse into one "+N" chip. */
+export const ROW_LABELS_SHOWN = 3
+
+/** A chat row's labels on their own line: up to three, then "+N". Nothing when the chat has none. */
+export function RowLabelChips({ labels, more }: { labels: readonly Pick<ChatLabel, 'id' | 'name' | 'color'>[]; more: (n: number) => string }) {
+  if (labels.length === 0) return null
+  const shown = labels.slice(0, ROW_LABELS_SHOWN)
+  const rest = labels.length - shown.length
+  return (
+    <span className="cw-row__chips" data-testid="row-labels">
+      {shown.map((l) => (
+        <LabelChip key={l.id} label={l} />
+      ))}
+      {rest > 0 && (
+        <span className="cw-label cw-label--more" data-testid="row-labels-more" title={labels.slice(ROW_LABELS_SHOWN).map((l) => l.name).join('، ')}>
+          {more(rest)}
+        </span>
+      )}
     </span>
   )
 }
