@@ -19,7 +19,9 @@ create table chat.learner_subject (
   id               uuid primary key default gen_random_uuid(),
   organization_id  uuid not null references chat.organization (id),
   learner_id       uuid not null references chat.learner (id) on delete cascade,
-  course_id        uuid not null references chat.course (id),
+  -- No foreign key: a course is never deleted (a guard says so) and guard_learner_subject checks it on insert; a foreign key would make
+  -- `truncate chat.course cascade` (used by older specs) reach lessons and rewards.
+  course_id        uuid not null,
   teacher_id       uuid not null references chat.teacher (id),
   -- Case A: the subject's own group chat. Case B (same teacher): the student's existing chat. Set once the chat exists.
   conversation_id  uuid references chat.conversation (id),
