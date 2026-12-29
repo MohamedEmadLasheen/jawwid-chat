@@ -85,7 +85,7 @@ export function NewStudentStats() {
 
   const d: NewStudentStatsDto | undefined = q.data;
   return (
-    <section className="sheet nss" aria-label={tx(ST.title)}>
+    <section className={`sheet nss${q.isPlaceholderData ? ' nss--stale' : ''}`} aria-label={tx(ST.title)} aria-busy={q.isPlaceholderData}>
       {q.isLoading && !d && (
         <p className="nss-muted" aria-busy="true">
           …
@@ -279,34 +279,31 @@ export function NewStudentStats() {
           )}
 
           <h3 className="nss-h3">{tx(ST.monthly)}</h3>
+          <p className="nss-muted">{tx(ST.monthlyHint)}</p>
           <Chart d={d} label={tx(ST.chartLabel)} monthName={monthName} />
           <div className="nss-scroll">
             <table className="table nss-table" data-testid="nss-months">
               <thead>
                 <tr>
-                  <th scope="col">{tx(ST.month)}</th>
+                  <th scope="col" className="nss-wrap">{tx(ST.month)}</th>
                   <th scope="col" className="nss-num">
                     {tx(ST.families)}
                   </th>
                   <th scope="col" className="nss-num">
                     {tx(ST.students)}
                   </th>
-                  <th scope="col" className="nss-num">
-                    {tx(ST.vsPrevMonth)}
-                  </th>
+                  <th scope="col" className="nss-num nss-wrap">{tx(ST.diffFamilies)}</th>
+                  <th scope="col" className="nss-num nss-wrap">{tx(ST.diffStudents)}</th>
                 </tr>
               </thead>
               <tbody>
                 {[...d.months].reverse().map((m) => (
                   <tr key={m.month}>
-                    <th scope="row">{monthName(m.month)}</th>
+                    <th scope="row" className="nss-wrap">{monthName(m.month)}</th>
                     <td className="nss-num">{number(m.families)}</td>
                     <td className="nss-num">{number(m.students)}</td>
-                    <td className="nss-num nss-both">
-                      <Delta n={m.diff.families} />{" "}
-                      <span className="nss-sep">/</span>{" "}
-                      <Delta n={m.diff.students} />
-                    </td>
+                    <td className="nss-num"><Delta n={m.diff.families} /></td>
+                    <td className="nss-num"><Delta n={m.diff.students} /></td>
                   </tr>
                 ))}
               </tbody>

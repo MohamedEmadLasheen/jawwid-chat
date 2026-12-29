@@ -30,7 +30,9 @@ export const ST = {
   joined: { en: 'Joined', ar: 'الانضمام' },
   monthly: { en: 'Month by month', ar: 'شهرًا بشهر' },
   month: { en: 'Month', ar: 'الشهر' },
-  vsPrevMonth: { en: 'Against the month before', ar: 'مقارنة بالشهر السابق' },
+  diffFamilies: { en: 'Families change', ar: 'فرق الأسر' },
+  diffStudents: { en: 'Students change', ar: 'فرق الطلاب' },
+  monthlyHint: { en: 'Change is against the month before.', ar: 'الفرق هو عن الشهر السابق.' },
   chartLabel: { en: 'New families and students per month', ar: 'الأسر والطلاب الجدد في كل شهر' },
   noJoinDate: {
     en: 'students (from {families} families) were loaded before joining dates were kept. They are not counted in any month.',
