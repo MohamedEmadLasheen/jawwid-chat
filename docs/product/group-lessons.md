@@ -101,3 +101,14 @@ Permission keys: reuse the existing catalogue; add `lesson_groups.view` / `lesso
 ## Old app versions
 A group lesson row has `learnerId = null` like a trial. The server sends a compatibility title (group name + count) in
 `learnerName` for old teacher builds. Unknown chat card kinds are avoided: the report is the existing `lesson_report` card.
+
+## End-to-end test, 2026-12-29 (fixes and open questions)
+Fixed: changing a group's teacher (coming lessons follow, past ones stay); a cancelled day is not revived by a weekly-time change;
+the edit dialog now changes the teacher and the weekly times; the supervisor and student pickers asked `/learners?limit=200` (the server
+allows 100, so they were empty); "Request payment" now asks for a number of lessons (a renewal at 0 left was refused); paying a group request
+no longer ALSO opened a private package (`PaymentLedger.openSessions`); the Teachers manager can reach the teacher-rate panel; moving to
+private lessons asks for the private lesson price and the move calculation shows the real fields; "needs renewal" badge at 0 or fewer lessons.
+Numbers (payslip and lessons left, before/after each case): `apps/api/test/integration/group-lessons-numbers-pd094.spec.ts`.
+Open for the owner: the renewal date is set only at join (1st of next month) and never moves after a payment; a granted student has no way to
+receive lessons after the first cycle (a grant cannot be paid for, and there is no "grant more lessons" button); a lesson reported after the month's
+slip is approved is not paid in that slip.

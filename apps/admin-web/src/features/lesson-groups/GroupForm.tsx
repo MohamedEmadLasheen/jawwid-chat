@@ -7,9 +7,10 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { WEEKDAYS, describeScheduleError, useScheduleText } from '@/features/schedule/copy'
 import type { CreateGroup, GroupDetail, GroupKind, GroupSlot, TrialMode } from './api'
 import { G, KIND_TEXT, TRIAL_TEXT } from './copy'
-import { useCreateGroup, useLearnerOptions, useTeacherOptions, useUpdateGroup } from './hooks'
+import { useCreateGroup, useLearnerOptions, useSetSlots, useTeacherOptions, useUpdateGroup } from './hooks'
 import { hhmmOf, minuteOf, sortSlots, toMinor } from './model'
 
+const clampMinutes = (n: number) => Math.min(240, Math.max(15, n || 60))
 const DEFAULT_SLOT: GroupSlot = { weekday: 6, startMinute: 17 * 60, durationMinutes: 60 }
 
 /**
@@ -24,6 +25,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
   const editing = !!group
   const create = useCreateGroup()
   const update = useUpdateGroup(group?.id ?? '')
+  const setTimes = useSetSlots(group?.id ?? '')
   const teachers = useTeacherOptions()
   const supervisors = useLearnerOptions()
   const [kind, setKind] = useState<GroupKind>(group?.kind ?? 'monthly')
@@ -51,14 +53,24 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
     : kind === 'course' && (!startsOn || !endsOn || !(Number(lessons) >= 1)) ? G.needCourse
     : slots.length === 0 ? G.noTimes
     : null
-  const pending = create.isPending || update.isPending
-  const error = (create.error ?? update.error) as unknown
+  const pending = create.isPending || update.isPending || setTimes.isPending
+  const error = (create.error ?? update.error ?? setTimes.error) as unknown
 
   const save = () => {
     setTried(true)
     if (problem || priceMinor === null) return
+    const times = slots.map((s) => ({ ...s, durationMinutes: clampMinutes(s.durationMinutes) }))
     if (editing && group) {
-      update.mutate({ name: name.trim(), maxStudents: maxN, priceMinor, supervisorId, trialMode: trial }, { onSuccess: onSaved })
+      // The teacher and the weekly times go to their own routes; only what changed is sent.
+      const sameTimes = JSON.stringify(sortSlots(times)) === JSON.stringify(sortSlots(group.slots))
+      void (async () => {
+        try {
+          const saved = await update.mutateAsync({ name: name.trim(), maxStudents: maxN, priceMinor, supervisorId, trialMode: trial, ...(teacherId !== group.teacher.id ? { teacherId } : {}) })
+          onSaved(sameTimes ? saved : await setTimes.mutateAsync(times))
+        } catch {
+          /* the error shows under the form */
+        }
+      })()
       return
     }
     const body: CreateGroup = {
@@ -70,7 +82,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
       maxStudents: maxN,
       priceMinor,
       trialMode: trial,
-      slots,
+      slots: times,
       ...(kind === 'course' ? { startsOn, endsOn, lessonsTotal: Number(lessons) } : {}),
     }
     create.mutate(body, { onSuccess: onSaved })
@@ -110,7 +122,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
         <Field label={tx(G.subject)} value={subject} onChange={setSubject} error={err(G.needSubject, tried)} />
         <div className="field">
           <label className="field__label" htmlFor={`${uid}-teacher`}>{tx(G.teacher)}</label>
-          <SearchableSelect id={`${uid}-teacher`} className="select" value={teacherId} disabled={editing} onValueChange={setTeacherId} options={teacherOptions} placeholder={tx(G.choose)} aria-invalid={tried && !teacherId} />
+          <SearchableSelect id={`${uid}-teacher`} className="select" value={teacherId} onValueChange={setTeacherId} options={teacherOptions} placeholder={tx(G.choose)} aria-invalid={tried && !teacherId} />
           {err(G.needTeacher, tried) && <span className="field__error">{tx(G.needTeacher)}</span>}
         </div>
         <div className="field">
@@ -139,7 +151,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
             options={(['none', 'private', 'group'] as const).map((m) => ({ value: m, label: tx(TRIAL_TEXT[m]) }))}
           />
         </div>
-        {!editing && (
+        {(
           <fieldset className="lg-slots">
             <legend className="field__label">{tx(G.times)}</legend>
             {slots.map((s, i) => (
@@ -171,8 +183,9 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
                   step={5}
                   dir="ltr"
                   aria-label={tx(G.minutes)}
-                  value={s.durationMinutes}
-                  onChange={(e) => setSlot(i, { durationMinutes: Math.min(240, Math.max(15, Number(e.target.value) || 60)) })}
+                  value={s.durationMinutes || ''}
+                  onChange={(e) => setSlot(i, { durationMinutes: Number(e.target.value) || 0 })}
+                  onBlur={() => setSlot(i, { durationMinutes: clampMinutes(s.durationMinutes) })}
                 />
                 <button type="button" className="btn btn--icon btn--ghost" aria-label={tx(G.removeTime)} onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}>
                   <Icon name="close" size={16} />

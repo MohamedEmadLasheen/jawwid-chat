@@ -327,6 +327,7 @@ export class PaymentLedger {
     const familyId = payment.familyId;
     if (!familyId) return; // a trial's payment waits for its family (attachTrial)
     if (request && request.lessonsIncluded !== null) return; // the request's own package (trigger)
+    if (request && request.lessonGroupMemberId) return; // a lesson-group payment: the group ledger is credited by its own trigger, never a private package (PD-94)
     if (request && request.purpose !== 'subscription' && request.purpose !== 'renewal') return; // not for lessons
     if (instalment?.lessonSubscriptionId) return; // the instalment plan's own package
     // A request or instalment must be paid in full by now; a free-standing payment opens at once.

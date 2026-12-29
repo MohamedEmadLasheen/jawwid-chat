@@ -315,10 +315,16 @@ export class LessonGroupsService {
     }
     let supervisorId: string | null = null;
     if ('supervisorId' in body) supervisorId = uuid(body.supervisorId, 'supervisorId');
+    let newTeacherId: string | null = null;
+    if ('teacherId' in body) {
+      const t = uuid(body.teacherId, 'teacherId');
+      if (t !== g.teacher_id) newTeacherId = t;
+    }
     const closed = 'closed' in body ? body.closed === true : null;
     await this.prisma.$transaction(async (tx) => {
       // The group row is locked so a size change and an add race cannot both pass the maximum.
       await tx.$queryRaw`SELECT id FROM chat.lesson_group WHERE id = ${g.id}::uuid FOR UPDATE`;
+      if (newTeacherId) await this.changeTeacher(tx, w, g, newTeacherId);
       if (supervisorId) {
         const sup = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT id::text FROM chat.staff WHERE id = ${supervisorId}::uuid AND organization_id = ${w.orgId}::uuid AND is_active AND left_at IS NULL`;
@@ -341,6 +347,31 @@ export class LessonGroupsService {
     await this.syncChat(g.id, w.actor);
     // A price change never rewrites what a student already bought; it applies to new payments only.
     return this.detailFor(w, await this.loadGroup(w.orgId, g.id));
+  }
+
+  /**
+   * Hand the whole group to another teacher. Coming open lessons move to the new teacher (announced through
+   * LessonWriter); lessons already held or cancelled stay with the teacher who taught them, so past pay is untouched.
+   * The group's own hourly rate stays with the group; the new teacher's slip uses it from the next held lesson.
+   */
+  private async changeTeacher(tx: Tx, w: Who, g: GroupRow, teacherId: string) {
+    const t = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id::text FROM chat.teacher WHERE id = ${teacherId}::uuid AND organization_id = ${w.orgId}::uuid AND is_active AND left_at IS NULL`;
+    if (!t[0]) throw invalid('المعلم غير موجود أو غير نشط.');
+    const slots = await tx.$queryRaw<Array<{ weekday: number; start_minute: number; duration_minutes: number }>>`
+      SELECT weekday::int, start_minute::int, duration_minutes::int FROM chat.lesson_group_slot WHERE group_id = ${g.id}::uuid AND valid_to IS NULL`;
+    const [z] = await tx.$queryRaw<Array<{ tz: string | null }>>`SELECT chat.teacher_zone(${teacherId}::uuid) AS tz`;
+    const learners = (await this.members(g.id, tx)).map((m) => m.learner_id);
+    await this.assertFree(tx, g.id, teacherId, learners,
+      slots.map((s) => ({ weekday: s.weekday, startMinute: s.start_minute, durationMinutes: s.duration_minutes })), z?.tz ?? 'Africa/Cairo');
+    await tx.$executeRaw`UPDATE chat.lesson_group SET teacher_id = ${teacherId}::uuid, updated_at = now() WHERE id = ${g.id}::uuid`;
+    await new LessonWriter(this.prisma).updateMany(
+      tx,
+      'moved',
+      { groupId: g.id, outcome: null, startsAt: { gt: new Date() } },
+      { teacherId },
+    );
+    await this.audit.audit(tx, { actorId: w.actor.actorId, action: 'lesson_group.teacher_changed', entity: 'lesson_group', entityId: g.id, before: { teacherId: g.teacher_id }, after: { teacherId }, reason: 'lesson group handed to another teacher' });
   }
 
   // ------------------------------------------------------------------

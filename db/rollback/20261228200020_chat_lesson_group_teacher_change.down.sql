@@ -1,0 +1,324 @@
+-- Rollback of 20261228200020: restores guard_lesson() exactly as 20261228200000 defined it.
+create or replace function chat.guard_lesson()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_learner chat.learner%rowtype;
+  v_teacher chat.teacher%rowtype;
+  v_missed  chat.lesson%rowtype;
+  v_excused boolean;
+  v_corr    chat.lesson_correction%rowtype;
+  v_from    chat.lesson%rowtype;
+  v_len     boolean;
+  v_unmerge boolean;
+  v_group   chat.lesson_group%rowtype;
+begin
+  if tg_op = 'INSERT' then
+    select * into v_teacher from chat.teacher where id = new.teacher_id;
+
+    if new.group_id is not null then
+      -- GROUP LESSONS (PD-94): one lesson of a lesson group, taught by the group's own teacher. No single learner, so the
+      -- learner's-assigned-teacher rule does not apply; the group's members are its students.
+      select * into v_group from chat.lesson_group where id = new.group_id;
+      if v_group.id is null or v_group.organization_id is distinct from new.organization_id
+         or v_teacher.organization_id is distinct from new.organization_id then
+        raise exception 'a group lesson, its group and its teacher share one organization' using errcode = 'insufficient_privilege';
+      end if;
+      if new.kind <> 'regular' or new.learner_id is not null or new.prospect_id is not null or new.makeup_for is not null then
+        raise exception 'a group lesson is a regular lesson of the group, with no single student' using errcode = 'check_violation';
+      end if;
+      if new.teacher_id is distinct from v_group.teacher_id then
+        raise exception 'a group lesson is taught by the group''s teacher' using errcode = 'check_violation';
+      end if;
+      if new.created_by_kind not in ('staff', 'system')
+         or (new.created_by_kind = 'staff' and not exists (select 1 from chat.staff s where s.id = new.created_by and s.organization_id = new.organization_id)) then
+        raise exception 'a group lesson is booked by staff or the system' using errcode = 'insufficient_privilege';
+      end if;
+      if not v_teacher.is_active or v_teacher.left_at is not null then
+        raise exception 'an inactive teacher cannot be given a lesson' using errcode = 'check_violation';
+      end if;
+      if new.outcome is not null or new.apology_timing is not null then
+        raise exception 'a lesson is born open' using errcode = 'check_violation';
+      end if;
+      return new;
+    end if;
+
+    if new.kind = 'trial' then
+      -- A trial: a prospect and a teacher of this organization, booked by staff.
+      if v_teacher.organization_id is distinct from new.organization_id
+         or not exists (select 1 from chat.trial_prospect p where p.id = new.prospect_id and p.organization_id = new.organization_id) then
+        raise exception 'a trial, its prospect and its teacher share one organization' using errcode = 'insufficient_privilege';
+      end if;
+      if new.created_by_kind <> 'staff'
+         or not exists (select 1 from chat.staff s where s.id = new.created_by and s.organization_id = new.organization_id) then
+        raise exception 'a trial is booked by staff' using errcode = 'check_violation';
+      end if;
+      if not v_teacher.is_active or v_teacher.left_at is not null then
+        raise exception 'an inactive teacher cannot be given a lesson' using errcode = 'check_violation';
+      end if;
+      if new.outcome is not null then
+        raise exception 'a lesson is born open' using errcode = 'check_violation';
+      end if;
+      return new;
+    end if;
+
+    select * into v_learner from chat.learner where id = new.learner_id;
+    if v_learner.organization_id is distinct from new.organization_id
+       or v_teacher.organization_id is distinct from new.organization_id then
+      raise exception 'a lesson, its learner, its teacher and its author share one organization'
+        using errcode = 'insufficient_privilege';
+    end if;
+    if new.created_by_kind = 'staff'
+       and not exists (select 1 from chat.staff s where s.id = new.created_by and s.organization_id = new.organization_id) then
+      raise exception 'a lesson, its learner, its teacher and its author share one organization'
+        using errcode = 'insufficient_privilege';
+    end if;
+    if new.created_by_kind in ('contact', 'teacher') then
+      if new.created_by_kind = 'contact'
+         and not exists (select 1 from chat.contact c where c.id = new.created_by and c.family_id = v_learner.family_id
+                            and c.is_active and c.can_message) then
+        raise exception 'a family books lessons only for its own children' using errcode = 'insufficient_privilege';
+      end if;
+      if new.created_by_kind = 'teacher' and new.created_by is distinct from new.teacher_id then
+        raise exception 'a teacher books make-ups only for their own lessons' using errcode = 'insufficient_privilege';
+      end if;
+      if new.moved_from is null then
+        select * into v_missed from chat.lesson where id = new.makeup_for;
+        if new.kind <> 'makeup' or v_missed.outcome is null
+           or v_missed.outcome not in ('teacher_apology', 'teacher_no_show', 'student_apology') then
+          raise exception 'only the make-up an apologised or teacher-cancelled lesson owes is booked here'
+            using errcode = 'check_violation';
+        end if;
+      end if;
+      if new.starts_at <= now() then
+        raise exception 'a make-up is booked in the future' using errcode = 'check_violation';
+      end if;
+    end if;
+    -- PD-31: a moved lesson continues the one it replaces -- same learner, kind
+    -- and missed lesson -- which was moved away (rescheduled) in THIS
+    -- transaction (outcome_at is now(), the transaction's clock), and is in the
+    -- future. So an old rescheduled lesson can never be "continued" to slip past
+    -- the make-up rule. A system lesson is never a move.
+    if new.moved_from is not null then
+      select * into v_from from chat.lesson where id = new.moved_from;
+      if v_from.id is null or v_from.learner_id is distinct from new.learner_id
+         or v_from.kind is distinct from new.kind or v_from.makeup_for is distinct from new.makeup_for
+         or v_from.outcome is distinct from 'rescheduled' or v_from.outcome_at is distinct from now()
+         or new.created_by_kind = 'system' then
+        raise exception 'a moved lesson continues a lesson of the same learner that was moved away'
+          using errcode = 'check_violation';
+      end if;
+      if new.starts_at <= now() then
+        raise exception 'a lesson is moved to the future' using errcode = 'check_violation';
+      end if;
+    end if;
+    if new.created_by_kind = 'system' and new.schedule_slot_id is null then
+      raise exception 'the system creates lessons only from a schedule slot' using errcode = 'check_violation';
+    end if;
+    if not v_teacher.is_active or v_teacher.left_at is not null then
+      raise exception 'an inactive teacher cannot be given a lesson' using errcode = 'check_violation';
+    end if;
+    if v_learner.teacher_id is distinct from new.teacher_id then
+      raise exception 'a lesson is taught by the learner''s assigned teacher' using errcode = 'check_violation';
+    end if;
+    if new.makeup_for is not null and not exists (
+      select 1 from chat.lesson m where m.id = new.makeup_for and m.learner_id = new.learner_id
+    ) then
+      raise exception 'a make-up replaces a lesson of the same learner' using errcode = 'check_violation';
+    end if;
+    if new.outcome is not null or new.apology_timing is not null then
+      raise exception 'a lesson is born open' using errcode = 'check_violation';
+    end if;
+    return new;
+  end if;
+
+  -- UPDATE
+  if (new.id, new.organization_id, new.learner_id, new.prospect_id, new.kind, new.makeup_for, new.created_by,
+      new.created_by_kind, new.schedule_slot_id, new.created_at, new.moved_from, new.group_id, new.group_slot_id)
+     is distinct from
+     (old.id, old.organization_id, old.learner_id, old.prospect_id, old.kind, old.makeup_for, old.created_by,
+      old.created_by_kind, old.schedule_slot_id, old.created_at, old.moved_from, old.group_id, old.group_slot_id) then
+    raise exception 'a lesson''s identity never changes' using errcode = 'check_violation';
+  end if;
+
+  -- PD-79: a supervisor's length change (chat.lesson_length_change, written in THIS transaction) is the one lawful reason to
+  -- change a lesson's end, its weight or its original length -- even after it was closed -- and to put a merged-away lesson back.
+  select exists (
+    select 1 from chat.lesson_length_change c
+     where c.lesson_id = new.id and (c.txid = txid_current() or c.undo_txid = txid_current())
+  ) into v_len;
+  select exists (
+    select 1 from chat.lesson_length_change c
+     where c.merged_lesson_id = new.id and c.undo_txid = txid_current()
+  ) into v_unmerge;
+
+  if (new.weight, new.original_minutes) is distinct from (old.weight, old.original_minutes) and not v_len then
+    raise exception 'a lesson''s weight and length change only through a recorded length change' using errcode = 'check_violation';
+  end if;
+
+  if old.outcome is not null
+     and (new.teacher_id, new.starts_at) is distinct from (old.teacher_id, old.starts_at) then
+    raise exception 'a closed lesson cannot be moved' using errcode = 'check_violation';
+  end if;
+  if old.outcome is not null and new.ends_at is distinct from old.ends_at and not v_len then
+    raise exception 'a closed lesson cannot be moved' using errcode = 'check_violation';
+  end if;
+
+  -- PD-79: undoing a merge puts the lesson it removed back on the schedule (rescheduled -> open), nothing else.
+  if v_unmerge and old.outcome = 'rescheduled' and new.outcome is null then
+    new.outcome_note := null;
+    new.outcome_by_kind := null;
+    new.outcome_by := null;
+    new.outcome_at := null;
+    new.apology_timing := null;
+    return new;
+  end if;
+
+  if new.teacher_id is distinct from old.teacher_id then
+    if new.group_id is not null then
+      -- A group lesson goes to a substitute only when the supervisor recorded it in THIS transaction (chat.lesson_substitute).
+      if old.outcome is not null or not exists (
+           select 1 from chat.lesson_substitute s
+            where s.lesson_id = new.id and s.substitute_teacher_id = new.teacher_id and s.txid = txid_current() and s.undone_at is null)
+         or not exists (select 1 from chat.teacher t where t.id = new.teacher_id and t.organization_id = new.organization_id
+                          and t.is_active and t.left_at is null) then
+        raise exception 'a group lesson goes to a substitute teacher only by a recorded substitution' using errcode = 'check_violation';
+      end if;
+    elsif new.kind = 'trial' then
+      -- A trial may be handed to another active teacher of the organization.
+      if not exists (select 1 from chat.teacher t where t.id = new.teacher_id and t.organization_id = new.organization_id
+                       and t.is_active and t.left_at is null) then
+        raise exception 'a trial moves only to an active teacher of its organization' using errcode = 'check_violation';
+      end if;
+    elsif not exists (select 1 from chat.learner l where l.id = new.learner_id and l.teacher_id = new.teacher_id) then
+      raise exception 'a lesson moves only to the learner''s assigned teacher' using errcode = 'check_violation';
+    end if;
+  end if;
+
+  if new.outcome is not distinct from old.outcome then
+    if (new.outcome_note, new.outcome_by_kind, new.outcome_by, new.outcome_at, new.apology_timing)
+       is distinct from (old.outcome_note, old.outcome_by_kind, old.outcome_by, old.outcome_at, old.apology_timing) then
+      raise exception 'an outcome is written once' using errcode = 'check_violation';
+    end if;
+    return new;
+  end if;
+
+  if new.outcome is null then
+    raise exception 'a closed lesson is never reopened' using errcode = 'check_violation';
+  end if;
+
+  if new.group_id is not null and new.outcome in ('student_apology', 'student_no_show') then
+    raise exception 'a student''s absence from a group lesson is a line of its attendance, not the lesson''s outcome'
+      using errcode = 'check_violation';
+  end if;
+
+  select exists (
+    select 1 from chat.lesson_ruling r
+     where r.lesson_id = new.id and r.kind = 'late_apology' and r.decision = 'excused'
+  ) into v_excused;
+
+  select * into v_corr from chat.lesson_correction c
+   where c.lesson_id = new.id and c.txid = txid_current()
+     and c.from_outcome is not distinct from old.outcome and c.to_outcome = new.outcome
+   order by c.corrected_at desc
+   limit 1;
+
+  if old.outcome = 'voided' then
+    raise exception 'a voided lesson is final' using errcode = 'check_violation';
+  end if;
+
+  if new.outcome = 'voided' and v_corr.id is null then
+    raise exception 'a lesson is voided only by a recorded correction' using errcode = 'check_violation';
+  end if;
+
+  if old.outcome is not null then
+    if new.kind = 'trial' and (old.outcome = 'held' or old.outcome = 'student_no_show') and (new.outcome = 'held' or new.outcome = 'student_no_show')
+       and chat.caller_is_server_side() and coalesce(current_setting('chat.correcting_trial', true), '') = 'on' then
+      -- Trial journey (20261021100000): a supervisor's correction of a trial's
+      -- attendance, made only through TrialService's correction (history in
+      -- chat.trial_outcome_revision).
+      null;
+    -- PD-15: two changes are lawful for a learner's lesson: an absence the
+    -- supervisor excused, and a correction recorded in this very transaction.
+    elsif not ((old.outcome = 'student_no_show' and new.outcome = 'student_apology' and v_excused)
+               or v_corr.id is not null) then
+      raise exception 'an outcome is written once; only an excusing ruling or a recorded correction changes it'
+        using errcode = 'check_violation';
+    end if;
+  elsif new.outcome in ('held', 'student_no_show', 'teacher_no_show') then
+    if now() < old.starts_at then
+      raise exception 'a lesson that has not started cannot be held or missed' using errcode = 'check_violation';
+    end if;
+  elsif new.outcome = 'student_apology' then
+    if now() >= old.starts_at and not v_excused then
+      raise exception 'an apology after the start is a late apology, decided by a ruling'
+        using errcode = 'check_violation';
+    end if;
+  elsif new.outcome = 'teacher_apology' then
+    if now() >= old.starts_at then
+      raise exception 'a teacher apology after the start is a teacher absence' using errcode = 'check_violation';
+    end if;
+  elsif new.outcome in ('rescheduled', 'suspended') then
+    if now() >= old.starts_at then
+      raise exception 'only a lesson that has not started can be moved or suspended' using errcode = 'check_violation';
+    end if;
+  end if;
+
+  new.apology_timing := case
+    when new.outcome <> 'student_apology' then null
+    when v_corr.id is not null then v_corr.apology_timing
+    when now() < old.starts_at then 'before_start'
+    else 'after_start'
+  end;
+  new.outcome_at := now();
+  return new;
+end;
+$$;
+
+revoke all on function chat.guard_lesson() from public;
+
+create or replace function chat.materialize_group_lessons(p_from timestamptz, p_until timestamptz)
+returns integer
+language plpgsql
+as $$
+declare
+  v_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('chat.materialize_group_lessons'));
+  with occurrences as (
+    select s.id as slot_id, s.organization_id, s.duration_minutes, s.timezone, g.id as group_id, g.teacher_id, g.kind as group_kind,
+           g.starts_on, g.ends_on, g.lessons_total,
+           d::date as day, ((d::date + make_interval(mins => s.start_minute)) at time zone s.timezone) as at
+      from chat.lesson_group_slot s
+      join chat.lesson_group g on g.id = s.group_id and g.closed_at is null
+      cross join lateral generate_series(
+        greatest(s.valid_from, coalesce(g.starts_on, s.valid_from), (p_from at time zone s.timezone)::date),
+        least(coalesce(s.valid_to - 1, 'infinity'::date), coalesce(g.ends_on, 'infinity'::date), (p_until at time zone s.timezone)::date),
+        interval '1 day') d
+     where extract(isodow from d) = s.weekday
+  ), eligible as (
+    select o.*, row_number() over (partition by o.group_id order by o.at) as rn
+      from occurrences o
+      join chat.teacher t on t.id = o.teacher_id and t.is_active and t.left_at is null
+     where o.at >= p_from and o.at < p_until
+       and not exists (select 1 from chat.teacher_day_off off where off.teacher_id = o.teacher_id and off.day = o.day)
+       and not exists (
+         select 1 from chat.lesson x
+          where x.teacher_id = o.teacher_id
+            and (x.outcome is null or x.outcome in ('held', 'student_no_show', 'teacher_no_show'))
+            and tstzrange(x.starts_at, x.ends_at) && tstzrange(o.at, o.at + make_interval(mins => o.duration_minutes)))
+  )
+  insert into chat.lesson (organization_id, learner_id, teacher_id, kind, starts_at, ends_at, created_by_kind, created_by, group_id, group_slot_id)
+  select e.organization_id, null, e.teacher_id, 'regular', e.at, e.at + make_interval(mins => e.duration_minutes), 'system', null, e.group_id, e.slot_id
+    from eligible e
+   -- A course has exactly its number of lessons: the ones already booked (not moved or voided) count first.
+   where e.group_kind = 'monthly'
+      or (select count(*) from chat.lesson x where x.group_id = e.group_id
+             and (x.outcome is null or x.outcome not in ('rescheduled', 'suspended', 'voided', 'teacher_apology', 'admin_cancelled')))
+         + e.rn <= e.lessons_total
+  on conflict do nothing;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;

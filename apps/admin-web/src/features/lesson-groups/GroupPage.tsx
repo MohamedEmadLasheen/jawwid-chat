@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { ApiError } from '@/core/api/errors'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
@@ -12,7 +13,7 @@ import type { GroupDetail, GroupMember } from './api'
 import { AddStudentDialog } from './AddStudentDialog'
 import { G, KIND_TEXT, PRICE_KIND_TEXT, TRIAL_TEXT } from './copy'
 import { GroupForm } from './GroupForm'
-import { useGroup, useGroups, usePaymentRequest, useRemoveMember } from './hooks'
+import { useGroup, useGroups, useJoinPreview, usePaymentRequest, useRemoveMember, useTeacherRate } from './hooks'
 import { hasSingleStudentAlert, minuteLabel, priceMark, sortSlots } from './model'
 import { MoveDialog } from './MoveDialog'
 import { LESSON_GROUPS_PATH } from './paths'
@@ -30,9 +31,13 @@ export function GroupPage() {
   return (
     <div className="page">
       <div className="page__inner">
-        <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
-          {q.data && <GroupBody group={q.data} />}
-        </QueryBoundary>
+        {q.error instanceof ApiError && q.error.status === 403 ? (
+          <RateOnly id={id} />
+        ) : (
+          <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
+            {q.data && <GroupBody group={q.data} />}
+          </QueryBoundary>
+        )}
       </div>
     </div>
   )
@@ -46,7 +51,7 @@ export function GroupBody({ group }: { group: GroupDetail }) {
   const [moving, setMoving] = useState<GroupMember | null>(null)
   const [removing, setRemoving] = useState<GroupMember | null>(null)
   const others = useGroups().data?.groups.filter((g) => g.id !== group.id && !g.closed) ?? []
-  const pay = usePaymentRequest(group.id)
+  const [paying, setPaying] = useState<GroupMember | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const money = (m: number) => formatMoney(m, group.currency, locale)
   const alone = hasSingleStudentAlert(group)
@@ -132,10 +137,13 @@ export function GroupBody({ group }: { group: GroupDetail }) {
                       {mark && <span className="lg-mark"><Badge tone={mark === 'grant' ? 'ok' : 'info'}>{tx(PRICE_KIND_TEXT[mark])}</Badge></span>}
                     </td>
                     {group.kind === 'monthly' && <td>{m.renewalOn ? dayLabel(m.renewalOn, locale, { day: 'numeric', month: 'short' }) : '—'}</td>}
-                    <td className="num">{number(m.lessonsLeft)}</td>
+                    <td className="num">
+                      {number(m.lessonsLeft)}
+                      {m.lessonsLeft <= 0 && <span className="lg-mark"><Badge tone="warn">{tx(G.needsRenewal)}</Badge></span>}
+                    </td>
                     <td>
                       <div className="sc-group__actions">
-                        <button type="button" className="btn btn--sm" disabled={pay.isPending} onClick={() => pay.mutate({ learnerId: m.learnerId }, { onSuccess: () => setNotice(tx(G.paymentSent)) })}>{tx(G.paymentRequest)}</button>
+                        <button type="button" className="btn btn--sm" onClick={() => setPaying(m)}>{tx(G.paymentRequest)}</button>
                         <button type="button" className="btn btn--sm" onClick={() => setMoving(m)}>{tx(G.move)}</button>
                         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setRemoving(m)}>{tx(G.removeStudent)}</button>
                       </div>
@@ -146,13 +154,13 @@ export function GroupBody({ group }: { group: GroupDetail }) {
             </tbody>
           </table>
         </div>
-        {pay.error != null && <p className="field__error" role="alert">{describeScheduleError(pay.error, locale)}</p>}
       </section>
       {adding && <AddStudentDialog group={group} onClose={() => setAdding(false)} />}
       {editing && <GroupForm group={group} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       {moving && (
         <MoveDialog learner={{ id: moving.learnerId, name: moving.name }} from={{ type: 'group', groupId: group.id }} groups={others} onClose={() => setMoving(null)} onDone={() => setMoving(null)} />
       )}
+      {paying && <PayDialog group={group} member={paying} onClose={() => setPaying(null)} onSent={() => { setPaying(null); setNotice(tx(G.paymentSent)) }} />}
       {removing && <RemoveDialog group={group} member={removing} onClose={() => setRemoving(null)} />}
     </>
   )
@@ -174,7 +182,56 @@ function RemoveDialog({ group, member, onClose }: { group: GroupDetail; member: 
       }
     >
       <p>{tx(G.removeHint)}</p>
+      {member.lessonsLeft > 0 && <p className="field__error" role="alert">{tx(G.removeLeft, { n: member.lessonsLeft })}</p>}
       {remove.error != null && <p className="field__error" role="alert">{describeScheduleError(remove.error, locale)}</p>}
     </Dialog>
+  )
+}
+
+/** Ask a family to pay for a number of lessons. The count starts at a full month (a renewal), or at what is left of this one. */
+function PayDialog({ group, member, onClose, onSent }: { group: GroupDetail; member: GroupMember; onClose: () => void; onSent: () => void }) {
+  const tx = useScheduleText()
+  const { locale, number } = useI18n()
+  const pay = usePaymentRequest(group.id)
+  const preview = useJoinPreview(group.id, member.learnerId, '')
+  const [typed, setTyped] = useState('')
+  const p = preview.data
+  const suggested = p ? (p.lessonsLeft > 0 ? p.lessonsLeft : (p.lessonsInFull ?? 0)) : 0
+  const lessons = typed === '' ? suggested : Number(typed)
+  const per = member.priceKind === 'grant' ? 0 : p?.pricePerLessonMinor ?? 0
+  const ok = Number.isInteger(lessons) && lessons >= 1 && lessons <= 200
+  return (
+    <Dialog
+      title={tx(G.payTitle, { name: member.name })}
+      onClose={onClose}
+      footer={
+        <>
+          <DialogCancelButton onClick={onClose} />
+          <button type="button" className="btn btn--primary" disabled={!ok || pay.isPending} onClick={() => pay.mutate({ learnerId: member.learnerId, lessons }, { onSuccess: onSent })}>{tx(G.paymentRequest)}</button>
+        </>
+      }
+    >
+      <label className="field">
+        <span className="field__label">{tx(G.payLessons)}</span>
+        <input className="input" type="number" min={1} max={200} dir="ltr" value={typed === '' ? (suggested || '') : typed} onChange={(e) => setTyped(e.target.value)} />
+      </label>
+      {p && <p>{tx(G.payAmount)}: {formatMoney(lessons * per, group.currency, locale)} ({number(lessons)} × {formatMoney(per, group.currency, locale)})</p>}
+      {pay.error != null && <p className="field__error" role="alert">{describeScheduleError(pay.error, locale)}</p>}
+    </Dialog>
+  )
+}
+
+/**
+ * The Teachers department manager may set the group's pay but not run the group, so the server refuses the group itself
+ * (403). Such a viewer gets the rate panel alone; anyone else who is refused the group gets the refusal.
+ */
+function RateOnly({ id }: { id: string }) {
+  const tx = useScheduleText()
+  const rate = useTeacherRate(id)
+  return (
+    <>
+      <PageHeader back={{ to: LESSON_GROUPS_PATH, label: tx(G.backToList) }} title={tx(G.rateTitle)} />
+      {rate.isLoading ? null : rate.isError ? <p className="field__error" role="alert">{tx(G.noAccess)}</p> : <TeacherRatePanel groupId={id} />}
+    </>
   )
 }

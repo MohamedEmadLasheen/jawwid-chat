@@ -82,7 +82,7 @@ export interface CreateGroup {
   slots: GroupSlot[]
 }
 
-export type UpdateGroup = Partial<Pick<CreateGroup, 'name' | 'maxStudents' | 'priceMinor' | 'supervisorId' | 'trialMode'>> & { closed?: boolean }
+export type UpdateGroup = Partial<Pick<CreateGroup, 'name' | 'maxStudents' | 'priceMinor' | 'supervisorId' | 'trialMode' | 'teacherId'>> & { closed?: boolean }
 
 export interface AddMember {
   learnerId: string
@@ -94,12 +94,14 @@ export interface AddMember {
 /** What a student who joins late pays: only the lessons left. */
 export interface JoinPreview {
   lessonsLeft: number
+  /** Lessons in one whole cycle (a month), the natural size of a renewal. */
+  lessonsInFull?: number
   pricePerLessonMinor: number
   amountDueMinor: number
   currency?: string
 }
 
-export type MoveEnd = { type: 'private' } | { type: 'group'; groupId: string }
+export type MoveEnd = { type: 'private'; /** What one private lesson costs after the move (minor units); the server needs it to value the lessons. */ pricePerLessonMinor?: number } | { type: 'group'; groupId: string }
 export interface MoveBody {
   learnerId: string
   from: MoveEnd
@@ -110,9 +112,12 @@ export interface MoveBody {
 export interface MovePreview {
   remainingLessons: number
   remainingValueMinor: number
-  pricePerLessonMinor: number
-  newLessons: number
+  /** What the server really answers (POST /lesson-groups/moves/preview). */
+  totalLessons: number
+  carriedLessons?: number
+  leftoverValueMinor?: number
   extraToPayMinor: number
+  canConfirm?: boolean
   currency?: string
 }
 
@@ -133,6 +138,11 @@ export interface GroupLessonStudents {
 
 const enc = encodeURIComponent
 
+export interface LearnerOptions {
+  students: Array<{ id: string; name: string; family: { displayName: string } }>
+  filters: { supervisors: PersonRef[] }
+}
+
 export const groupsApi = {
   list: (q: { status?: string; teacherId?: string } = {}) => api.get<{ groups: GroupSummary[] }>('/lesson-groups', q),
   get: (id: string) => api.get<GroupDetail>(`/lesson-groups/${enc(id)}`),
@@ -152,7 +162,18 @@ export const groupsApi = {
   postpone: (lessonId: string) => api.post<{ ok?: boolean }>(`/lessons/${enc(lessonId)}/postpone`, {}),
   substitute: (lessonId: string, body: { teacherId: string; reason?: string }) => api.post<{ ok?: boolean }>(`/lessons/${enc(lessonId)}/substitute`, body),
   /** Existing endpoints, reused for the pickers (students.view / lessons.view). */
-  learners: () => api.get<{ students: Array<{ id: string; name: string; family: { displayName: string } }>; filters: { supervisors: PersonRef[] } }>('/learners', { limit: 200 }),
+  /** The server caps a page at 100 students, so a bigger academy is read page by page (at most 30 pages). */
+  learners: async (): Promise<LearnerOptions> => {
+    const page = (n: number) => api.get<LearnerOptions & { total?: number }>('/learners', { limit: 100, page: n })
+    const first = await page(1)
+    const students = [...first.students]
+    for (let n = 2; n <= 30 && students.length < (first.total ?? 0); n++) {
+      const more = await page(n)
+      if (more.students.length === 0) break
+      students.push(...more.students)
+    }
+    return { students, filters: first.filters }
+  },
   teachers: () => api.get<{ teachers: Array<{ id: string; name: string; isActive: boolean }> }>('/teachers/candidates'),
 }
 

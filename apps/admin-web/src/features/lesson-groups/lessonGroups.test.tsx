@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
 import { chooseOption } from '@/test/select'
 import { navAreas, visibleAreas } from '@/core/permissions/capabilities'
 import type { GroupDetail, GroupMember } from './api'
-import { GroupBody } from './GroupPage'
+import { groupsApi } from './api'
+import { GroupBody, GroupPage } from './GroupPage'
 import { hasSingleStudentAlert, priceMark } from './model'
 
 /** PD-94: the group page's rules, through the real components with `fetch` answered at the network boundary. Synthetic people only. */
@@ -87,6 +89,81 @@ describe('the group page', () => {
     expect(calls('GET', /\/join-preview\?/).length).toBeGreaterThan(0)
   })
 
+  it('removing a student who still has paid lessons warns with their count before anything is sent', async () => {
+    on('DELETE', /\/members\//, () => json(GROUP))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'إزالة' }))[0]!)
+    expect(await screen.findByText(/لسه للطالب 6 حصة مدفوعة/)).toBeInTheDocument()
+    expect(calls('DELETE', /\/members\//)).toHaveLength(0)
+  })
+
+  it('a student with no lessons left (or below zero) is marked "محتاج تجديد"; one with lessons is not', async () => {
+    show({ ...GROUP, members: [member(1, { lessonsLeft: -1 }), member(2, { lessonsLeft: 4 })] })
+    expect(await screen.findAllByText('محتاج تجديد')).toHaveLength(1)
+  })
+
+  it('editing a group can change its weekly times: the new times go to the times route, the teacher is not re-sent when unchanged', async () => {
+    on('PATCH', /\/lesson-groups\/grp-1$/, () => json(GROUP))
+    on('PUT', /\/lesson-groups\/grp-1\/slots$/, () => json(GROUP))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }))
+    const minutes = await screen.findByRole('spinbutton', { name: 'الدقائق' })
+    await user.clear(minutes)
+    await user.type(minutes, '90')
+    await user.click(screen.getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(calls('PUT', /\/slots$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('PUT', /\/slots$/)[0]![1] as RequestInit).body))).toEqual({ slots: [{ weekday: 6, startMinute: 1020, durationMinutes: 90 }] })
+    expect(JSON.parse(String((calls('PATCH', /\/lesson-groups\/grp-1$/)[0]![1] as RequestInit).body))).not.toHaveProperty('teacherId')
+  })
+
+  it('the student and supervisor pickers never ask for more than 100 per page (the server answers 400 above that) and read every page', async () => {
+    const page = (ids: number[]) => json({ students: ids.map((n) => ({ id: `k-${n}`, name: `طالب ${n}`, family: { displayName: 'أسرة' } })), filters: { supervisors: [{ id: 's-1', name: 'مشرف' }] }, total: 4 })
+    on('GET', /\/learners\?.*page=2/, () => page([101, 102]))
+    on('GET', /\/learners\?.*page=1/, () => page([1, 2]))
+    const all = await groupsApi.learners()
+    expect(all.students.map((s) => s.id)).toEqual(['k-1', 'k-2', 'k-101', 'k-102'])
+    for (const [u] of fetchMock.mock.calls) expect(Number(new URL(String(u), 'http://x').searchParams.get('limit'))).toBeLessThanOrEqual(100)
+    expect(all.filters.supervisors).toHaveLength(1)
+  })
+
+  it('"طلب دفع" asks for a number of lessons first (a renewal at 0 left starts at a full month) and sends it', async () => {
+    on('GET', /\/join-preview/, () => json({ lessonsLeft: 0, lessonsInFull: 4, pricePerLessonMinor: 12500, amountDueMinor: 0 }))
+    on('POST', /\/payment-requests$/, () => json({ request: { id: 'r-1' } }, 201))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'طلب دفع' }))[0]!)
+    const dlg = await screen.findByRole('dialog')
+    const count = await within(dlg).findByRole('spinbutton', { name: 'عدد الحصص' })
+    await waitFor(() => expect(count).toHaveValue(4))
+    expect(calls('POST', /\/payment-requests$/)).toHaveLength(0)
+    await user.click(within(dlg).getByRole('button', { name: 'طلب دفع' }))
+    await waitFor(() => expect(calls('POST', /\/payment-requests$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('POST', /\/payment-requests$/)[0]![1] as RequestInit).body))).toEqual({ learnerId: 'k-1', lessons: 4 })
+  })
+
+  it('a viewer refused the group but allowed to read its teacher rate (the Teachers manager) gets the rate panel alone', async () => {
+    on('GET', /\/lesson-groups\/grp-1$/, () => json({ error: { code: 'COMM.FORBIDDEN', message: 'no' } }, 403))
+    on('GET', /\/teacher-rate$/, () => json({ hourlyRate: 60, currency: 'EGP', effectiveFrom: '2026-11-01' }))
+    renderWithProviders(<Routes><Route path="/lesson-groups/:id" element={<GroupPage />} /></Routes>, { staff, locale: 'ar', route: '/lesson-groups/grp-1' })
+    expect(await screen.findByTestId('lg-rate-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'إضافة طالب' })).toBeNull()
+  })
+
+  it('moving to private lessons asks for the new private lesson price first and sends it with the move', async () => {
+    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 50000, totalLessons: 4, extraToPayMinor: 0, currency: 'EGP' }))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: 'نقل' }))[0]!)
+    const dlg = await screen.findByRole('dialog')
+    expect(within(dlg).getByRole('button', { name: 'عرض الحساب' })).toBeDisabled()
+    await user.type(within(dlg).getByLabelText('سعر الحصة الخاصة الجديدة'), '150')
+    await user.click(within(dlg).getByRole('button', { name: 'عرض الحساب' }))
+    await waitFor(() => expect(calls('POST', /\/moves\/preview$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('POST', /\/moves\/preview$/)[0]![1] as RequestInit).body)).to).toEqual({ type: 'private', pricePerLessonMinor: 15000 })
+  })
+
   it('alerts the supervisor when one student is left, with choices and nothing moved by itself', async () => {
     const alone = { ...GROUP, studentCount: 1, members: [member(1)], alerts: [{ kind: 'single_student' }] }
     on('POST', /\/moves/, () => json({ ok: true }))
@@ -106,7 +183,7 @@ describe('the group page', () => {
 
   it('the move shows the calculation first; confirm stays off until it has been read', async () => {
     on('GET', /\/lesson-groups(\?|$)/, () => json({ groups: [] }))
-    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 10000, pricePerLessonMinor: 2500, newLessons: 5, extraToPayMinor: 2500 }))
+    on('POST', /\/moves\/preview$/, () => json({ remainingLessons: 4, remainingValueMinor: 10000, pricePerLessonMinor: 2500, totalLessons: 5, leftoverValueMinor: 500, extraToPayMinor: 2500, canConfirm: true }))
     on('POST', /\/moves$/, () => json({ ok: true }))
     show(GROUP)
     const user = userEvent.setup()
@@ -115,9 +192,12 @@ describe('the group page', () => {
     const dlg = await screen.findByRole('dialog')
     const confirm = within(dlg).getByRole('button', { name: 'تأكيد النقل' })
     expect(confirm).toBeDisabled()
+    await user.type(within(dlg).getByLabelText('سعر الحصة الخاصة الجديدة'), '25')
     await user.click(within(dlg).getByRole('button', { name: 'عرض الحساب' }))
     const calc = await within(dlg).findByLabelText('الحساب')
     expect(calc).toHaveTextContent('الفرق المطلوب دفعه')
+    expect(calc).toHaveTextContent('قيمة متبقية')
+    expect(calc).not.toHaveTextContent('ليس رقمًا')
     expect(calls('POST', /\/moves$/)).toHaveLength(0)
     await waitFor(() => expect(confirm).toBeEnabled())
     await user.click(confirm)
