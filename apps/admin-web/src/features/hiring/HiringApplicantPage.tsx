@@ -47,7 +47,7 @@ function Detail({ d }: { d: HiringDetail }) {
           <div>
             <h2 className="hr-h">{d.name}</h2>
             <p className="rw-sub">{d.job.title}{d.job.level === 'manager' ? ' (مدير)' : ''} · {d.job.departmentLabel}</p>
-            <p className="rw-sub" dir="ltr">{d.email} · {d.whatsapp}{d.country ? ` · ${d.country}` : ''}</p>
+            <p className="rw-sub" dir="ltr" style={{ overflowWrap: "anywhere" }}>{d.email} · {d.whatsapp}{d.country ? ` · ${d.country}` : ''}</p>
           </div>
           <Badge tone={d.stage === 'rejected' ? 'danger' : d.stage === 'contract' ? 'ok' : 'info'} dot>{H_STAGE_LABEL[d.stage]}</Badge>
         </div>
