@@ -20,6 +20,8 @@ import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
 import { seedFromEnrolment } from '../parent-profile/parent-record.service';
 import { contactKeyHash } from './contact-key';
 import { e164ForKey } from './intake-input';
+import { ACADEMY_ZONE } from '../platform/time-zone';
+import { academyDay, computeStats, daysBetween, isDay, type StatLearner } from './new-student-stats';
 
 type PresentedForm = NonNullable<Awaited<ReturnType<NewStudentsService['get']>>>;
 
@@ -121,6 +123,93 @@ export class NewStudentEnrolmentService {
       dashboardTile('new_students.unassigned', r?.unassigned ?? 0, r?.unassigned_oldest ?? null, capped),
       dashboardTile('new_students.waiting', r?.waiting ?? 0, null, capped),
     ];
+  }
+
+  /**
+   * Owner request 2026-12-29: how many new families and students joined, in a period, against the period before,
+   * month by month, and per supervisor. The rule for "which date" is in new-student-stats.ts.
+   *
+   * Who sees which families is the page's rule: the super admin and the Operations manager, every family; an Operations
+   * supervisor (and her active backup), the children she supervises; the Sales manager, the families that came through a
+   * trial or have a Sales owner; a Sales member, the families she owns or recorded. Anyone else is refused.
+   */
+  async stats(actorId: string, raw: Record<string, unknown>) {
+    const actor = await this.conversations.requireActor(actorId);
+    const viewer = await this.viewer(actor);
+    if (!viewer.superAdmin && !viewer.opsManager && !viewer.operations && !viewer.sales) {
+      throw new CommError(CommErrorCode.LESSON_DENIED, 'the New Students page belongs to Operations and Sales');
+    }
+    const org = actor.organizationId as string;
+    const today = academyDay(new Date());
+    const str = (k: string) => (typeof raw[k] === 'string' && raw[k] !== '' ? (raw[k] as string) : undefined);
+    const bad = (m: string) => new CommError(CommErrorCode.VALIDATION, m, 400);
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const from = str('from') ?? monthStart;
+    const to = str('to') ?? today;
+    const compareFrom = str('compareFrom');
+    const compareTo = str('compareTo');
+    for (const [k, v] of [['from', from], ['to', to], ['compareFrom', compareFrom], ['compareTo', compareTo]] as const) {
+      if (v !== undefined && !isDay(v)) throw bad(`${k}: a day as YYYY-MM-DD`);
+    }
+    if (from > to) throw bad('from: not after to');
+    if (daysBetween(from, to) > 3660) throw bad('the period: at most ten years');
+    if ((compareFrom === undefined) !== (compareTo === undefined)) throw bad('compareFrom and compareTo go together');
+    if (compareFrom !== undefined && compareTo !== undefined && compareFrom > compareTo) throw bad('compareFrom: not after compareTo');
+    const supervisorId = str('supervisorId');
+    if (supervisorId !== undefined && !isUuid(supervisorId)) throw bad('supervisorId: an id');
+    const months = str('months') === undefined ? 12 : Number(str('months'));
+    if (!Number.isInteger(months) || months < 1 || months > 36) throw bad('months: 1 to 36');
+
+    const all = viewer.superAdmin || viewer.opsManager;
+    let families: string[] = [];
+    if (!all && viewer.sales) {
+      const rows = await this.prisma.$queryRaw<Array<{ family_id: string }>>`
+        SELECT DISTINCT e.family_id::text AS family_id
+          FROM chat.student_enrolment e
+         WHERE e.organization_id = ${org}::uuid
+           AND ((chat.sales_department_role(${actor.actorId}::uuid) = 'manager'
+                 AND (e.lesson_id IS NOT NULL OR EXISTS (SELECT 1 FROM chat.family_sales_owner o WHERE o.family_id = e.family_id)))
+                OR EXISTS (SELECT 1 FROM chat.family_sales_owner o WHERE o.family_id = e.family_id AND o.staff_id = ${actor.actorId}::uuid)
+                OR EXISTS (SELECT 1 FROM chat.trial_subscription t WHERE t.lesson_id = e.lesson_id AND t.recorded_by = ${actor.actorId}::uuid))`;
+      families = rows.map((r) => r.family_id);
+    }
+    const supervised = all ? [] : viewer.supervised;
+    const rows = await this.prisma.$queryRaw<Array<{
+      learner_id: string; name: string; family_id: string; family_name: string; joined_at: Date | null;
+      supervisor_id: string | null; supervisor_name: string | null;
+    }>>`
+      SELECT l.id::text AS learner_id, l.name, l.family_id::text AS family_id, f.display_name AS family_name,
+             (SELECT min(e.assigned_at) FROM chat.student_enrolment e
+               WHERE e.organization_id = ${org}::uuid AND l.id = ANY(e.learner_ids)) AS joined_at,
+             ls.supervisor_id::text AS supervisor_id, s.name AS supervisor_name
+        FROM chat.learner l
+        JOIN chat.family f ON f.id = l.family_id
+        LEFT JOIN chat.learner_supervision ls ON ls.learner_id = l.id
+        LEFT JOIN chat.staff s ON s.id = ls.supervisor_id
+       WHERE l.organization_id = ${org}::uuid AND l.purged_at IS NULL AND f.purged_at IS NULL
+         AND (${all}::boolean
+              OR l.family_id = ANY(${families}::uuid[])
+              OR l.family_id IN (SELECT x.family_id FROM chat.learner x WHERE x.id = ANY(${supervised}::uuid[])))
+       ORDER BY l.id`;
+    const learners: StatLearner[] = rows.map((r) => ({
+      learnerId: r.learner_id,
+      name: r.name,
+      familyId: r.family_id,
+      familyName: r.family_name,
+      joinedAt: r.joined_at,
+      supervisor: r.supervisor_id ? { id: r.supervisor_id, name: r.supervisor_name ?? '' } : null,
+    }));
+    let visible: Set<string> | null = null;
+    if (!all) {
+      const mine = new Set(supervised);
+      const owned = new Set(families);
+      visible = new Set(learners.filter((l) => mine.has(l.learnerId) || owned.has(l.familyId)).map((l) => l.learnerId));
+    }
+    return {
+      zone: ACADEMY_ZONE,
+      today,
+      ...computeStats(learners, { from, to, compareFrom, compareTo, supervisorId: supervisorId ?? null, visible, today, months }),
+    };
   }
 
   /** The New Students page, filtered for the viewer, each entry with its setup state. */
