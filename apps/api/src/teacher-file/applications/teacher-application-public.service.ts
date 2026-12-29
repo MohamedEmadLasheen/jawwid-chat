@@ -213,7 +213,7 @@ export class TeacherApplicationPublicService {
 
     const token = newTrackingToken();
     const texts = await loadTexts(this.prisma, org);
-    const message = renderStageMessage({ stage: 'received', name: built.core.name, texts, prefix: job ? HIRE_PREFIX : '' });
+    const message = renderStageMessage({ stage: 'received', name: built.core.name, texts, prefix: job ? HIRE_PREFIX : '', jobTitle: job?.title_ar ?? null });
     const applicationId = randomUUID();
     try {
       await this.prisma.$transaction(async (tx) => {

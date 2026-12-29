@@ -53,7 +53,7 @@ import { HiringApplicationService } from './applications/hiring-application.serv
   // module, so no cycle.
   // AccountDeletionModule (PD-56 O-3): the Teacher File's "Close and delete account".
   imports: [CommunicationModule, SupervisionModule, LessonModule, AuthModule, AccountDeletionModule],
-  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController, LessonGroupRateController],
+  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController, HiringApplicationController, LessonGroupRateController],
   providers: [
     LessonGroupRateService,
     TeacherFileService,
