@@ -36,6 +36,7 @@ import { STRIPE_GATEWAY } from '../../src/billing/stripe.gateway';
 import { LESSON_INCLUDE, LessonService } from '../../src/lessons/lesson.service';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
 import { buildGraph, truncate } from './harness';
+import { ConversationService } from '../../src/communication/conversations/conversation.service';
 import { FakeStripe } from './fake-stripe';
 
 process.env.JWT_ACCESS_SECRET ??= 'integration-access-secret-32-chars-min!';
@@ -80,14 +81,16 @@ function addDays(date: string, n: number): string {
 
 /** Two students of different families, each in a one-child group, with their teachers and supervisors. */
 const used = new Set<string>();
-function student() {
+async function student() {
   const f = m.families.find((x) => !used.has(x.id) && x.groups.length > 0 && x.groups[0]!.learnerIds.length === 1)!;
   expect(f).toBeDefined();
   used.add(f.id);
   const group = f.groups[0]!;
   const child = f.children.find((c) => c.id === group.learnerIds[0])!;
+  // The seed makes family groups; a private student's own chat is the student group (the one the subjects hang on).
+  const chat = await app.get(ConversationService).ensureStudentGroup(child.id);
   return {
-    f, child, groupId: group.conversationId,
+    f, child, groupId: chat.id,
     teacher: m.teachers.find((t) => t.id === child.teacherId)!,
     supervisor: m.supervisors.find((s) => s.id === child.supervisorId)!,
     parent: f.parent,
@@ -187,7 +190,7 @@ afterAll(async () => {
 
 describe('PD-97 a student with one subject is unchanged', () => {
   it('GET /subjects lists the primary subject only; lessons, /me/billing and the schedule carry no subject', async () => {
-    const s = student();
+    const s = await student();
     const rows = await subjectsOf(s.child.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: null, isPrimary: true, teacher: { id: s.teacher.id } });
@@ -203,7 +206,7 @@ describe('PD-97 a student with one subject is unchanged', () => {
 
 describe('PD-97 adding a subject', () => {
   it('case A: another teacher -> its own chat with that teacher, the family and the supervisor', async () => {
-    const s = student();
+    const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
     const r = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id });
     expect(r.status).toBe(201);
@@ -223,7 +226,7 @@ describe('PD-97 adding a subject', () => {
   });
 
   it('case B: sameChat with the student\'s own teacher links the existing chat; with another teacher it is refused', async () => {
-    const s = student();
+    const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
     const refused = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id, sameChat: true });
     expect(refused.status).toBe(400);
@@ -237,7 +240,7 @@ describe('PD-97 adding a subject', () => {
   });
 
   it('permissions are those of adding a package: a teacher and a parent are refused', async () => {
-    const s = student();
+    const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
     expect((await http(s.teacher.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseC, teacherId: other.id })).status).toBeGreaterThanOrEqual(403);
     expect((await http(s.parent.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseC, teacherId: other.id })).status).toBeGreaterThanOrEqual(403);
@@ -247,7 +250,7 @@ describe('PD-97 adding a subject', () => {
 
 describe('PD-97 lessons, times and closing are per subject', () => {
   it('a subject is taught by its teacher; closing one subject leaves the other open', async () => {
-    const s = student();
+    const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
     const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseC, teacherId: other.id });
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
@@ -288,7 +291,7 @@ describe('PD-97 lessons, times and closing are per subject', () => {
   });
 
   it('weekly times: replacing one subject\'s times leaves the other\'s; no subjectId = the primary subject only', async () => {
-    const s = student();
+    const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
     const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: other.id });
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
@@ -317,7 +320,7 @@ describe('PD-97 lessons, times and closing are per subject', () => {
 
 describe('PD-97 a chat that holds two subjects closes only when both are closed (case B)', () => {
   it('the primary subject closed alone does not close the shared chat while the added subject has lessons left', async () => {
-    const s = student();
+    const s = await student();
     const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id, sameChat: true });
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
     expect((await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 5, startsOn: addDays(today(), -6) })).status).toBe(201);
@@ -334,7 +337,7 @@ describe('PD-97 a chat that holds two subjects closes only when both are closed 
 
 describe('PD-97 teacher pay counts a student once for the teacher of an added subject', () => {
   it('chat.teacher_student_days: the added subject\'s teacher has the student, with distinct days', async () => {
-    const s = student();
+    const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
     expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: other.id })).status).toBe(201);
     const first = `${today().slice(0, 7)}-01`;

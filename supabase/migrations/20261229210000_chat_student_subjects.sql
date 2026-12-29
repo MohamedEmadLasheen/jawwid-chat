@@ -132,13 +132,26 @@ begin
      and not exists (select 1 from chat.learner_subject s where s.id = new.subject_id and s.learner_id = new.learner_id) then
     raise exception 'a subject belongs to the student of the lesson' using errcode = 'check_violation';
   end if;
-  if tg_table_name = 'lesson' and tg_op = 'INSERT' and new.makeup_for is not null
+  return new;
+end;
+$$;
+
+-- One trigger function per table (AGENTS.md): the make-up rule reads lesson.makeup_for, so it lives in its own function.
+create or replace function chat.guard_lesson_makeup_subject()
+returns trigger
+language plpgsql
+set search_path = chat, pg_temp
+as $$
+begin
+  if new.makeup_for is not null
      and not exists (select 1 from chat.lesson m where m.id = new.makeup_for and m.subject_id is not distinct from new.subject_id) then
     raise exception 'a make-up keeps the subject of the lesson it replaces' using errcode = 'check_violation';
   end if;
   return new;
 end;
 $$;
+create trigger lesson_makeup_keeps_subject before insert on chat.lesson
+  for each row execute function chat.guard_lesson_makeup_subject();
 create trigger lesson_subject_is_fixed before insert or update on chat.lesson
   for each row execute function chat.guard_subject_fixed();
 create trigger learner_schedule_slot_subject_is_fixed before insert or update on chat.learner_schedule_slot

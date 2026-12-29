@@ -2,6 +2,7 @@
 -- Lessons of an added subject lose their subject (they become lessons of the primary subject): review before running.
 drop trigger if exists payment_request_credits_subject on chat.payment_request;
 drop trigger if exists subject_package_refreshes_lock on chat.subject_package;
+drop trigger if exists lesson_makeup_keeps_subject on chat.lesson;
 drop trigger if exists lesson_subject_is_fixed on chat.lesson;
 drop trigger if exists learner_schedule_slot_subject_is_fixed on chat.learner_schedule_slot;
 drop index if exists chat.renewal_request_once_a_day;
