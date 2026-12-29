@@ -1,0 +1,44 @@
+# Several subjects per private (1:1) student
+
+Status: design after the code audit (2026-12-29). Branch `feat/student-multi-subjects`, from `production`.
+Group lessons (#872) are a different feature and stay as they are.
+
+## What the audit found
+Everything on the money, lock and schedule side is keyed by `learner_id` alone:
+
+| Area | Today | Assumption |
+|---|---|---|
+| Package ledger | `chat.learner_subscription` (many rows per learner already) | pooled into one balance (`learner_lessons_used`) |
+| Lock | `chat.package_lock` PK `learner_id`; `chat.package_extra_grant` | one lock, one extras counter per learner |
+| Chat lock | `conversation_package_closed`: closed when every learner with a package is closed | per learner |
+| Teacher | `chat.learner.teacher_id` | one teacher; guards `guard_lesson`, `guard_learner_schedule_slot`, `materialize_lessons` compare to it |
+| Chat | `conversation_one_group_per_learner` unique index | one student group per learner |
+| Course/package size | `chat.learner_enrollment` PK `learner_id` | one course |
+| Supervisor | `chat.learner_supervision` PK `learner_id` | one supervisor |
+| Renewal | `chat.renewal_request` unique (learner, day) | one per child per day |
+| Slots | `scheduling.service.ts` ends ALL a learner's slots | one schedule |
+| Parent app | `/me/billing` one `subscriptions[]` row per child | summed counter |
+| Pay tiers | `teacher_student_days`, `countStudents` | distinct learner per teacher: rule 3 already holds if teacher is found per subject |
+
+## Design (additive; NULL = today's behaviour)
+New table `chat.learner_subject` (id, organization_id, learner_id, course_id, teacher_id, conversation_id, supervisor_id null, ended_at).
+Existing students have no rows: they keep working through `learner.teacher_id` (the "primary subject").
+A nullable `subject_id` is added to: `lesson`, `learner_schedule_slot`, `learner_subscription`, `package_lock`,
+`package_extra_grant`, `payment_request`, `renewal_request`, `conversation`.
+Lock, balance and extras functions take an optional subject; without it they do what they do now.
+Case A: one `learner_subject` + one student group chat per teacher. Case B: several subjects, same teacher, one chat;
+the chat is closed only when all its subjects are closed (rule 1); one subject closed stops only that subject's lessons.
+Rule 2: `learner_subject.supervisor_id` overrides `learner_supervision` for that subject only.
+Rule 3: payroll counts distinct learner per teacher; the teacher lookup reads subjects as well as `learner.teacher_id`.
+
+## Defaults chosen (owner delegated)
+- Renewal and price are per package; renewing one never touches another.
+- Operations and Sales add a subject/package with today's permissions.
+- First package of a second subject is not a new-subscriber Sales commission (it is a later package of the same learner).
+  Open point for the owner if he wants different.
+- Old apps: `/me/billing` keeps one row per child with the summed legacy fields; per-subject packages come in a new optional
+  `packages[]` array. Renewal without a subject keeps its old meaning.
+- Stop/reactivate account stays whole-student (not asked per subject).
+
+## Migration slots (unconfirmed by the lead)
+20261229210000 (tables and columns), 20261229210100 (functions). Both additive; rollback files in `db/rollback/`.
