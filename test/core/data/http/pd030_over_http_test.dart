@@ -39,6 +39,15 @@ void main() {
       expect(server.countOf('POST', '/me/subscriptions/k1/renewal-request'), 1);
     });
 
+    test('PD-97: a renewal for one subject carries its id; without one the body stays empty', () async {
+      server.on('POST', '/me/subscriptions/k1/renewal-request', [const Reply(201, {'id': 'rr1'}), const Reply(201, {'id': 'rr2'})]);
+      await HttpBillingRepository(client: client()).requestRenewal('k1', subjectId: 's2');
+      await HttpBillingRepository(client: client()).requestRenewal('k1');
+      final sent = server.requests.where((r) => r.path == '/me/subscriptions/k1/renewal-request').toList();
+      expect(sent.first.body, {'subjectId': 's2'});
+      expect('${sent.last.body}', isNot(contains('subjectId')));
+    });
+
     test('409 the second time a day: the code reaches the caller', () async {
       server.on('POST', '/me/subscriptions/k1/renewal-request', [Reply.commError(409, BillingErrors.subscriptionState)]);
       await expectLater(

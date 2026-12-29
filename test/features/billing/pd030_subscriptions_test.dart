@@ -455,7 +455,7 @@ class _Billing implements BillingRepository {
   Future<String> invoiceLink(String invoiceId) => throw UnimplementedError();
 
   @override
-  Future<void> requestRenewal(String learnerId) async {
+  Future<void> requestRenewal(String learnerId, {String? subjectId}) async {
     if (renewError != null) throw renewError!;
     renewals.add(learnerId);
   }

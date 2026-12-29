@@ -60,7 +60,7 @@ Future<bool> openScheduledLesson(BuildContext context, WidgetRef ref, ScheduledL
     ref,
     lessonId: lesson.id,
     title: lesson.learnerName,
-    subtitle: '${lessonWhen(context, lesson.startsAt)} · ${scheduleStatus(L10n.of(context), lesson).$1}',
+    subtitle: [lessonWhen(context, lesson.startsAt), if (lesson.subjectName != null) lesson.subjectName!, scheduleStatus(L10n.of(context), lesson).$1].join(' · '),
   );
 }
 
@@ -392,7 +392,7 @@ class _LessonRow extends ConsumerWidget {
       key: ValueKey('schedule-${lesson.id}'),
       leading: Icon(lesson.kind == 'makeup' ? Icons.event_repeat_outlined : Icons.event_outlined),
       title: Text(lesson.learnerName),
-      subtitle: Text([if (withDate) m.formatMediumDate(lesson.startsAt), time, if (lesson.kind == 'makeup') l10n.lessonKindMakeup].join(' · ')),
+      subtitle: Text([if (withDate) m.formatMediumDate(lesson.startsAt), time, if (lesson.subjectName != null) lesson.subjectName!, if (lesson.kind == 'makeup') l10n.lessonKindMakeup].join(' · ')),
       trailing: Chip(
         label: Text(status.$1),
         backgroundColor: status.$2 ? theme.colorScheme.errorContainer : null,
@@ -427,7 +427,7 @@ class _LessonRow extends ConsumerWidget {
 
 /// A lesson's status on the Schedule, and whether it asks the teacher for something.
 (String, bool) scheduleStatus(L10n l10n, ScheduledLesson l) => l.packageStopped && l.outcome == null
-    ? (l10n.lessonStoppedUntilRenewal, true)
+    ? (l.subjectName != null ? l10n.lessonStoppedSubject(l.subjectName!) : l10n.lessonStoppedUntilRenewal, true)
     : _scheduleStatusOf(l10n, l);
 
 (String, bool) _scheduleStatusOf(L10n l10n, ScheduledLesson l) => switch (l.outcome) {

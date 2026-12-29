@@ -238,6 +238,9 @@ abstract final class WireMappers {
   /// `avatarUrl` is the child's photo, set by a parent: a signed link for this
   /// viewer, or absent -- rendered as absent, never as an initial dressed up as
   /// data.
+  /// PD-97: `subject: {id, name}` -> the name, or null.
+  static String? _subjectName(Object? raw) => raw is Map ? _nonEmpty(raw['name']) : null;
+
   static LearnerRef? learner(Object? raw) {
     if (raw is! Map) return null;
 
@@ -381,6 +384,7 @@ abstract final class WireMappers {
       viewerSeatReason: viewerState?['seat'] is Map && (viewerState!['seat']! as Map)['reason'] is String
           ? (viewerState['seat']! as Map)['reason'] as String
           : null,
+      subjectName: _subjectName(json['subject']),
     );
   }
 
