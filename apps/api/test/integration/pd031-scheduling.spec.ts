@@ -510,6 +510,9 @@ describe('6. review fixes', () => {
       packageClosedFor: async () => false,
       packageClosedIn: async () => false,
       closedChildren: async () => [],
+      subjectClosed: async () => false,
+      subjectExtrasLeft: async () => 0,
+      canGrantSubjectExtraLessons: async () => false,
     });
     const withLock = (r: SubscriptionLockReader) =>
       new SchedulingService(g.prisma, g.authz, g.conversations, lessons, g.outbox, g.config, g.reminders, audit, r);
