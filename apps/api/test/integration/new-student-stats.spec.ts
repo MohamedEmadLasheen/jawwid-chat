@@ -4,6 +4,7 @@
  * and who may see what (the page's rule). Fixed dates, passed as the period: no test depends on today.
  * Synthetic fixtures only (G-16).
  */
+import { randomUUID } from 'node:crypto';
 import { CommError, CommErrorCode } from '@platform/errors';
 import { PrismaAuditService } from '@platform/audit.service';
 import { LessonService } from '../../src/lessons/lesson.service';
@@ -64,7 +65,7 @@ beforeEach(async () => {
 describe('stats', () => {
   it('students with no enrolment have no join date: never new, reported apart', async () => {
     const r = await enrolment.stats(s.managerId, PERIOD);
-    expect(r.period.current).toEqual({ families: 0, students: 0 });
+    expect(r.period.current).toMatchObject({ families: 0, students: 0 });
     expect(r.noJoinDate).toEqual({ families: 1, students: 2 });
   });
 
@@ -72,9 +73,9 @@ describe('stats', () => {
     await enrolAt('2026-11-20T10:00:00Z', [s.learnerId]);
     await enrolAt('2026-12-10T10:00:00Z', [s.secondLearnerId], 'added_children');
     const nov = await enrolment.stats(s.managerId, { source: 'all', from: '2026-11-01', to: '2026-11-30' });
-    expect(nov.period.current).toEqual({ families: 1, students: 1 });
+    expect(nov.period.current).toMatchObject({ families: 1, students: 1 });
     const dec = await enrolment.stats(s.managerId, PERIOD);
-    expect(dec.period.current).toEqual({ families: 0, students: 1 });
+    expect(dec.period.current).toMatchObject({ families: 0, students: 1 });
     expect(dec.period.previous).toMatchObject({ families: 1, students: 1 });
     expect(dec.period.diff).toEqual({ families: -1, students: 0 });
   });
@@ -82,18 +83,21 @@ describe('stats', () => {
   it('the supervisor filter lists her students for the period, and the options are the supervisors in scope', async () => {
     await enrolAt('2026-12-10T10:00:00Z', [s.learnerId, s.secondLearnerId]);
     const r = await enrolment.stats(s.managerId, { ...PERIOD, supervisorId: s.ownerId });
-    expect(r.period.current).toEqual({ families: 1, students: 2 });
+    expect(r.period.current).toMatchObject({ families: 1, students: 2 });
     expect(r.people.map((p) => p.learnerId).sort()).toEqual([s.learnerId, s.secondLearnerId].sort());
     expect(r.supervisors.map((x) => x.id)).toContain(s.ownerId);
     const other = await enrolment.stats(s.managerId, { ...PERIOD, supervisorId: s.otherAdminId });
-    expect(other.period.current).toEqual({ families: 0, students: 0 });
+    expect(other.period.current).toMatchObject({ families: 0, students: 0 });
   });
 
   it('a supervisor sees only the children she supervises; someone outside Operations and Sales is refused', async () => {
     await enrolAt('2026-12-10T10:00:00Z', [s.learnerId, s.secondLearnerId]);
     const own = await enrolment.stats(s.ownerId, PERIOD);
-    expect(own.period.current).toEqual({ families: 1, students: 2 });
-    expect(await refused(enrolment.stats(s.otherAdminId, PERIOD))).toBe(CommErrorCode.LESSON_DENIED);
+    expect(own.period.current).toMatchObject({ families: 1, students: 2 });
+    // A finance clerk is in neither Operations nor Sales.
+    const outsider = randomUUID();
+    await g.prisma.$executeRawUnsafe(`insert into chat.staff (id, name, role, is_active) values ($1::uuid, 'fin_stats', 'finance', true)`, outsider);
+    expect(await refused(enrolment.stats(outsider, PERIOD))).toBe(CommErrorCode.LESSON_DENIED);
   });
 
   it('refuses a bad day, a backwards period and a bad supervisor id', async () => {
@@ -104,6 +108,21 @@ describe('stats', () => {
 
   it('source: an intake student with a live carried-over package is transferred, without one it is entered, and a trial is a trial', async () => {
     await enrolAt('2026-12-10T10:00:00Z', [s.learnerId]);
+    // A trial needs its lesson: a prospect and a trial lesson, written as data.
+    const prospectId = randomUUID();
+    const trialLesson = { id: randomUUID() };
+    await g.prisma.$transaction([
+      g.prisma.$executeRawUnsafe(`set local session_replication_role = replica`),
+      g.prisma.$executeRawUnsafe(
+        `insert into chat.trial_prospect (id, organization_id, display_name, created_by, owner_staff_id) values ($1::uuid, chat.default_organization_id(), 'prospect_stats', $2::uuid, $2::uuid)`,
+        prospectId, s.ownerId,
+      ),
+      g.prisma.$executeRawUnsafe(
+        `insert into chat.lesson (id, organization_id, kind, prospect_id, teacher_id, starts_at, ends_at, created_by_kind, created_by)
+         values ($1::uuid, chat.default_organization_id(), 'trial', $2::uuid, $3::uuid, '2026-12-11T09:00:00Z', '2026-12-11T09:30:00Z', 'staff', $4::uuid)`,
+        trialLesson.id, prospectId, s.teacherId, s.ownerId,
+      ),
+    ]);
     await g.prisma.$transaction([
       g.prisma.$executeRawUnsafe(`set local session_replication_role = replica`),
       g.prisma.$executeRawUnsafe(
@@ -112,9 +131,9 @@ describe('stats', () => {
         s.learnerId, s.familyId, s.ownerId,
       ),
       g.prisma.$executeRawUnsafe(
-        `insert into chat.student_enrolment (organization_id, family_id, contact_id, learner_ids, origin, kind, assigned_by, assigned_at)
-         values (chat.default_organization_id(), $1::uuid, $2::uuid, $3::uuid[], 'trial', 'added_children', $4::uuid, '2026-12-12T10:00:00Z')`,
-        s.familyId, s.parentId, [s.secondLearnerId], s.ownerId,
+        `insert into chat.student_enrolment (organization_id, lesson_id, family_id, contact_id, learner_ids, origin, kind, assigned_by, assigned_at)
+         values (chat.default_organization_id(), $5::uuid, $1::uuid, $2::uuid, $3::uuid[], 'trial', 'added_children', $4::uuid, '2026-12-12T10:00:00Z')`,
+        s.familyId, s.parentId, [s.secondLearnerId], s.ownerId, trialLesson.id,
       ),
     ]);
     // The trial child has no payment yet: not paid, so apart from the headline.
@@ -123,9 +142,9 @@ describe('stats', () => {
     expect(before.period.current.by.trial_unpaid.students).toBe(1);
     // Money arrives (a payment of the child): now the headline.
     await g.prisma.$executeRawUnsafe(
-      `insert into chat.payment (organization_id, family_id, learner_id, method, amount_minor, currency, paid_on)
-       values (chat.default_organization_id(), $1::uuid, $2::uuid, 'cash', 10000, 'EGP', '2026-12-13')`,
-      s.familyId, s.secondLearnerId,
+      `insert into chat.payment (organization_id, family_id, learner_id, method, amount_minor, currency, paid_on, recorded_by)
+       values (chat.default_organization_id(), $1::uuid, $2::uuid, 'cash', 10000, 'EGP', '2026-12-13', $3::uuid)`,
+      s.familyId, s.secondLearnerId, s.ownerId,
     );
     const r = await enrolment.stats(s.managerId, PERIOD);
     expect(r.period.current.by.transferred.students).toBe(1);
@@ -137,7 +156,7 @@ describe('stats', () => {
     expect(headline.scope.source).toBe('trial');
     expect(headline.period.current.students).toBe(1);
     // A voided payment is not money: the child goes back to "not paid yet".
-    await g.prisma.$executeRawUnsafe(`update chat.payment set voided_at = now(), void_reason = 'test' where learner_id = $1::uuid`, s.secondLearnerId);
+    await g.prisma.$executeRawUnsafe(`update chat.payment set voided_at = now(), voided_by = $2::uuid, void_reason = 'test' where learner_id = $1::uuid`, s.secondLearnerId, s.ownerId);
     const voided = await enrolment.stats(s.managerId, PERIOD);
     expect(voided.period.current.by.trial_unpaid.students).toBe(1);
     expect(await refused(enrolment.stats(s.managerId, { source: 'bogus' }))).toBe(CommErrorCode.VALIDATION);
