@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
@@ -10,6 +11,7 @@ import '../../calls/application/call_session.dart';
 import '../../lessons/presentation/lesson_card_view.dart' show lessonNowProvider;
 import '../../lessons/presentation/lesson_ticket_sheet.dart' show lessonTicketsProvider;
 import '../../messages/application/away_teachers.dart';
+import '../../messages/application/drafts_controller.dart';
 import '../../messages/application/marks_providers.dart';
 import '../../messages/application/messages_controller.dart';
 import '../domain/conversation_list.dart';
@@ -67,7 +69,18 @@ class ChatRealtimeCoordinator {
   /// Conversations this coordinator has asked the server to subscribe it to.
   Set<String> get requested => Set.unmodifiable(_requested);
 
+  /// PD-95: drafts are saved when the app goes to the background and re-read when it comes back.
+  late final _lifecycle = _DraftsLifecycle(_ref);
+  bool _observing = false;
+
   void start() {
+    // A plain unit test has no widgets binding: it has no app lifecycle either.
+    try {
+      WidgetsBinding.instance.addObserver(_lifecycle);
+      _observing = true;
+    } on Object {
+      _observing = false;
+    }
     _signals = _client.chatSignals.listen(_onSignal);
     _safety = Timer.periodic(safetyResyncInterval, (_) => _catchUpEverything());
     _ref.listen<AsyncValue<List<ConversationSection>>>(
@@ -170,9 +183,16 @@ class ChatRealtimeCoordinator {
         // PD-46 / CHATSCHED-002: an open chat's time cards re-read where their lessons
         // stand, and its "+" its tickets. Only what a screen is showing is re-read.
         signal.conversationIds.forEach(_refreshLessons);
+      case ChatSignalKind.draftChanged:
+        // PD-95: another device (or a colleague) changed a draft. It is no message: the list is not re-read, nor is
+        // anything marked unread; the drafts are.
+        if (id != null) {
+          _ref.read(draftsProvider.notifier).onRemoteChange(id, ownerId: signal.draftOwnerId, rev: signal.draftRev, change: signal.draftChange);
+        }
       case ChatSignalKind.reconnected:
         // Anything may have happened while the socket was down.
         _catchUpEverything();
+        unawaited(_ref.read(draftsProvider.notifier).resume());
         _ref.invalidate(awayTeachersProvider);
     }
   }
@@ -229,11 +249,34 @@ class ChatRealtimeCoordinator {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    if (_observing) WidgetsBinding.instance.removeObserver(_lifecycle);
     _listRefresh?.cancel();
     _safety?.cancel();
     unawaited(_signals?.cancel());
     _signals = null;
     _requested.clear();
+  }
+}
+
+class _DraftsLifecycle with WidgetsBindingObserver {
+  _DraftsLifecycle(this._ref);
+
+  final Ref _ref;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_ref.mounted) return;
+    final drafts = _ref.read(draftsProvider.notifier);
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(drafts.resume());
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        unawaited(drafts.flushAll());
+      case AppLifecycleState.detached:
+        break;
+    }
   }
 }
 

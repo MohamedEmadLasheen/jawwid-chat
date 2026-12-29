@@ -10,6 +10,7 @@ import { StoryService } from '../stories/story.service';
 import { AvatarService } from '../profile/avatar.service';
 import { ChatThemeService } from '../themes/chat-theme.service';
 import { StickerService } from '../stickers/sticker.service';
+import { MessageDraftService } from '../drafts/message-draft.service';
 import { CommError, CommErrorCode } from '../../platform/errors';
 
 /**
@@ -47,6 +48,7 @@ export class MediaController {
     @Optional() private readonly avatars?: AvatarService,
     @Optional() private readonly themes?: ChatThemeService,
     @Optional() private readonly stickers?: StickerService,
+    @Optional() private readonly drafts?: MessageDraftService,
   ) {}
 
   @Get('attachments/:attachmentId')
@@ -94,6 +96,24 @@ export class MediaController {
           ? this.stickers.authorizeRead(stickerId, actorId, variant as MediaVariant)
           : Promise.reject(new CommError(CommErrorCode.STICKER_NOT_FOUND, 'not available', 404)),
       'private, max-age=3600',
+    );
+  }
+
+  /** PD-95: a draft's picture or recording. `id` is `<draftId>.<attachmentId>`; who may see the draft is decided again per request. */
+  @Get('drafts/:id')
+  async draft(
+    @Param('id') id: string,
+    @Query('v') variant: string,
+    @Query('a') actorId: string,
+    @Query('e') expires: string,
+    @Query('s') sig: string,
+    @Req() req: RequestLike,
+    @Res() res: ResponseLike,
+  ): Promise<void> {
+    return serveAuthorizedMedia(this.deps(), 'drafts', id, variant, actorId, expires, sig, req, res, () =>
+      this.drafts
+        ? this.drafts.authorizeMediaRead(id, actorId, variant === 't' ? 't' : 'o')
+        : Promise.reject(new CommError(CommErrorCode.DRAFT_NOT_FOUND, 'not available', 404)),
     );
   }
 

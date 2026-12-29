@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ApiError } from '@/core/api/errors'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ROLE_LABEL } from '@/features/profile/copy'
 import { Icon } from '@/shared/components/Icon'
@@ -10,6 +11,9 @@ import { matchQuickReplies, QuickRepliesDialog, useQuickReplies } from './QuickR
 import { chatApi, chatKeys, type MentionCandidates, type SendMention } from './chatApi'
 import { activeMentionQuery, insertMention, spansFor, type PickedMention } from './mentions'
 import { useTypingSignal } from './useTyping'
+import { useDraftSync } from './useDraftSync'
+import type { Adopted } from './draftSession'
+import { HeldAttachments } from './DraftStrip'
 import { ScheduleMenu } from './ScheduledSend'
 import { StickerPanel, useStickerHome } from './StickerPanel'
 import { EmojiButton, insertAtCaret } from '../emoji'
@@ -81,7 +85,13 @@ export function ChatComposer({
   onCancelEdit,
   extraItems = [],
   speakAsName = null,
+  onRestoreReply,
+  onDraftSent,
 }: {
+  /** PD-95: a saved draft carries the message it replies to: the thread puts it back as the reply (null = none). */
+  onRestoreReply?: (messageId: string | null) => void
+  /** PD-95: the draft itself was sent (it held a photo or recording): the thread re-reads its messages. */
+  onDraftSent?: () => void
   onSend: (input: ComposerSend) => void
   /** PD-61: the supervisor this viewer may choose to be shown as (management and supervisors); null = no choice. */
   speakAsName?: string | null
@@ -270,10 +280,49 @@ export function ChatComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingId])
 
+  // PD-95: this chat's draft -- kept on this device and on the server, shown on every device of the account.
+  const editingRef = useRef(false)
+  editingRef.current = !!editingId
+  const replyId = reply?.messageId ?? null
+  const mentionSpans = useMemo(() => spansFor(body, picked), [body, picked])
+  const adopt = useCallback(
+    (a: Adopted | null) => {
+      if (editingRef.current) {
+        // An edit of a sent message is on screen: the draft waits behind it, and comes back with it.
+        draft.current = a?.text ?? ''
+        return
+      }
+      setBody(a?.text ?? '')
+      setVisibility(a?.visibility ?? 'customer')
+      setPicked(
+        (a?.mentions ?? []).flatMap((m) => {
+          const x = m as { start?: number; length?: number; actorId?: string; role?: 'supervisor' | 'admin' }
+          if (typeof x.start !== 'number' || typeof x.length !== 'number' || !a) return []
+          const label = a.text.slice(x.start + 1, x.start + x.length)
+          if (!label) return []
+          return [{ label, target: x.actorId ? { actorId: x.actorId } : { role: x.role ?? 'supervisor' } }]
+        }),
+      )
+      onRestoreReply?.(a?.replyToMessageId ?? null)
+    },
+    [onRestoreReply],
+  )
+  const drafts = useDraftSync({
+    conversationId,
+    body,
+    replyToMessageId: replyId,
+    visibility,
+    mentions: mentionSpans,
+    files,
+    onAdopt: adopt,
+    paused: !!editing,
+  })
+  const [draftError, setDraftError] = useState<string | null>(null)
+
   // PARENT-003: the server's limit, counted as it counts; past it, Send waits and the counter says why.
   const length = messageLength(body.trim())
   const tooLong = messageTooLong(body.trim())
-  const canSend = !tooLong && (editing ? body.trim().length > 0 : body.trim().length > 0 || files.length > 0)
+  const canSend = !tooLong && (editing ? body.trim().length > 0 : (body.trim().length > 0 || files.length > 0 || drafts.held.length > 0) && !(drafts.held.length > 0 && drafts.uploading))
 
   function submit() {
     if (!canSend) return
@@ -283,11 +332,28 @@ export function ChatComposer({
     }
     const text = body.trim()
     typing.stop()
+    if (drafts.held.length > 0) {
+      // A photo or recording only the server holds (a draft from before, or from another device): the draft itself is sent.
+      setDraftError(null)
+      drafts
+        .sendDraft()
+        .then(() => {
+          onDraftSent?.()
+          onCancelReply()
+          setBody('')
+          setFiles([])
+          setPicked([])
+        })
+        .catch((e: unknown) => setDraftError(e instanceof ApiError ? e.localized(locale === 'ar' ? 'ar' : 'en') : copy.draftSendFailed))
+      return
+    }
     onSend({ body: text, visibility, files, mentions: spansFor(text, picked), ...(asSupervisor && speakAsName && !isInternal ? { speakAs: 'supervisor' as const } : {}) })
     setAsSupervisor(false)
     setBody('')
     setFiles([])
     setPicked([])
+    // The message is on its way: its draft goes (a finished recording that is still waiting stays).
+    if (!drafts.voice) void drafts.discard()
   }
 
   const pick = (list: FileList | null) => {
@@ -395,6 +461,13 @@ export function ChatComposer({
             </li>
           ))}
         </ul>
+      )}
+
+      {!editing && <HeldAttachments held={drafts.held} onRemove={drafts.removeHeld} copy={copy} />}
+      {draftError && !editing && (
+        <p className="cw-composer__over" role="alert">
+          {draftError}
+        </p>
       )}
 
       {suggesting && (
@@ -654,6 +727,7 @@ export function ChatComposer({
             onAutoStarted={onVoiceAutoStarted}
             onSent={onVoiceSent}
             onRecordingChange={isInternal ? undefined : typing.recording}
+            onReview={drafts.setVoice}
           />
         )}
         {length > MESSAGE_COUNTER_FROM && (

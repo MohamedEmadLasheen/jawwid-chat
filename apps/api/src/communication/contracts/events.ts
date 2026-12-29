@@ -241,6 +241,12 @@ export const CommEvent = {
    * "Mentioned -- waiting" rows, and to the target's actor room.
    */
   MENTION_UPDATED: 'mention.updated',
+  /**
+   * PD-95: a message draft was saved, sent or deleted. A refetch signal for the people who may see that draft (its writer
+   * and, for a shared staff draft, staff who may open the chat), never a teacher or a parent who is not its writer. Ids,
+   * the revision and the kind of change only: NEVER the text, a name or the media.
+   */
+  DRAFT_CHANGED: 'draft.changed',
 } as const;
 
 export type CommEventName = (typeof CommEvent)[keyof typeof CommEvent];
@@ -542,6 +548,14 @@ export interface LearnerRewardUndonePayload {
   stars: number;
 }
 
+export interface DraftChangedPayload {
+  conversationId: string;
+  draftId: string;
+  ownerId: string;
+  change: 'saved' | 'deleted' | 'sent';
+  rev: number;
+}
+
 export interface CommEventPayloads {
   [CommEvent.MESSAGE_CREATED]: MessageCreatedPayload;
   [CommEvent.MESSAGE_DELETED]: MessageDeletedPayload;
@@ -589,6 +603,7 @@ export interface CommEventPayloads {
   [CommEvent.TEACHER_SUSPENDED]: TeacherSuspendedPayload;
   [CommEvent.MENTION_CREATED]: MentionCreatedPayload;
   [CommEvent.MENTION_UPDATED]: MentionUpdatedPayload;
+  [CommEvent.DRAFT_CHANGED]: DraftChangedPayload;
   [CommEvent.CASE_OPENED]: CaseOpenedPayload;
   [CommEvent.CASE_ASSIGNED]: CaseAssignedPayload;
   [CommEvent.CASE_DUE_SOON]: CaseDueSoonPayload;
