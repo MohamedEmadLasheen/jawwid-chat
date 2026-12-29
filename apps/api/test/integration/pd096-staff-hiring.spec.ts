@@ -334,7 +334,7 @@ describe('4. the whole circle (an employee)', () => {
     expect(page.json.tasks[0].body.endsWith('استخدام الـ AI مسموح ومرحب به. اكتب لنا أين استخدمته، وماذا عدّلت بنفسك.')).toBe(true);
     const mail1 = mailer.sent.find((x) => x.text.includes('المهمة العملية'));
     expect(mail1).toBeTruthy();
-    expect(mail1!.text).toContain('أعجبنا طلبك ويسعدنا أن نتعرف عليك');
+    expect(mail1!.text).toContain('سعدنا بإجابتك على المهمة ويسعدنا أن نتعرف عليك');
   });
   it('management adds another task beside it, edited for this applicant only', async () => {
     const r = await http(teachersMgr(), 'POST', hire(`/${id}/tasks`), { body: 'مهمة إضافية: اكتب خطة متابعة أسبوعية لمعلم متأخر.', dueAt: future(120) });
