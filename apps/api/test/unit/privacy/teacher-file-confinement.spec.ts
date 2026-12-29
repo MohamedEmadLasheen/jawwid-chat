@@ -28,7 +28,7 @@ const SRC = join(__dirname, '..', '..', '..', 'src');
 const OWNER = 'teacher-file/';
 
 /** The table names and the Prisma accessors / fields that reach them. Case-sensitive on purpose. */
-const NAMES = /\bteacher_file\b|\bteacherFile\b|\badminOnlyPhone\b|\bTeacherFile\b(?!Module|Controller|Service|Access|EntryKind)|\bteacher_pay(?:_terms|out_account|_adjustment|_default)\b|\bteacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bTeacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bteacher_application(?:_question|_text|_file|_event|_message)?\b|\bdetailsSealed\b|\bdetails_sealed\b|\bTEACHER_PAYOUT_KEYS\b/;
+const NAMES = /\bteacher_file\b|\bteacherFile\b|\badminOnlyPhone\b|\bTeacherFile\b(?!Module|Controller|Service|Access|EntryKind)|\bteacher_pay(?:_terms|out_account|_adjustment|_default)\b|\bteacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bTeacherPay(?:Terms|outAccount|Adjustment|Default)\b|\bteacher_application(?:_question|_text|_file|_event|_message)?\b|\bhiring_(?:department|job|task|application_task|task_submission)\b|\bdetailsSealed\b|\bdetails_sealed\b|\bTEACHER_PAYOUT_KEYS\b/;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -69,6 +69,8 @@ describe('the Teacher File is read only by src/teacher-file (PD-10, G-07)', () =
       'return row.detailsSealed;',
       'select whatsapp from chat.teacher_application',
       'delete from chat.teacher_application_file',
+      'update chat.hiring_job set is_open = true',
+      'select body from chat.hiring_task_submission',
     ];
     for (const text of fires) {
       expect({ text, hit: offenders([{ rel: 'communication/messages/x.ts', text }]).length }).toEqual({ text, hit: 1 });

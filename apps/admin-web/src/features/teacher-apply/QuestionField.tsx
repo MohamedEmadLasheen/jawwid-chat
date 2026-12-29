@@ -138,7 +138,7 @@ export function QuestionField({ q, value, error, limits, onChange, onFiles, onRe
     )
   }
 
-  const fileKind = q.kind === 'files' || q.kind === 'video'
+  const fileKind = q.kind === 'files' || q.kind === 'video' || q.kind === 'audio'
   return (
     <div className={`ap-field${error ? ' has-error' : ''}`} data-q={q.key}>
       {grouped || fileKind ? (

@@ -5,7 +5,7 @@ import { SUBJECTS, type Subject } from './application-stages';
  * the application. The record carries each question's label and kind, so editing or removing a question later never
  * changes an old application. Pure: no database.
  */
-export const QUESTION_KINDS = ['text', 'textarea', 'number', 'choice', 'multichoice', 'yesno', 'files', 'video'] as const;
+export const QUESTION_KINDS = ['text', 'textarea', 'number', 'choice', 'multichoice', 'yesno', 'files', 'video', 'audio'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
 export interface QuestionRow {
@@ -19,11 +19,22 @@ export interface QuestionRow {
   required: boolean;
   locked: boolean;
   sortOrder: number;
+  /** PD-95: asked only when another answer equals a value (e.g. the AI example only if they use AI). Null = always asked. */
+  condition?: QuestionCondition | null;
+}
+
+export interface QuestionCondition {
+  key: string;
+  equals: string | number | boolean;
+}
+
+export function conditionMet(c: QuestionCondition | null | undefined, answers: Record<string, unknown>): boolean {
+  return !c || answers[c.key] === c.equals;
 }
 
 export interface UploadRef {
   id: string;
-  kind: 'image' | 'file' | 'video';
+  kind: 'image' | 'file' | 'video' | 'audio';
   originalName: string | null;
   mimeType: string;
   byteSize: number;
@@ -37,6 +48,8 @@ export interface StoredAnswer {
   value: unknown;
   files?: Array<{ fileId: string; kind: string; name: string | null; mimeType: string; byteSize: number }>;
   links?: string[];
+  /** PD-95: the wording of a choice answer, so a changed option list never changes an old application. */
+  valueLabel?: string;
 }
 
 export const MAX_FILES_PER_QUESTION = 6;
@@ -87,19 +100,22 @@ export function buildAnswers(
   questions: readonly QuestionRow[],
   answers: Record<string, unknown>,
   uploads: ReadonlyMap<string, UploadRef>,
-): { stored: StoredAnswer[]; usedUploadIds: string[]; core: { name: string; email: string; whatsapp: string; subject: Subject; country: string | null; experienceYears: number | null } } {
+  /** 'hiring' (PD-95): there is no teaching subject; the core subject stays null. */
+  circle: 'teacher' | 'hiring' = 'teacher',
+): { stored: StoredAnswer[]; usedUploadIds: string[]; core: { name: string; email: string; whatsapp: string; subject: Subject | null; country: string | null; experienceYears: number | null } } {
   const stored: StoredAnswer[] = [];
   const used: string[] = [];
-  const core = { name: '', email: '', whatsapp: '', subject: 'quran' as Subject, country: null as string | null, experienceYears: null as number | null };
+  const core = { name: '', email: '', whatsapp: '', subject: (circle === 'teacher' ? 'quran' : null) as Subject | null, country: null as string | null, experienceYears: null as number | null };
   const errors: AnswerError[] = [];
 
   for (const q of [...questions].sort((a, b) => a.step - b.step || a.sortOrder - b.sortOrder)) {
     try {
+      if (!conditionMet(q.condition, answers)) continue; // not asked: whatever was sent for it is ignored
       const raw = answers[q.key];
       const empty =
         raw === undefined || raw === null || raw === '' ||
         (Array.isArray(raw) && raw.length === 0) ||
-        ((q.kind === 'files' || q.kind === 'video') && typeof raw === 'object' && !Array.isArray(raw) &&
+        ((q.kind === 'files' || q.kind === 'video' || q.kind === 'audio') && typeof raw === 'object' && !Array.isArray(raw) &&
           !((raw as { uploadIds?: unknown[] }).uploadIds?.length) && !((raw as { links?: unknown[] }).links?.length));
       if (empty) {
         if (q.required) throw new AnswerError(q.key, 'هذا الحقل مطلوب');
@@ -139,17 +155,19 @@ export function buildAnswers(
           break;
         }
         case 'files':
-        case 'video': {
+        case 'video':
+        case 'audio': {
           const o = (raw ?? {}) as { uploadIds?: unknown; links?: unknown };
           const ids = Array.isArray(o.uploadIds) ? [...new Set(o.uploadIds.map(String))] : [];
           const links = Array.isArray(o.links) ? o.links.map((l) => link(q, l)) : [];
-          const maxFiles = q.kind === 'video' ? 1 : MAX_FILES_PER_QUESTION;
-          const maxLinks = q.kind === 'video' ? 1 : MAX_LINKS_PER_QUESTION;
+          const single = q.kind === 'video' || q.kind === 'audio';
+          const maxFiles = single ? 1 : MAX_FILES_PER_QUESTION;
+          const maxLinks = q.kind === 'audio' ? 0 : q.kind === 'video' ? 1 : MAX_LINKS_PER_QUESTION;
           if (ids.length > maxFiles || links.length > maxLinks) throw new AnswerError(q.key, 'عدد الملفات أكبر من المسموح');
           entry.files = ids.map((id) => {
             const u = uploads.get(id);
             if (!u) throw new AnswerError(q.key, 'الملف لم يكتمل رفعه');
-            if (q.kind === 'video' ? u.kind !== 'video' : u.kind === 'video') throw new AnswerError(q.key, 'نوع الملف غير مناسب');
+            if (!UPLOADS_FOR[q.kind as 'files' | 'video' | 'audio'].includes(u.kind)) throw new AnswerError(q.key, 'نوع الملف غير مناسب');
             used.push(id);
             return { fileId: id, kind: u.kind, name: u.originalName, mimeType: u.mimeType, byteSize: u.byteSize };
           });
@@ -173,7 +191,7 @@ export function buildAnswers(
         core.whatsapp = w;
         entry.value = w;
       }
-      if (q.key === 'subject') {
+      if (q.key === 'subject' && circle === 'teacher') {
         if (!SUBJECTS.includes(entry.value as Subject)) throw new AnswerError(q.key, 'اختر المادة');
         core.subject = entry.value as Subject;
       }
@@ -197,11 +215,20 @@ export const UPLOAD_LIMITS = {
   image: { mimes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'], maxBytes: 10 * 1024 * 1024 },
   file: { mimes: ['application/pdf'], maxBytes: 15 * 1024 * 1024 },
   video: { mimes: ['video/mp4', 'video/quicktime', 'video/webm'], maxBytes: 200 * 1024 * 1024 },
+  // PD-95: a voice recorded in the browser (Safari: audio/mp4, Chrome and Firefox: audio/webm or audio/ogg) or uploaded.
+  audio: { mimes: ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac', 'audio/mpeg', 'audio/wav', 'audio/x-wav'], maxBytes: 25 * 1024 * 1024 },
 } as const;
 export type UploadKind = keyof typeof UPLOAD_LIMITS;
 
+/** Which stored file kinds a question kind accepts. */
+export const UPLOADS_FOR: Record<'files' | 'video' | 'audio', readonly UploadKind[]> = {
+  files: ['image', 'file'],
+  video: ['video'],
+  audio: ['audio'],
+};
+
 export function uploadKindOf(mime: string): UploadKind | null {
-  for (const k of ['image', 'file', 'video'] as const) if ((UPLOAD_LIMITS[k].mimes as readonly string[]).includes(mime)) return k;
+  for (const k of ['image', 'file', 'video', 'audio'] as const) if ((UPLOAD_LIMITS[k].mimes as readonly string[]).includes(mime)) return k;
   return null;
 }
 
@@ -214,6 +241,15 @@ export function sniffMatches(kind: UploadKind, head: Buffer): boolean {
     if (head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WEBP') return true;
     return head.subarray(4, 8).toString('latin1') === 'ftyp'; // heic / heif
   }
+  const ftyp = head.subarray(4, 8).toString('latin1') === 'ftyp';
+  const ebml = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+  if (kind === 'audio') {
+    const ogg = head.subarray(0, 4).toString('latin1') === 'OggS';
+    const id3 = head.subarray(0, 3).toString('latin1') === 'ID3';
+    const frame = head[0] === 0xff && ((head[1] ?? 0) & 0xe0) === 0xe0; // mp3 / adts aac
+    const wav = head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WAVE';
+    return ftyp || ebml || ogg || id3 || frame || wav;
+  }
   // video: mp4 / mov (ftyp) or webm (EBML)
-  return head.subarray(4, 8).toString('latin1') === 'ftyp' || (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3);
+  return ftyp || ebml;
 }

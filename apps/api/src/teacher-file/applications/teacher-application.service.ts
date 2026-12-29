@@ -13,6 +13,9 @@ import { ApplicationMailer } from './application-mail';
 import { ACCOUNT_STAGES, INTERVIEW_STAGES, STAGES, STAGE_LABEL_AR, moveRule, movesFrom, type Stage, type Subject } from './application-stages';
 import { formatInterview, isValidTimeZone, outgoingText, renderStageMessage, whatsappLink, type Texts } from './application-messages';
 import { conflict, denied, loadQuestions, loadTexts, notFound, trackingUrl, validation } from './application-common';
+import * as formAdmin from './application-form-admin';
+import { assignMeeting, isMeetingHolder, loadEvaluation, saveEvaluation, saveMeetingNote } from './application-meeting';
+import { StaffRole } from '../../communication/contracts/vocab';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const READ_TTL_SECONDS = 300;
@@ -63,6 +66,24 @@ export class TeacherApplicationService {
     return applicationGate(this.prisma, this.conversations, actorId);
   }
 
+  /** The department's gate; failing it, the staff member who holds THIS application's management meeting may open it (and nothing else). */
+  private async gateOrHolder(actorId: string, id: string): Promise<ApplicationAccess> {
+    try {
+      return await this.gate(actorId);
+    } catch (e) {
+      if (!(e instanceof CommError)) throw e;
+      const actor = await this.conversations.requireActor(actorId).catch(() => null);
+      if (actor?.organizationId && (await isMeetingHolder(this.prisma, actor.organizationId, id, actor.actorId))) {
+        return { actor, role: 'holder', org: actor.organizationId, isManager: false };
+      }
+      throw e;
+    }
+  }
+
+  private requireOwner(g: ApplicationAccess, what: string): void {
+    if (g.role !== 'super_admin') throw denied(`${what}: المالك فقط`);
+  }
+
   private requireManager(g: ApplicationAccess, what: string): void {
     if (!g.isManager) throw denied(`${what}: مدير قسم المعلمين فقط`);
   }
@@ -92,7 +113,7 @@ export class TeacherApplicationService {
       SELECT id::text AS id, name, subject, experience_years::float8 AS experience_years, has_video, stage, interview_at, interview_time_zone,
              probation_started_at, contract_at, rejected_at, created_at, teacher_id::text AS teacher_id, stage_entered_at
         FROM chat.teacher_application
-       WHERE organization_id = ${g.org}::uuid
+       WHERE organization_id = ${g.org}::uuid AND circle = 'teacher'
          AND (${subject}::text IS NULL OR subject = ${subject})
          AND (${search}::text IS NULL OR name ILIKE ${search} OR email ILIKE ${search} OR whatsapp ILIKE ${search})
        ORDER BY created_at DESC LIMIT 1000`;
@@ -127,14 +148,15 @@ export class TeacherApplicationService {
       SELECT id::text AS id, name, email, whatsapp, subject, country, experience_years::float8 AS experience_years, has_video, answers, stage, stage_entered_at,
              interview_at, interview_time_zone, meeting_link, teacher_id::text AS teacher_id, planned_teacher_id::text AS planned_teacher_id,
              probation_started_at, contract_at, rejected_from_stage, rejected_at, visible_reason, internal_reason, disable_pending, created_at, token
-        FROM chat.teacher_application WHERE id = ${id}::uuid AND organization_id = ${g.org}::uuid`;
+        FROM chat.teacher_application WHERE id = ${id}::uuid AND organization_id = ${g.org}::uuid AND circle = 'teacher'`;
     if (!a) throw notFound();
     return a;
   }
 
   async detail(actorId: string, id: string) {
-    const g = await this.gate(actorId);
+    const g = await this.gateOrHolder(actorId, id);
     const a = await this.load(g, id);
+    const { evaluation, meeting } = await loadEvaluation(this.prisma, a.id);
     const texts = await loadTexts(this.prisma, g.org);
     const events = await this.prisma.$queryRaw<Array<{ id: string; kind: string; from_stage: string | null; to_stage: string | null; actor_id: string | null; actor_name: string | null; body: string | null; created_at: Date }>>`
       SELECT e.id::text AS id, e.kind, e.from_stage, e.to_stage, e.actor_id::text AS actor_id, s.name AS actor_name, e.body, e.created_at
@@ -151,7 +173,7 @@ export class TeacherApplicationService {
     const baseText = current?.body ?? renderStageMessage({ stage: a.stage, name: a.name, texts, interviewAt: a.interview_at, timeZone: a.interview_time_zone, visibleReason: a.visible_reason });
     const track = trackingUrl(a.token);
     const out = outgoingText({ message: baseText, stage: a.stage, subject: a.subject, texts, meetingLink: a.meeting_link, trackingUrl: track });
-    const moves = movesFrom(a.stage, g.isManager).map((to) => ({
+    const moves = (g.role === 'holder' ? [] : movesFrom(a.stage, g.isManager)).map((to) => ({
       to,
       label: STAGE_LABEL_AR[to],
       needsInterview: INTERVIEW_STAGES.includes(to),
@@ -196,7 +218,13 @@ export class TeacherApplicationService {
       whatsappUrl: whatsappLink(a.whatsapp, out),
       trackingUrl: track,
       moves,
-      can: { move: moves.length > 0, manage: g.isManager, note: true, editMessage: true },
+      // PD-95: what the owner reads before the management meeting, and who holds it.
+      evaluation,
+      meeting: { ...meeting, held: a.stage === 'management_meeting', canAssign: g.role === 'super_admin' && a.stage === 'management_meeting',
+        canNote: a.stage === 'management_meeting' && (g.role === 'super_admin' || g.role === 'holder') },
+      can: g.role === 'holder'
+        ? { move: false, manage: false, note: false, editMessage: false, evaluate: false }
+        : { move: moves.length > 0, manage: g.isManager, note: true, editMessage: true, evaluate: g.isManager },
       mailAvailable: this.mail.available,
     };
   }
@@ -215,7 +243,7 @@ export class TeacherApplicationService {
     const g = await this.gate(actorId);
     if (!UUID.test(teacherId)) throw notFound();
     const [r] = await this.prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT id::text AS id FROM chat.teacher_application WHERE teacher_id = ${teacherId}::uuid AND organization_id = ${g.org}::uuid`;
+      SELECT id::text AS id FROM chat.teacher_application WHERE teacher_id = ${teacherId}::uuid AND organization_id = ${g.org}::uuid AND circle = 'teacher'`;
     if (!r) throw notFound();
     return { id: r.id };
   }
@@ -311,10 +339,11 @@ export class TeacherApplicationService {
       await tx.$executeRaw`INSERT INTO chat.teacher_application_event (application_id, kind, from_stage, to_stage, actor_id) VALUES (${a.id}::uuid, 'stage', ${a.stage}, ${to}, ${g.actor.actorId}::uuid)`;
       if (account) await tx.$executeRaw`INSERT INTO chat.teacher_application_event (application_id, kind, actor_id, body) VALUES (${a.id}::uuid, 'account_created', ${g.actor.actorId}::uuid, 'تم إنشاء حساب المعلم')`;
       if (accountDisabled) await tx.$executeRaw`INSERT INTO chat.teacher_application_event (application_id, kind, actor_id, body) VALUES (${a.id}::uuid, 'account_disabled', ${g.actor.actorId}::uuid, 'تم تعطيل حساب المعلم بعد الرفض')`;
-      await tx.$executeRaw`INSERT INTO chat.teacher_application_message (id, application_id, stage, body, edited, created_by) VALUES (${messageId}::uuid, ${a.id}::uuid, ${to}, ${messageBody}, ${override !== null}, ${g.actor.actorId}::uuid)`;
+      // PD-95: a stage with no saved text yet (a seed slot) has no automatic message: nothing empty is stored or sent.
+      if (messageBody.trim()) await tx.$executeRaw`INSERT INTO chat.teacher_application_message (id, application_id, stage, body, edited, created_by) VALUES (${messageId}::uuid, ${a.id}::uuid, ${to}, ${messageBody}, ${override !== null}, ${g.actor.actorId}::uuid)`;
     });
 
-    const emailed = body.sendEmail === false ? null : await this.deliver(a, to, messageId, messageBody, texts, interviewAt, meetingLink);
+    const emailed = body.sendEmail === false || !messageBody.trim() ? null : await this.deliver(a, to, messageId, messageBody, texts, interviewAt, meetingLink);
     if (teacherId && !accountDisabled && to !== 'rejected') await this.notifyTeacher(teacherId, a.id, messageId, to);
     const view = await this.detail(actorId, id);
     return { ...view, emailed, account };
@@ -429,95 +458,71 @@ export class TeacherApplicationService {
 
   async form(actorId: string) {
     const g = await this.gate(actorId);
-    const questions = await loadQuestions(this.prisma, g.org);
-    return { questions };
+    return formAdmin.form(this.prisma, g.org, ['teacher']);
   }
 
   async createQuestion(actorId: string, body: Record<string, unknown>) {
     const g = await this.gate(actorId);
-    const parsed = this.readQuestion(body, null);
-    const key = `q_${randomUUID().replace(/-/g, '').slice(0, 10)}`;
-    const [last] = await this.prisma.$queryRaw<Array<{ m: number | null }>>`
-      SELECT max(sort_order)::int AS m FROM chat.teacher_application_question WHERE organization_id = ${g.org}::uuid AND step = ${parsed.step}`;
-    await this.prisma.$executeRaw`
-      INSERT INTO chat.teacher_application_question (organization_id, key, step, kind, label_ar, help_ar, options, required, sort_order)
-      VALUES (${g.org}::uuid, ${key}, ${parsed.step}, ${parsed.kind}, ${parsed.label}, ${parsed.help}, ${JSON.stringify(parsed.options)}::jsonb, ${parsed.required}, ${(last?.m ?? 0) + 10})`;
+    await formAdmin.createQuestion(this.prisma, g.org, 'teacher', body);
     return this.form(actorId);
   }
 
   async updateQuestion(actorId: string, id: string, body: Record<string, unknown>) {
     const g = await this.gate(actorId);
-    if (!UUID.test(id)) throw notFound();
-    const [q] = await this.prisma.$queryRaw<Array<{ key: string; locked: boolean; kind: string; step: number; label_ar: string; help_ar: string | null; options: unknown; required: boolean }>>`
-      SELECT key, locked, kind, step::int AS step, label_ar, help_ar, options, required FROM chat.teacher_application_question
-       WHERE id = ${id}::uuid AND organization_id = ${g.org}::uuid AND archived_at IS NULL`;
-    if (!q) throw notFound();
-    // The five subjects are the trial texts' keys: their values never change (the wording of the question may).
-    const merged: Record<string, unknown> = { kind: q.kind, step: q.step, label: q.label_ar, help: q.help_ar, options: q.options, required: q.required, ...body };
-    if (q.key === 'subject') merged.options = q.options;
-    const parsed = this.readQuestion(merged, q);
-    await this.prisma.$executeRaw`
-      UPDATE chat.teacher_application_question SET step = ${parsed.step}, kind = ${parsed.kind}, label_ar = ${parsed.label}, help_ar = ${parsed.help},
-             options = ${JSON.stringify(parsed.options)}::jsonb, required = ${parsed.required} WHERE id = ${id}::uuid`;
+    await formAdmin.updateQuestion(this.prisma, g.org, ['teacher'], id, body);
     return this.form(actorId);
   }
 
   async removeQuestion(actorId: string, id: string) {
     const g = await this.gate(actorId);
-    if (!UUID.test(id)) throw notFound();
-    const [q] = await this.prisma.$queryRaw<Array<{ locked: boolean }>>`
-      SELECT locked FROM chat.teacher_application_question WHERE id = ${id}::uuid AND organization_id = ${g.org}::uuid AND archived_at IS NULL`;
-    if (!q) throw notFound();
-    if (q.locked) throw conflict('هذا السؤال أساسي ولا يمكن حذفه');
-    // Archived, never deleted: old applications keep the wording they were asked under.
-    await this.prisma.$executeRaw`UPDATE chat.teacher_application_question SET archived_at = now() WHERE id = ${id}::uuid`;
+    await formAdmin.removeQuestion(this.prisma, g.org, ['teacher'], id);
     return this.form(actorId);
   }
 
   /** { order: [{ id, step }] } in the new order, every active question. */
   async reorder(actorId: string, body: Record<string, unknown>) {
     const g = await this.gate(actorId);
-    const order = Array.isArray(body.order) ? (body.order as Array<{ id?: unknown; step?: unknown }>) : null;
-    if (!order || order.length === 0 || order.length > 200) throw validation('order', 'ترتيب غير صحيح');
-    await this.prisma.$transaction(async (tx) => {
-      let i = 0;
-      for (const o of order) {
-        const step = Number(o.step);
-        if (typeof o.id !== 'string' || !UUID.test(o.id) || !Number.isInteger(step) || step < 1 || step > 4) throw validation('order', 'ترتيب غير صحيح');
-        i += 10;
-        await tx.$executeRaw`UPDATE chat.teacher_application_question SET step = ${step}, sort_order = ${i} WHERE id = ${o.id}::uuid AND organization_id = ${g.org}::uuid AND archived_at IS NULL`;
-      }
-    });
+    await formAdmin.reorder(this.prisma, g.org, ['teacher'], body);
     return this.form(actorId);
   }
 
-  private readQuestion(body: Record<string, unknown>, existing: { locked: boolean; kind: string; key: string } | null) {
-    const kinds = ['text', 'textarea', 'number', 'choice', 'multichoice', 'yesno', 'files', 'video'];
-    const kind = typeof body.kind === 'string' && kinds.includes(body.kind) ? body.kind : null;
-    if (!kind) throw validation('kind', 'نوع السؤال غير صحيح');
-    const step = Number(body.step);
-    if (!Number.isInteger(step) || step < 1 || step > 4) throw validation('step', 'الخطوة من 1 إلى 4');
-    const label = text('label', body.label, 300, true)!;
-    const help = text('help', body.help, 300);
-    let required = body.required === true;
-    let options: Array<{ value: string; label: string }> = [];
-    if (kind === 'choice' || kind === 'multichoice') {
-      const raw = Array.isArray(body.options) ? body.options : [];
-      options = raw.map((o, i) => {
-        const lab = typeof o === 'string' ? o : (o as { label?: unknown })?.label;
-        const val = typeof o === 'string' ? `o${i + 1}` : String((o as { value?: unknown })?.value ?? `o${i + 1}`);
-        if (typeof lab !== 'string' || !lab.trim() || lab.length > 120) throw validation('options', 'خيار غير صحيح');
-        return { value: val.slice(0, 60), label: lab.trim() };
-      });
-      if (options.length < 2 || options.length > 20) throw validation('options', 'أضف من خيارين إلى 20 خيارًا');
-      if (new Set(options.map((o) => o.value)).size !== options.length) throw validation('options', 'خيارات مكررة');
-    }
-    if (existing?.locked) {
-      // name, whatsapp, email, subject: the wording and the step may change; being asked, being required and the kind may not.
-      if (kind !== existing.kind) throw conflict('نوع هذا السؤال الأساسي لا يتغير');
-      required = true;
-    }
-    return { kind, step, label, help, required, options };
+  // ------------------------------------------- PD-95: the management meeting (لقاء الإدارة) and what the owner reads before it
+
+  /** PUT :id/evaluation { opinion?, trainingRating?, trainingNote? }: the Teachers manager's (or the owner's). */
+  async saveEvaluation(actorId: string, id: string, body: Record<string, unknown>) {
+    const g = await this.gate(actorId);
+    this.requireManager(g, 'رأي المدير وتقييم التدريب');
+    const a = await this.load(g, id);
+    await saveEvaluation(this.prisma, a.id, g.actor.actorId, body);
+    return this.detail(actorId, id);
+  }
+
+  /** PUT :id/meeting/assignee { staffId | null }: the owner hands the meeting to someone else. */
+  async assignMeeting(actorId: string, id: string, body: Record<string, unknown>) {
+    const g = await this.gate(actorId);
+    this.requireOwner(g, 'تحديد من يعقد لقاء الإدارة');
+    const a = await this.load(g, id);
+    if (a.stage !== 'management_meeting') throw conflict('الطلب ليس في مرحلة لقاء الإدارة');
+    await assignMeeting(this.prisma, g.org, a.id, g.actor.actorId, body);
+    return this.detail(actorId, id);
+  }
+
+  /** PUT :id/meeting/note { note }: the owner's, or the holder's. */
+  async saveMeetingNote(actorId: string, id: string, body: Record<string, unknown>) {
+    const g = await this.gateOrHolder(actorId, id);
+    if (g.role !== 'super_admin' && g.role !== 'holder') throw denied('ملاحظة لقاء الإدارة: المالك أو من كُلّف باللقاء');
+    const a = await this.load(g, id);
+    await saveMeetingNote(this.prisma, a.id, a.stage, g.actor.actorId, body);
+    return this.detail(actorId, id);
+  }
+
+  /** GET meeting/assignees: the active staff the owner may hand the meeting to (owner only). */
+  async meetingAssignees(actorId: string) {
+    const g = await this.gate(actorId);
+    this.requireOwner(g, 'قائمة الفريق');
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; name: string; role: string }>>`
+      SELECT id::text AS id, name, role FROM chat.staff WHERE organization_id = ${g.org}::uuid AND is_active AND role <> ${StaffRole.SUPER_ADMIN} ORDER BY name`;
+    return { items: rows };
   }
 
   async texts(actorId: string) {
@@ -528,6 +533,7 @@ export class TeacherApplicationService {
       { key: 'stage.first_interview', label: 'الانترفيو الأول', hint: '{الاسم} {الموعد}' },
       { key: 'stage.second_interview', label: 'الانترفيو الثاني', hint: '{الاسم} {الموعد}' },
       { key: 'stage.training', label: 'تحت التدريب', hint: '{الاسم}' },
+      { key: 'stage.management_meeting', label: 'لقاء الإدارة (اختياري)', hint: '{الاسم}' },
       { key: 'stage.probation', label: 'تحت الاختبار', hint: '{الاسم}' },
       { key: 'stage.contract', label: 'تم التعاقد', hint: '{الاسم}' },
       { key: 'stage.rejected', label: 'لم يتم القبول', hint: '{الاسم} {الملاحظة}' },
@@ -547,10 +553,7 @@ export class TeacherApplicationService {
     const g = await this.gate(actorId);
     const { texts } = await this.texts(actorId);
     if (!texts.some((t) => t.key === key)) throw notFound();
-    const value = text('body', body.body, 4000, true)!;
-    await this.prisma.$executeRaw`
-      INSERT INTO chat.teacher_application_text (organization_id, key, body_ar, updated_by) VALUES (${g.org}::uuid, ${key}, ${value}, ${g.actor.actorId}::uuid)
-      ON CONFLICT (organization_id, key) DO UPDATE SET body_ar = EXCLUDED.body_ar, updated_by = EXCLUDED.updated_by, updated_at = now()`;
+    await formAdmin.saveTextRow(this.prisma, g.org, g.actor.actorId, key, body);
     return this.texts(actorId);
   }
 }

@@ -6,8 +6,9 @@ import { api } from '@/core/api/client'
  * what `moves` and `can` say; the server decides every request again.
  */
 
-export type Stage = 'received' | 'first_interview' | 'second_interview' | 'training' | 'probation' | 'contract' | 'rejected'
-export const STAGES: readonly Stage[] = ['received', 'first_interview', 'second_interview', 'training', 'probation', 'contract', 'rejected']
+// PD-96: `management_meeting` (لقاء الإدارة) is an optional stage of the teachers' circle, chosen per teacher.
+export type Stage = 'received' | 'first_interview' | 'second_interview' | 'training' | 'management_meeting' | 'probation' | 'contract' | 'rejected'
+export const STAGES: readonly Stage[] = ['received', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract', 'rejected']
 export const TRACK: readonly Stage[] = ['received', 'first_interview', 'second_interview', 'training', 'probation', 'contract']
 export type SubjectKey = 'quran' | 'arabic' | 'math' | 'english' | 'science'
 export const SUBJECTS: readonly SubjectKey[] = ['quran', 'arabic', 'math', 'english', 'science']
@@ -128,6 +129,8 @@ export interface ApplicantDetail {
   trackingUrl: string | null
   moves: ApplicantMove[]
   can: { move: boolean; manage: boolean; note: boolean; editMessage: boolean }
+  evaluation?: { opinion: string | null; trainingRating: number | null; trainingNote: string | null }
+  meeting?: { assigneeId: string | null; assigneeName: string | null; note: string | null; held: boolean; canAssign: boolean; canNote: boolean }
   mailAvailable: boolean
 }
 
@@ -204,6 +207,9 @@ export const applicantApi = {
   move: (id: string, body: MoveBody) => api.post<MoveResult>(`${base}/${id}/stage`, body),
   editMessage: (id: string, body: string, sendEmail: boolean) => api.put<ApplicantDetail>(`${base}/${id}/message`, { body, sendEmail }),
   resend: (id: string) => api.post<ApplicantDetail & { emailed: boolean }>(`${base}/${id}/message/send`),
+  assignMeeting: (id: string, staffId: string | null) => api.put<ApplicantDetail>(`${base}/${id}/meeting/assignee`, { staffId }),
+  meetingNote: (id: string, note: string) => api.put<ApplicantDetail>(`${base}/${id}/meeting/note`, { note }),
+  assignees: () => api.get<{ items: Array<{ id: string; name: string; role: string }> }>(`${base}/meeting/assignees`),
   disable: (id: string) => api.post<ApplicantDetail>(`${base}/${id}/disable-account`),
   byTeacher: (teacherId: string) => api.get<{ id: string }>(`${base}/by-teacher/${teacherId}`),
   form: () => api.get<{ questions: FormQuestion[] }>(`${base}/form/questions`),

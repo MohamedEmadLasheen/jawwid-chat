@@ -4,7 +4,8 @@ import { ActorKind, StaffRole } from '../../communication/contracts/vocab';
 import type { Actor } from '../../platform/types';
 import { denied } from './application-common';
 
-export type ApplicationRole = 'super_admin' | 'manager' | 'member';
+/** 'holder' (PD-95): the staff member the owner assigned to hold this application's management meeting; opens that one application only. */
+export type ApplicationRole = 'super_admin' | 'manager' | 'member' | 'holder';
 export interface ApplicationAccess {
   actor: Actor;
   role: ApplicationRole;
