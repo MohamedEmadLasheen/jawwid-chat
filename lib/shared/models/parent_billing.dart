@@ -112,6 +112,7 @@ class ChildSubscription {
     this.overdue,
     this.hasOpenPayment = false,
     this.renewalRequestedToday = false,
+    this.packages = const [],
   });
 
   final String childId;
@@ -142,6 +143,45 @@ class ChildSubscription {
 
   /// "Request renewal" was already sent today (once per child per academy day).
   final bool renewalRequestedToday;
+
+  /// PD-97: one entry per subject when the child has several; empty from an older server
+  /// (the summed fields above are then all there is).
+  final List<SubjectPackage> packages;
+
+  /// More than one subject: the card shows a row per subject.
+  bool get hasSeveralSubjects => packages.length > 1;
+}
+
+enum SubjectPackageState {
+  open,
+  closed,
+  none;
+
+  static SubjectPackageState tryParse(Object? raw) => switch (raw) {
+        'closed' => SubjectPackageState.closed,
+        'none' => SubjectPackageState.none,
+        _ => SubjectPackageState.open,
+      };
+}
+
+/// PD-97: one subject's package, from `GET /me/billing` -> `subscriptions[].packages[]`.
+class SubjectPackage {
+  const SubjectPackage({
+    this.subjectId,
+    required this.subjectName,
+    this.lessonsIncluded,
+    this.lessonsUsed,
+    this.lessonsLeft,
+    this.state = SubjectPackageState.open,
+  });
+
+  /// Null is the primary subject.
+  final String? subjectId;
+  final String subjectName;
+  final int? lessonsIncluded;
+  final int? lessonsUsed;
+  final int? lessonsLeft;
+  final SubjectPackageState state;
 }
 
 /// PD-30: the subscription a child is in now.

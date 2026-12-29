@@ -3804,6 +3804,28 @@
   "myBirthDateHelp": "Select your birth date",
   "myBirthDateSaved": "Birth date saved",
   "myBirthDateSaveFailed": "Couldn't save your birth date. Try again.",
+  "subscriptionSubjectLessonsLeft": "{subject}: {count, plural, =0{no lessons left} =1{1 lesson left} other{{count} lessons left}}",
+  "@subscriptionSubjectLessonsLeft": {
+    "description": "PD-97: one subject's lessons left, in a child's subscription card that has several subjects.",
+    "placeholders": {"subject": {"type": "String"}, "count": {"type": "int"}}
+  },
+  "subscriptionSubjectStopped": "{subject}: stopped, waiting for the next package",
+  "@subscriptionSubjectStopped": {
+    "description": "PD-97: a subject whose package ended; its lessons are stopped until renewal.",
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "subscriptionSubjectNone": "{subject}: no package yet",
+  "@subscriptionSubjectNone": {
+    "description": "PD-97: a subject with no package on record.",
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "lessonStoppedSubject": "{subject}: stopped until renewal",
+  "@lessonStoppedSubject": {
+    "description": "PD-97: a lesson's status when its subject's package ended; names the subject.",
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "studentProfileSubject": "Subject",
+  "@studentProfileSubject": {"description": "PD-97: the subject a student's page is about, for a student with several."},
   "lessonStoppedUntilRenewal": "Stopped until renewal",
   "@lessonStoppedUntilRenewal": {"description": "Group package lock: the status of a lesson still to come when the child's package has ended. Shown to the teacher."},
   "stickerLabel": "Sticker",

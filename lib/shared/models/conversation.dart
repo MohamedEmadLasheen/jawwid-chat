@@ -215,6 +215,7 @@ class Conversation {
     this.mayDeleteArchived = false,
     this.heldCount = 0,
     this.viewerSeatReason,
+    this.subjectName,
   });
 
   final String id;
@@ -333,6 +334,9 @@ class Conversation {
   /// PD-35: why the viewer holds an open visible seat here (server `viewerState.seat.reason`); null when they hold none.
   final String? viewerSeatReason;
 
+  /// PD-97: the subject of this student group chat; sent only when the student has several group chats.
+  final String? subjectName;
+
   /// A supervisor brought the viewer (a staff member with no standing of their own) into this student or family group:
   /// they may write, and may leave by themselves at any time.
   bool get isAddedStaffSeat => viewerSeatReason == 'added';
@@ -394,6 +398,7 @@ class Conversation {
       mayDeleteArchived: mayDeleteArchived,
       heldCount: heldCount,
       viewerSeatReason: viewerSeatReason,
+      subjectName: subjectName,
     );
   }
 }
