@@ -1,0 +1,351 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { PrismaService } from '../platform/prisma.service';
+import { CommError, CommErrorCode } from '../platform/errors';
+import { AUDIT_SERVICE, SUBSCRIPTION_LOCK } from '../platform/tokens';
+import type { AuditService } from '../platform/audit.service';
+import type { Actor } from '../platform/types';
+import type { BillingAccess, OperationsDepartmentRole, SalesDepartmentRole } from '../platform/pd012-policy';
+import { canGrantSubscriptionException } from '../platform/subscription-policy';
+import type { SubscriptionLockReader } from '../platform/subscription-lock';
+import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
+import { BillingService } from '../billing/billing.service';
+import { childSubscriptions, academyToday } from '../billing/subscription-reads';
+import { dateOnly, day, invalid } from '../billing/validate';
+import { parseExtraLessons, parseNewSubject, parseSubjectPackage, parseSubjectPatch, supervisorOfSubject } from './subject-rules';
+import { standingOf, subjectStandings, type SubjectPackageStanding } from './subject-packages';
+
+export interface SubjectView {
+  /** null = the primary subject (the student's own teacher and course). */
+  id: string | null;
+  isPrimary: boolean;
+  course: { id: string; name: string } | null;
+  teacher: { id: string; name: string } | null;
+  supervisor: { id: string; name: string } | null;
+  conversationId: string | null;
+  package: { included: number | null; used: number | null; left: number | null; state: 'open' | 'closed' | 'none' };
+  extrasLeft: number;
+}
+
+/**
+ * PD-97: several subjects per private student (docs/product/student-multi-subjects.md).
+ *
+ *   read    the billing readers in scope (as GET /learners/:id/subscription)
+ *   write   adding a subject, changing its teacher / supervisor, adding its package: the super admin, the Operations Manager and the
+ *           Sales Manager (as adding a package today: canGrantSubscriptionException)
+ *   extras  chat.can_grant_subject_extra_lessons (the subject's supervisor, her backup, the manager, the super admin)
+ *
+ * An added subject has its own packages (chat.subject_package, no commission) and lock; the primary subject is untouched.
+ */
+@Injectable()
+export class StudentSubjectsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly conversations: ConversationService,
+    private readonly billing: BillingService,
+    @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    @Inject(SUBSCRIPTION_LOCK) private readonly locks: SubscriptionLockReader,
+  ) {}
+
+  async list(actorId: string, learnerId: string): Promise<SubjectView[]> {
+    const { actor, access } = await this.billing.requireReader(actorId);
+    const learner = await this.requireLearner(actor, access, learnerId);
+    return this.present(learner.id);
+  }
+
+  async add(actorId: string, learnerId: string, body: Record<string, unknown>): Promise<SubjectView[]> {
+    const { actor, access } = await this.requireGrantor(actorId);
+    const learner = await this.requireLearner(actor, access, learnerId);
+    const input = parseNewSubject(body ?? {}, learner.teacherId);
+    const org = learner.organizationId;
+    const [course, teacher, supervisor, enrolment, ownSupervision, existing] = await Promise.all([
+      this.prisma.course.findFirst({ where: { id: input.courseId, organizationId: org, isActive: true }, select: { id: true, name: true } }),
+      this.prisma.teacher.findFirst({ where: { id: input.teacherId, organizationId: org, isActive: true, leftAt: null }, select: { id: true } }),
+      input.supervisorId
+        ? this.prisma.staff.findFirst({ where: { id: input.supervisorId, organizationId: org, isActive: true, leftAt: null }, select: { id: true } })
+        : Promise.resolve(null),
+      this.prisma.learnerEnrollment.findUnique({ where: { learnerId: learner.id }, select: { courseId: true } }),
+      this.prisma.learnerSupervision.findUnique({ where: { learnerId: learner.id }, select: { supervisorId: true } }),
+      this.prisma.learnerSubject.findFirst({ where: { learnerId: learner.id, courseId: input.courseId, endedAt: null }, select: { id: true } }),
+    ]);
+    if (!course) throw invalid('courseId: an active course of the academy');
+    if (!teacher) throw invalid('teacherId: an active teacher of the academy');
+    if (input.supervisorId && !supervisor) throw invalid('supervisorId: an active staff member of the academy');
+    if (existing || enrolment?.courseId === input.courseId) {
+      throw new CommError(CommErrorCode.SUBSCRIPTION_STATE, 'the student already studies this subject', 409);
+    }
+    const supervisorId = supervisorOfSubject(input.supervisorId, ownSupervision?.supervisorId ?? null);
+    if (!supervisorId) throw new CommError(CommErrorCode.LEARNER_UNSUPERVISED, 'the student has no supervisor yet; choose one for this subject', 409);
+    let sharedChatId: string | null = null;
+    if (input.sameChat) {
+      const chat = await this.prisma.conversation.findFirst({
+        where: { learnerId: learner.id, subjectId: null, type: 'student_group', archivedAt: null },
+        select: { id: true },
+      });
+      if (!chat) throw new CommError(CommErrorCode.SUBSCRIPTION_STATE, 'the student has no chat yet to share', 409);
+      sharedChatId = chat.id;
+    }
+    const subjectId = await this.prisma.$transaction(async (tx) => {
+      await this.conversations.assertActorLive(tx, actor);
+      const subject = await tx.learnerSubject.create({
+        data: {
+          organizationId: org,
+          learnerId: learner.id,
+          courseId: course.id,
+          teacherId: teacher.id,
+          supervisorId: input.supervisorId,
+          conversationId: sharedChatId,
+          createdBy: actor.actorId,
+        },
+      });
+      let conversationId = sharedChatId;
+      if (!input.sameChat) {
+        const conv = await this.conversations.createSubjectGroupTx(
+          tx,
+          learner,
+          { id: subject.id, teacherId: teacher.id, courseName: course.name },
+          supervisorId,
+          actor.actorId,
+        );
+        await tx.learnerSubject.update({ where: { id: subject.id }, data: { conversationId: conv.id } });
+        conversationId = conv.id;
+      }
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'student_subject.added',
+        entity: 'learner',
+        entityId: learner.id,
+        after: { subjectId: subject.id, courseId: course.id, teacherId: teacher.id, supervisorId: input.supervisorId, conversationId, sameChat: input.sameChat },
+        reason: 'subject added',
+      });
+      return subject.id;
+    });
+    void subjectId;
+    return this.present(learner.id);
+  }
+
+  async patch(actorId: string, subjectId: string, body: Record<string, unknown>): Promise<SubjectView[]> {
+    const { actor, access } = await this.requireGrantor(actorId);
+    const subject = await this.requireSubject(actor, access, subjectId);
+    const learner = await this.requireLearner(actor, access, subject.learnerId);
+    const patch = parseSubjectPatch(body ?? {});
+    if (patch.supervisorId) {
+      const sup = await this.prisma.staff.findFirst({ where: { id: patch.supervisorId, organizationId: subject.organizationId, isActive: true, leftAt: null }, select: { id: true } });
+      if (!sup) throw invalid('supervisorId: an active staff member of the academy');
+    }
+    const teacherChange = patch.teacherId !== undefined && patch.teacherId !== subject.teacherId ? patch.teacherId : null;
+    if (teacherChange) {
+      const t = await this.prisma.teacher.findFirst({ where: { id: teacherChange, organizationId: subject.organizationId, isActive: true, leftAt: null }, select: { id: true } });
+      if (!t) throw invalid('teacherId: an active teacher of the academy');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await this.conversations.assertActorLive(tx, actor);
+      let removed: Array<{ conversation_id: string; removed_teacher_id: string }> = [];
+      if (teacherChange) {
+        const oldSlots = await tx.learnerScheduleSlot.findMany({ where: { subjectId: subject.id, validTo: null } });
+        try {
+          removed = await tx.$queryRaw<Array<{ conversation_id: string; removed_teacher_id: string }>>`
+            SELECT conversation_id::text, removed_teacher_id::text FROM chat.change_subject_teacher(${subject.id}::uuid, ${teacherChange}::uuid, ${actor.actorId}::uuid)`;
+        } catch (e) {
+          if (String((e as Error).message).includes('shares the student')) {
+            throw new CommError(CommErrorCode.SUBSCRIPTION_STATE, 'this subject shares the student\'s chat: end it and add it again with its own chat to give it another teacher', 409);
+          }
+          throw e;
+        }
+        // The weekly times begin again with the new teacher (a time is ended, never edited); the materializer creates the lessons.
+        if (oldSlots.length > 0) {
+          await tx.learnerScheduleSlot.createMany({
+            data: oldSlots.map((s) => ({
+              organizationId: s.organizationId, learnerId: s.learnerId, teacherId: teacherChange, weekday: s.weekday, startMinute: s.startMinute,
+              durationMinutes: s.durationMinutes, timezone: s.timezone, validFrom: dateOnly(todayIn(s.timezone)), createdBy: actor.actorId, subjectId: subject.id,
+            })),
+          });
+        }
+      }
+      if (patch.supervisorId !== undefined) {
+        await tx.learnerSubject.update({ where: { id: subject.id }, data: { supervisorId: patch.supervisorId } });
+      }
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'student_subject.updated',
+        entity: 'learner',
+        entityId: learner.id,
+        before: { subjectId: subject.id, teacherId: subject.teacherId, supervisorId: subject.supervisorId },
+        after: { subjectId: subject.id, teacherId: teacherChange ?? subject.teacherId, supervisorId: patch.supervisorId === undefined ? subject.supervisorId : patch.supervisorId },
+        reason: 'subject teacher / supervisor changed',
+      });
+      void removed;
+    });
+    return this.present(learner.id);
+  }
+
+  /** { lessons, planMonths?, startsOn?, note? } -- the three roles; earns no commission (it is not a learner_subscription). */
+  async addPackage(actorId: string, subjectId: string, body: Record<string, unknown>): Promise<SubjectView[]> {
+    const { actor, access } = await this.requireGrantor(actorId);
+    const subject = await this.requireSubject(actor, access, subjectId);
+    const input = parseSubjectPackage(body ?? {});
+    const today = await academyToday(this.prisma);
+    const startsOn = input.startsOn ?? today;
+    const earliest = day(new Date(dateOnly(today).getTime() - 7 * 86_400_000));
+    const latest = day(new Date(dateOnly(today).getTime() + 30 * 86_400_000));
+    if (startsOn < earliest || startsOn > latest) throw invalid(`startsOn: from ${earliest} to ${latest}`);
+    await this.prisma.$transaction(async (tx) => {
+      await this.conversations.assertActorLive(tx, actor);
+      const row = await tx.subjectPackage.create({
+        data: {
+          organizationId: subject.organizationId,
+          subjectId: subject.id,
+          learnerId: subject.learnerId,
+          lessonsIncluded: input.lessons,
+          planMonths: input.planMonths,
+          startsOn: dateOnly(startsOn),
+          source: 'manual',
+          note: input.note,
+          createdBy: actor.actorId,
+        },
+      });
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'subject_package.added',
+        entity: 'learner',
+        entityId: subject.learnerId,
+        after: { subjectId: subject.id, packageId: row.id, lessonsIncluded: input.lessons, planMonths: input.planMonths, startsOn },
+        reason: input.note ?? 'package added to a subject',
+      });
+    });
+    return this.present(subject.learnerId);
+  }
+
+  /** { lessons, reason } -- exceptional lessons of ONE subject; who may is the database's chat.can_grant_subject_extra_lessons. */
+  async grantExtraLessons(actorId: string, subjectId: string, body: Record<string, unknown>) {
+    const actor = await this.conversations.requireActor(actorId);
+    if (actor.kind !== 'staff' || !actor.isActive || !actor.organizationId) {
+      throw new CommError(CommErrorCode.SUBSCRIPTION_DENIED, 'exceptional lessons are granted by staff only', 403);
+    }
+    if (!isUuid(subjectId)) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'subject not found');
+    const subject = await this.prisma.learnerSubject.findUnique({ where: { id: subjectId.toLowerCase() } });
+    if (!subject || subject.organizationId !== actor.organizationId || subject.endedAt) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'subject not found');
+    if (!(await this.locks.canGrantSubjectExtraLessons(actor.actorId, subject.id))) {
+      throw new CommError(
+        CommErrorCode.SUBSCRIPTION_DENIED,
+        'exceptional lessons are granted by the subject\'s supervisor, her backup, the department manager or the super admin',
+        403,
+      );
+    }
+    const { lessons, reason } = parseExtraLessons(body ?? {});
+    const left = await this.prisma.$transaction(async (tx) => {
+      await this.conversations.assertActorLive(tx, actor);
+      let rows: Array<{ left: number }>;
+      try {
+        rows = await tx.$queryRaw<Array<{ left: number }>>`
+          SELECT chat.grant_subject_extra_lessons(${subject.id}::uuid, ${actor.actorId}::uuid, ${lessons}::int, ${reason}) AS "left"`;
+      } catch (e) {
+        if (String((e as Error).message).includes('no standing package')) throw invalid('this subject has no standing package');
+        throw e;
+      }
+      await this.audit.audit(tx, {
+        actorId: actor.actorId,
+        action: 'subject_package.extra_lessons_granted',
+        entity: 'learner',
+        entityId: subject.learnerId,
+        after: { subjectId: subject.id, lessons, lessonsLeft: rows[0]?.left ?? lessons },
+        reason,
+      });
+      return rows[0]?.left ?? lessons;
+    });
+    return { subjectId: subject.id, learnerId: subject.learnerId, lessons, lessonsLeft: left };
+  }
+
+  // ------------------------------------------------------------------
+
+  /** The primary subject first, then each live added subject. */
+  private async present(learnerId: string): Promise<SubjectView[]> {
+    const learner = await this.prisma.learner.findUniqueOrThrow({ where: { id: learnerId }, select: { id: true, familyId: true, teacherId: true } });
+    const [enrolment, supervision, primaryChat, subjects, [primarySub]] = await Promise.all([
+      this.prisma.learnerEnrollment.findUnique({ where: { learnerId }, select: { course: { select: { id: true, name: true } } } }),
+      this.prisma.learnerSupervision.findUnique({ where: { learnerId }, select: { supervisorId: true } }),
+      this.prisma.conversation.findFirst({ where: { learnerId, subjectId: null, type: 'student_group', archivedAt: null }, select: { id: true }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.learnerSubject.findMany({ where: { learnerId, endedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+      childSubscriptions(this.prisma, learner.familyId, [learnerId]),
+    ]);
+    const standings = await subjectStandings(this.prisma, subjects.map((s) => s.id));
+    const staffIds = [supervision?.supervisorId, ...subjects.flatMap((s) => [s.supervisorId, supervision?.supervisorId ?? null])].filter((x): x is string => !!x);
+    const teacherIds = [learner.teacherId, ...subjects.map((s) => s.teacherId)].filter((x): x is string => !!x);
+    const courseIds = subjects.map((s) => s.courseId);
+    const [staff, teachers, courses] = await Promise.all([
+      this.prisma.staff.findMany({ where: { id: { in: [...new Set(staffIds)] } }, select: { id: true, name: true } }),
+      this.prisma.teacher.findMany({ where: { id: { in: [...new Set(teacherIds)] } }, select: { id: true, name: true } }),
+      this.prisma.course.findMany({ where: { id: { in: courseIds } }, select: { id: true, name: true } }),
+    ]);
+    const staffName = new Map(staff.map((s) => [s.id, s.name]));
+    const teacherName = new Map(teachers.map((t) => [t.id, t.name]));
+    const courseName = new Map(courses.map((c) => [c.id, c.name]));
+    const person = (map: Map<string, string>, id: string | null) => (id ? { id, name: map.get(id) ?? '' } : null);
+
+    const primaryClosed = await this.locks.packageClosedFor(learnerId);
+    const primaryStanding: SubjectPackageStanding = standingOf(
+      primarySub?.lessonsIncluded ?? null,
+      primarySub?.lessonsIncluded == null ? null : (primarySub.balance ?? primarySub.lessonsLeft ?? 0),
+      primaryClosed,
+      await this.locks.extrasLeft(learnerId),
+    );
+    const view = (st: SubjectPackageStanding) => ({ package: { included: st.included, used: st.used, left: st.left, state: st.state }, extrasLeft: st.extrasLeft });
+    return [
+      {
+        id: null,
+        isPrimary: true,
+        course: enrolment?.course ? { id: enrolment.course.id, name: enrolment.course.name } : null,
+        teacher: person(teacherName, learner.teacherId),
+        supervisor: person(staffName, supervision?.supervisorId ?? null),
+        conversationId: primaryChat?.id ?? null,
+        ...view(primaryStanding),
+      },
+      ...subjects.map((s) => ({
+        id: s.id,
+        isPrimary: false,
+        course: { id: s.courseId, name: courseName.get(s.courseId) ?? '' },
+        teacher: person(teacherName, s.teacherId),
+        supervisor: person(staffName, supervisorOfSubject(s.supervisorId, supervision?.supervisorId ?? null)),
+        conversationId: s.conversationId,
+        ...view(standings.get(s.id) ?? standingOf(null, null, false, 0)),
+      })),
+    ];
+  }
+
+  private async requireSubject(actor: Actor, access: BillingAccess, subjectId: string) {
+    if (!isUuid(subjectId)) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'subject not found');
+    const subject = await this.prisma.learnerSubject.findUnique({ where: { id: subjectId.toLowerCase() } });
+    if (!subject || subject.organizationId !== actor.organizationId || subject.endedAt) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'subject not found');
+    await this.requireLearner(actor, access, subject.learnerId);
+    return subject;
+  }
+
+  private async requireLearner(actor: Actor, access: BillingAccess, learnerId: string) {
+    if (!isUuid(learnerId)) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'child not found');
+    const learner = await this.prisma.learner.findFirst({
+      where: { id: learnerId.toLowerCase(), organizationId: actor.organizationId as string },
+      select: { id: true, familyId: true, organizationId: true, name: true, teacherId: true },
+    });
+    if (!learner) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'child not found');
+    await this.billing.requireFamily(actor, access, learner.familyId);
+    return learner;
+  }
+
+  /** Same people as adding a package today (SubscriptionLedger.requireGrantor). */
+  private async requireGrantor(actorId: string) {
+    const { actor, access } = await this.billing.requireReader(actorId);
+    const rows = await this.prisma.$queryRaw<{ ops: OperationsDepartmentRole; sales: SalesDepartmentRole }[]>`
+      SELECT chat.operations_department_role(${actor.actorId}::uuid) AS ops, chat.sales_department_role(${actor.actorId}::uuid) AS sales`;
+    if (!canGrantSubscriptionException(actor, rows[0]?.ops ?? null, rows[0]?.sales ?? null)) {
+      throw new CommError(
+        CommErrorCode.SUBSCRIPTION_DENIED,
+        'subjects and their packages are the super admin\'s, the Operations Manager\'s or the Sales Manager\'s',
+      );
+    }
+    return { actor, access };
+  }
+}
+
+/** Today's date (YYYY-MM-DD) on the wall clock of an IANA zone. */
+export function todayIn(timezone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}

@@ -946,6 +946,7 @@ export class ConversationService {
     const existing = await this.prisma.conversation.findFirst({
       where: {
         learnerId,
+        subjectId: null, // PD-97: an added subject's own chat is not "the student's group"
         type: ConversationType.STUDENT_GROUP,
         archivedAt: null,
       },
@@ -1028,6 +1029,55 @@ export class ConversationService {
   }
 
   /**
+   * PD-97 case A: the own student group chat of an ADDED subject, created in the caller's transaction (with the subject).
+   * Members as for the student's group: the family's messaging contacts, the subject's supervisor, and the SUBJECT's teacher.
+   * The caller has already checked who may add a subject; this only builds the chat.
+   */
+  async createSubjectGroupTx(
+    tx: Prisma.TransactionClient,
+    learner: { id: string; name: string; organizationId: string; familyId: string },
+    subject: { id: string; teacherId: string; courseName: string },
+    supervisorId: string,
+    actorId: string,
+  ): Promise<Conversation> {
+    const contacts = await tx.contact.findMany({ where: { familyId: learner.familyId, isActive: true, canMessage: true }, select: { id: true } });
+    const members: MemberSpec[] = [
+      ...contacts.map((c) => ({ actorId: c.id, actorKind: ActorKind.CONTACT, memberRole: MemberRole.PARENT })),
+      { actorId: supervisorId, actorKind: ActorKind.STAFF, memberRole: MemberRole.ADMIN },
+      { actorId: subject.teacherId, actorKind: ActorKind.TEACHER, memberRole: MemberRole.TEACHER },
+    ];
+    const conv = await tx.conversation.create({
+      data: {
+        organizationId: learner.organizationId,
+        type: ConversationType.STUDENT_GROUP,
+        familyId: learner.familyId,
+        learnerId: learner.id,
+        subjectId: subject.id,
+        title: `${learner.name} · ${subject.courseName} · Jawwid`,
+      },
+    });
+    await tx.conversationMember.createMany({
+      data: members.map((m) => ({
+        conversationId: conv.id, actorId: m.actorId, actorKind: m.actorKind, memberRole: m.memberRole, isSilent: m.isSilent ?? false, addedBy: actorId,
+      })),
+    });
+    await this.systemMessage(tx, conv.id, 'group.created', { learner: learner.name });
+    await this.audit.event(tx, {
+      familyId: learner.familyId,
+      actorKind: ActorKind.SYSTEM,
+      actorId: null,
+      type: 'student_group_created',
+      payload: { conversationId: conv.id, learnerId: learner.id, subjectId: subject.id },
+    });
+    await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, {
+      conversationId: conv.id,
+      added: members.map((m) => m.actorId),
+      removed: [],
+    });
+    return conv;
+  }
+
+  /**
    * Reconcile a group's membership with current Core relationships.
    *
    * Called when the assigned teacher changes, a contact is added or
@@ -1054,7 +1104,7 @@ export class ConversationService {
     }
 
     const conv = await this.prisma.conversation.findFirst({
-      where: { learnerId, type: ConversationType.STUDENT_GROUP, archivedAt: null },
+      where: { learnerId, subjectId: null, type: ConversationType.STUDENT_GROUP, archivedAt: null },
     });
     if (!conv) return null;
 
@@ -1163,7 +1213,7 @@ export class ConversationService {
    */
   async archiveStudentGroup(learnerId: string, reason: string, actorId?: string): Promise<void> {
     const conv = await this.prisma.conversation.findFirst({
-      where: { learnerId, type: ConversationType.STUDENT_GROUP, archivedAt: null },
+      where: { learnerId, subjectId: null, type: ConversationType.STUDENT_GROUP, archivedAt: null },
     });
     if (!conv) return;
 

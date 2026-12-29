@@ -71,7 +71,7 @@ export function currentOf(standing: LearnerSubscription[], today: string): Learn
  * order; the next one is in the first that is not full. Past the last one (a
  * grace lesson) it stays in the last: N > M says so. Null without a ledger.
  */
-export function positionOf(standing: LearnerSubscription[], used: number): { n: number; m: number } | null {
+export function positionOf(standing: Array<Pick<LearnerSubscription, 'lessonsIncluded'>>, used: number): { n: number; m: number } | null {
   if (standing.length === 0) return null;
   const next = used + 1;
   let before = 0;
@@ -92,12 +92,23 @@ export function lessonsUsedBefore(standing: LearnerSubscription[]): number {
   return standing.reduce((n, r) => n + r.lessonsUsedBefore, 0);
 }
 
-export async function lessonPosition(prisma: PrismaService, learnerId: string): Promise<{ n: number; m: number } | null> {
+export async function lessonPosition(prisma: PrismaService, learnerId: string, subjectId?: string | null): Promise<{ n: number; m: number } | null> {
+  if (subjectId) return subjectLessonPosition(prisma, subjectId);
   const standing = standingInOrder(await prisma.learnerSubscription.findMany({ where: { learnerId } }));
   if (standing.length === 0) return null;
   const rows = await prisma.$queryRaw<{ used: number }[]>`
     SELECT chat.learner_lessons_used(${learnerId}::uuid, ${day(standing[0]!.startsOn)}::date) AS used`;
   return positionOf(standing, Number(rows[0]?.used ?? 0) + lessonsUsedBefore(standing));
+}
+
+/** PD-97: "Lesson N of M" inside ONE added subject's own packages (chat.subject_package). Null without one. */
+export async function subjectLessonPosition(prisma: PrismaService, subjectId: string): Promise<{ n: number; m: number } | null> {
+  const standing = (await prisma.subjectPackage.findMany({ where: { subjectId, voidedAt: null } }))
+    .sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime() || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+  if (standing.length === 0) return null;
+  const rows = await prisma.$queryRaw<{ used: number }[]>`
+    SELECT chat.subject_lessons_used(${subjectId}::uuid, ${day(standing[0]!.startsOn)}::date) AS used`;
+  return positionOf(standing, Number(rows[0]?.used ?? 0));
 }
 
 /** Each child's subscription standing, for a family (or the listed children of it). */

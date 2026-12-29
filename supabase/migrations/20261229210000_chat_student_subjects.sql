@@ -551,6 +551,101 @@ select pg_temp.patch_fn('chat.teacher_student_days(uuid[], date)'::regprocedure,
   'count(*)::integer',
   'count(distinct md.d)::integer');
 
+-- ---------------------------------------------------------------------------
+-- 7. (API layer) Moving the student to another PRIMARY teacher (chat.transfer_learner) touches the primary subject only: its
+--    weekly times, its open lessons and the student's own chat. A subject has its own teacher and keeps its times and lessons
+--    (without this the transfer would try to give a subject's lessons to the new primary teacher and the guard would refuse).
+-- ---------------------------------------------------------------------------
+select pg_temp.patch_fn('chat.transfer_learner(uuid, uuid, text, text, text, uuid)'::regprocedure,
+  'where c.type = ''student_group'' and c.learner_id = p_learner_id and c.archived_at is null',
+  'where c.type = ''student_group'' and c.learner_id = p_learner_id and c.subject_id is null and c.archived_at is null');
+select pg_temp.patch_fn('chat.transfer_learner(uuid, uuid, text, text, text, uuid)'::regprocedure,
+  'where s.learner_id = p_learner_id and s.valid_to is null;',
+  'where s.learner_id = p_learner_id and s.subject_id is null and s.valid_to is null;');
+select pg_temp.patch_fn('chat.transfer_learner(uuid, uuid, text, text, text, uuid)'::regprocedure,
+  'where l.learner_id = p_learner_id and l.outcome is null and l.starts_at > now()',
+  'where l.learner_id = p_learner_id and l.subject_id is null and l.outcome is null and l.starts_at > now()');
+
+-- ---------------------------------------------------------------------------
+-- 8. (API layer) A subject changes teacher: the subject's weekly times end today, its future open lessons follow the new teacher
+--    where she is free (else they are rescheduled), and the subject's OWN chat swaps the teacher. The caller creates the new
+--    weekly times (a slot is ended, never edited). Refused for a subject that shares the student's chat (case B).
+-- ---------------------------------------------------------------------------
+create or replace function chat.change_subject_teacher(p_subject uuid, p_to_teacher uuid, p_actor uuid)
+returns table (conversation_id uuid, removed_teacher_id uuid)
+language plpgsql
+set search_path = chat, pg_temp
+as $$
+declare
+  v_actor  uuid := chat.trusted_staff_actor(p_actor);
+  v_s      chat.learner_subject%rowtype;
+  v_to     chat.teacher%rowtype;
+  v_conv   chat.conversation%rowtype;
+  v_lesson record;
+begin
+  select * into v_s from chat.learner_subject where id = p_subject for update;
+  if v_s.id is null or v_s.ended_at is not null then
+    raise exception 'subject % does not exist', p_subject using errcode = 'no_data_found';
+  end if;
+  select * into v_to from chat.teacher where id = p_to_teacher;
+  if v_to.id is null or v_to.organization_id is distinct from v_s.organization_id then
+    raise exception 'the new teacher belongs to the student''s organization' using errcode = 'insufficient_privilege';
+  end if;
+  if not v_to.is_active or v_to.left_at is not null then
+    raise exception 'an inactive teacher cannot take a subject' using errcode = 'check_violation';
+  end if;
+  if v_s.teacher_id = p_to_teacher then
+    raise exception 'the subject already has this teacher' using errcode = 'check_violation';
+  end if;
+  if v_s.conversation_id is not null then
+    select * into v_conv from chat.conversation where id = v_s.conversation_id;
+    if v_conv.subject_id is distinct from p_subject then
+      raise exception 'this subject shares the student''s chat; its teacher cannot change here' using errcode = 'check_violation';
+    end if;
+  end if;
+  update chat.learner_subject set teacher_id = p_to_teacher where id = p_subject;
+
+  if v_conv.id is not null then
+    update chat.conversation_member m set left_at = now()
+     where m.conversation_id = v_conv.id and m.actor_id = v_s.teacher_id and m.left_at is null;
+    if found then
+      conversation_id := v_conv.id; removed_teacher_id := v_s.teacher_id; return next;
+    end if;
+    if not exists (select 1 from chat.conversation_member m
+                    where m.conversation_id = v_conv.id and m.actor_id = p_to_teacher and m.left_at is null) then
+      insert into chat.conversation_member (conversation_id, actor_id, actor_kind, member_role)
+      values (v_conv.id, p_to_teacher, 'teacher', 'teacher');
+    end if;
+  end if;
+
+  update chat.learner_schedule_slot s
+     set valid_to = greatest(s.valid_from, (now() at time zone s.timezone)::date)
+   where s.subject_id = p_subject and s.valid_to is null;
+
+  for v_lesson in
+    select l.id, l.starts_at, l.ends_at from chat.lesson l
+     where l.subject_id = p_subject and l.outcome is null and l.starts_at > now()
+     order by l.starts_at
+  loop
+    if exists (
+      select 1 from chat.lesson x
+       where x.teacher_id = p_to_teacher
+         and (x.outcome is null or x.outcome in ('held', 'student_no_show', 'teacher_no_show'))
+         and tstzrange(x.starts_at, x.ends_at) && tstzrange(v_lesson.starts_at, v_lesson.ends_at)) then
+      update chat.lesson set outcome = 'rescheduled', outcome_note = 'teacher changed; the new teacher is not free then',
+             outcome_by_kind = 'staff', outcome_by = v_actor, outcome_at = now()
+       where id = v_lesson.id;
+    else
+      update chat.lesson set teacher_id = p_to_teacher, reminders_scheduled_at = null where id = v_lesson.id;
+    end if;
+    update chat.notification set status = 'cancelled'
+     where status = 'scheduled' and dedupe_key like '%:' || v_lesson.id::text || ':%';
+  end loop;
+end;
+$$;
+revoke all on function chat.change_subject_teacher(uuid, uuid, uuid) from public;
+grant execute on function chat.change_subject_teacher(uuid, uuid, uuid) to chat_app;
+
 do $$
 declare f text;
 begin

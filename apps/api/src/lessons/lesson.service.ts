@@ -33,6 +33,7 @@ import { LessonReasonService, reasonOnCard, type ReasonRef } from './lesson-reas
 import { MAKEUP_OWED_CARD_KINDS, owesMakeup } from '../communication/messages/owed-makeup';
 import { COVERED_TOPICS, NEXT_TASKS } from './report-vocab';
 import { lessonPosition } from '../billing/subscription-reads';
+import { loadSubjectTags, subjectPart } from '../student-subjects/subject-tags';
 import { lengthMarker } from './length-marker';
 import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { TeacherScopeService, scopeCovers, type TeacherScope } from '../platform/teacher-scope';
@@ -88,6 +89,8 @@ export interface CardSubject {
   learnerId: string;
   organizationId: string;
   teacherId: string;
+  /** PD-97: the added subject the lesson belongs to; absent / null = the primary subject. */
+  subjectId?: string | null;
 }
 
 /** The key of the one card that announces this lesson change (PD-46 §3.4). */
@@ -193,8 +196,13 @@ export class LessonService {
    * the lock; staff grant it rather than booking around it. Off with
    * SUBSCRIPTION_LOCK_ENFORCED.
    */
-  async assertMayBook(learnerId: string, opts: { makeup?: boolean } = {}): Promise<void> {
-    if (this.locks?.enforced && (await this.locks.isLocked(learnerId))) {
+  async assertMayBook(learnerId: string, opts: { makeup?: boolean; subjectId?: string | null } = {}): Promise<void> {
+    // PD-97: for an ADDED subject only an overdue instalment (the family's, whole) and that subject's own package lock refuse;
+    // the primary package's balance says nothing about it.
+    const lock = this.locks?.enforced
+      ? opts.subjectId ? ((await this.locks.lockOf(learnerId)) === 'overdue' ? 'overdue' : null) : (await this.locks.isLocked(learnerId)) ? 'locked' : null
+      : null;
+    if (lock !== null) {
       throw new CommError(
         CommErrorCode.SUBSCRIPTION_LOCKED,
         'this child\'s lessons are paused until the subscription is renewed or the overdue instalment is paid',
@@ -202,7 +210,8 @@ export class LessonService {
     }
     // PD-63 stage 4: a package with no lessons left takes no NEW lesson. A make-up the academy owes (a lesson that did
     // not count) is not a new lesson of the package and is still booked.
-    if (!opts.makeup && this.locks?.packageEnforced && (await this.locks.packageClosedFor(learnerId))) {
+    const closed = opts.subjectId ? await this.locks?.subjectClosed(opts.subjectId) : await this.locks?.packageClosedFor(learnerId);
+    if (!opts.makeup && this.locks?.packageEnforced && closed) {
       throw new CommError(
         CommErrorCode.PACKAGE_CLOSED,
         'this child\'s package has no lessons left; renew it before booking a new lesson',
@@ -229,6 +238,7 @@ export class LessonService {
     const startsAt = dateField(body, 'startsAt');
     const endsAt = dateField(body, 'endsAt');
     const makeupFor = optionalUuidField(body, 'makeupFor');
+    const subjectInput = optionalUuidField(body, 'subjectId');
     if (endsAt <= startsAt) throw invalid('endsAt: must be after startsAt');
     const key = idempotencyKey === undefined || idempotencyKey === '' ? null : idempotencyKey;
     if (key !== null && (key.length > 200 || !/^[\x21-\x7e]+$/.test(key))) throw invalid('Idempotency-Key: 1-200 visible characters');
@@ -242,7 +252,19 @@ export class LessonService {
       throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'learner not found');
     }
     if (!learner.teacherId) throw stateError('the learner has no assigned teacher');
-    await this.assertMayBook(learner.id, { makeup: makeupFor !== null && makeupFor !== undefined });
+    // PD-97: a lesson of an ADDED subject is taught by that subject's teacher; a make-up keeps the subject of the lesson it replaces.
+    let subjectId: string | null = subjectInput ?? null;
+    if (makeupFor && !subjectId) {
+      subjectId = (await this.prisma.lesson.findUnique({ where: { id: makeupFor }, select: { subjectId: true } }))?.subjectId ?? null;
+    }
+    let teacherId: string = learner.teacherId;
+    if (subjectId) {
+      const subject = await this.prisma.learnerSubject.findFirst({ where: { id: subjectId, learnerId: learner.id, endedAt: null } });
+      if (!subject) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'subject not found');
+      if (!(await this.teacherScope.covers(actor, subject.teacherId))) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'subject not found');
+      teacherId = subject.teacherId;
+    }
+    await this.assertMayBook(learner.id, { makeup: makeupFor !== null && makeupFor !== undefined, subjectId });
     const lang = await this.languageOf({ learner: { familyId: learner.familyId } });
 
     // A make-up booked by hand over another lesson of the teacher is saved with a note, never refused (owner, 2026-12-17).
@@ -256,17 +278,19 @@ export class LessonService {
           const earlier = await tx.lesson.findFirst({ where: { createdBy: actor.actorId, createKey: key }, include: LESSON_INCLUDE });
           if (earlier) {
             const same = earlier.learnerId === learnerId && earlier.startsAt.getTime() === startsAt.getTime()
-              && earlier.endsAt.getTime() === endsAt.getTime() && earlier.makeupFor === (makeupFor ?? null);
+              && earlier.endsAt.getTime() === endsAt.getTime() && earlier.makeupFor === (makeupFor ?? null)
+              && earlier.subjectId === subjectId;
             if (!same) throw stateError('this Idempotency-Key was used for another lesson; use a new key');
             return learnerLesson(earlier);
           }
         }
         // TEACHER-API-002 / CHATSCHED-005: never in the past, never on a leave day.
-        await this.assertOpenTime(learner.teacherId as string, startsAt, 'a lesson', tx);
+        await this.assertOpenTime(teacherId, startsAt, 'a lesson', tx);
         const created = await this.writer.create(tx, 'created', {
           organizationId: actor.organizationId as string,
           learnerId,
-          teacherId: learner.teacherId as string,
+          teacherId,
+          ...(subjectId ? { subjectId } : {}),
           kind: makeupFor ? LessonKind.MAKEUP : LessonKind.REGULAR,
           makeupFor,
           startsAt,
@@ -285,13 +309,16 @@ export class LessonService {
           action: 'lesson.scheduled',
           entity: 'lesson',
           entityId: created.id,
-          after: { learnerId, teacherId: created.teacherId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+          after: { learnerId, teacherId: created.teacherId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), ...(subjectId ? { subjectId } : {}) },
           reason: makeupFor ? 'make-up lesson scheduled' : 'lesson scheduled',
         });
         return created;
       }),
     );
-    const dto = this.toDto(lesson, 'manager', new Date(), await this.escalationMs());
+    const dto = {
+      ...this.toDto(lesson, 'manager', new Date(), await this.escalationMs()),
+      ...subjectPart(await loadSubjectTags(this.prisma, [lesson.learnerId]), lesson.learnerId, lesson.subjectId),
+    };
     return makeupFor ? { ...dto, ...teacherBusyFields(busy) } : dto;
   }
 
@@ -305,6 +332,15 @@ export class LessonService {
     if (ids.length === 0 || !this.locks?.packageEnforced) return new Set();
     const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT x::text AS id FROM unnest(${ids}::uuid[]) AS x WHERE chat.learner_package_closed(x)`;
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** PD-97: the ADDED subjects (among these ids) whose package ended. Only their own lessons stop. */
+  private async stoppedSubjects(subjectIds: ReadonlyArray<string | null>): Promise<Set<string>> {
+    const ids = [...new Set(subjectIds.filter((x): x is string => x !== null))];
+    if (ids.length === 0 || !this.locks?.packageEnforced) return new Set();
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT x::text AS id FROM unnest(${ids}::uuid[]) AS x WHERE chat.subject_package_closed(x)`;
     return new Set(rows.map((r) => r.id));
   }
 
@@ -383,14 +419,18 @@ export class LessonService {
     const escalation = await this.escalationMs();
     // Group package lock: a lesson still to come of a child whose package ended is STOPPED until renewal -- the teacher reads
     // it as such and does not wait for a student who will not come.
-    const stopped = await this.stoppedLearners(rows.filter((r) => r.outcome === null && r.startsAt > now).map((r) => r.learnerId));
+    const upcoming = rows.filter((r) => r.outcome === null && r.startsAt > now);
+    const stopped = await this.stoppedLearners(upcoming.filter((r) => r.subjectId === null).map((r) => r.learnerId));
+    const stoppedSubject = await this.stoppedSubjects(upcoming.map((r) => r.subjectId));
+    const subjectTags = await loadSubjectTags(this.prisma, rows.map((r) => r.learnerId));
     const privateLessons = rows.map((r) => {
       const l = learnerLesson(r);
       const own: LessonStanding = narrowedTo?.has(l.teacherId) ? 'manager' : standing;
       return {
         ...this.toDto(l, own, now, escalation),
         acts: this.actsFor(actor, own, l, now),
-        ...(r.outcome === null && r.startsAt > now && stopped.has(r.learnerId as string) ? { packageStopped: true } : {}),
+        ...(r.outcome === null && r.startsAt > now && (r.subjectId ? stoppedSubject.has(r.subjectId) : stopped.has(r.learnerId as string)) ? { packageStopped: true } : {}),
+        ...subjectPart(subjectTags, r.learnerId, r.subjectId),
       };
     });
     // PD-94: group lessons, as ONE lesson each. A viewer with no group lesson gets exactly the list they always had.
@@ -441,10 +481,11 @@ export class LessonService {
     const acts = this.actsFor(actor, standing, lesson, now).filter(
       (a) => !(request?.status === 'pending' && (standing === 'family' || standing === 'teacher') && (a === 'apology' || a === 'teacher_apology')),
     );
-    const numbering = acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId) : null;
+    const numbering = acts.includes('report') ? await this.suggestedNumbering(lesson.learnerId, lesson.subjectId) : null;
     const dto = this.toDto(lesson, standing, now, await this.escalationMs());
     return {
       ...dto,
+      ...subjectPart(await loadSubjectTags(this.prisma, [lesson.learnerId]), lesson.learnerId, lesson.subjectId),
       // PD-79: before a report exists, the marker takes its numbers from the place the report form would start at.
       ...(!lesson.report && numbering ? this.markerPart(lesson, { n: numbering.suggestedLessonNumber, m: numbering.suggestedLessonTotal ?? null }) : {}),
       acts,
@@ -736,8 +777,9 @@ export class LessonService {
         if (this.authz.canRecordLessonAct(actor, standing, act).allowed) {
           let numbering: { suggestedLessonNumber: number; suggestedLessonTotal?: number } | undefined;
           if (act === 'report') {
-            if (!lessonNumbers.has(l.learnerId)) lessonNumbers.set(l.learnerId, await this.suggestedNumbering(l.learnerId));
-            numbering = lessonNumbers.get(l.learnerId);
+            const numberingKey = `${l.learnerId}:${l.subjectId ?? ''}`;
+            if (!lessonNumbers.has(numberingKey)) lessonNumbers.set(numberingKey, await this.suggestedNumbering(l.learnerId, l.subjectId));
+            numbering = lessonNumbers.get(numberingKey);
           }
           const outlook = act === 'apology' || act === 'late_apology' || act === 'late_excuse' ? await this.apologyOutlook(l.id) : null;
           tickets.push({
@@ -847,7 +889,7 @@ export class LessonService {
       const practice = await this.prepareMaterials(tx, lesson, actor, materials);
       // PD-30: the M of "Lesson N of M" -- the lessons of the subscription this
       // lesson falls in, kept with the report so the card never changes later.
-      const lessonTotal = (await lessonPosition(this.prisma, lesson.learnerId))?.m ?? null;
+      const lessonTotal = (await lessonPosition(this.prisma, lesson.learnerId, lesson.subjectId))?.m ?? null;
       await tx.lessonReport.create({
         data: {
           lessonId: lesson.id, organizationId: lesson.organizationId, teacherId: lesson.teacherId,
@@ -902,21 +944,22 @@ export class LessonService {
    * lesson's place in it ("Lesson 2 of 24"); without one, PD-15's running
    * number alone.
    */
-  async suggestedNumbering(learnerId: string): Promise<{ suggestedLessonNumber: number; suggestedLessonTotal?: number }> {
-    const position = await lessonPosition(this.prisma, learnerId);
+  async suggestedNumbering(learnerId: string, subjectId?: string | null): Promise<{ suggestedLessonNumber: number; suggestedLessonTotal?: number }> {
+    const position = await lessonPosition(this.prisma, learnerId, subjectId);
     if (position) return { suggestedLessonNumber: position.n, suggestedLessonTotal: position.m };
-    return { suggestedLessonNumber: await this.nextLessonNumber(learnerId) };
+    return { suggestedLessonNumber: await this.nextLessonNumber(learnerId, subjectId) };
   }
 
   /** The number a new report starts from: the child's live reported lessons, plus one. */
-  async nextLessonNumber(learnerId: string): Promise<number> {
+  async nextLessonNumber(learnerId: string, subjectId: string | null = null): Promise<number> {
+    // PD-97: each subject numbers its own lessons (null = the primary subject, which is every lesson of a student with one subject).
     const last = await this.prisma.lessonReport.findFirst({
-      where: { deletedAt: null, lessonNumber: { not: null }, lesson: { learnerId, outcome: LessonOutcome.HELD } },
+      where: { deletedAt: null, lessonNumber: { not: null }, lesson: { learnerId, subjectId, outcome: LessonOutcome.HELD } },
       orderBy: { submittedAt: 'desc' },
       select: { lessonNumber: true },
     });
     if (last?.lessonNumber) return last.lessonNumber + 1;
-    const held = await this.prisma.lesson.count({ where: { learnerId, outcome: LessonOutcome.HELD, ...LEARNER_LESSON } });
+    const held = await this.prisma.lesson.count({ where: { learnerId, subjectId, outcome: LessonOutcome.HELD, ...LEARNER_LESSON } });
     return held + 1;
   }
 
@@ -928,7 +971,7 @@ export class LessonService {
     return this.close(actorId, lessonId, 'absence', LessonOutcome.STUDENT_NO_SHOW, note, async (tx, lesson, actor, lang) => {
       // An absence uses up the lesson's place in the package, so the card names it like a held lesson's report does
       // ("Lesson 5 of 20"). Read outside the transaction: the outcome is not yet counted, so n is this lesson's own place.
-      const position = await lessonPosition(this.prisma, lesson.learnerId);
+      const position = await lessonPosition(this.prisma, lesson.learnerId, lesson.subjectId);
       await this.postCard(
         tx, lesson, actor, CardKind.LESSON_ABSENCE,
         {
@@ -1556,8 +1599,16 @@ export class LessonService {
    * group that only sibling B's teacher was let into.
    */
   async groupFor(tx: Tx, lesson: CardSubject) {
+    // PD-97: a lesson of an ADDED subject speaks in that subject's chat (its own, or the student's when it shares it).
+    if (lesson.subjectId) {
+      const subject = await tx.learnerSubject.findUnique({ where: { id: lesson.subjectId }, select: { conversationId: true } });
+      const chat = subject?.conversationId
+        ? await tx.conversation.findFirst({ where: { id: subject.conversationId, archivedAt: null } })
+        : null;
+      if (chat) return chat;
+    }
     const own = await tx.conversation.findFirst({
-      where: { type: ConversationType.STUDENT_GROUP, learnerId: lesson.learnerId, archivedAt: null, organizationId: lesson.organizationId },
+      where: { type: ConversationType.STUDENT_GROUP, learnerId: lesson.learnerId, subjectId: null, archivedAt: null, organizationId: lesson.organizationId },
       orderBy: { createdAt: 'desc' },
     });
     if (own) return own;
