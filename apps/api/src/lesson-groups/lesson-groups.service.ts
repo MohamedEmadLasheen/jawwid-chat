@@ -70,6 +70,7 @@ interface GroupRow {
   lessons_total: number | null;
   trial_mode: string;
   supervisor_responsibility: string | null;
+  substitute_teacher_id: string | null;
   closed_at: Date | null;
 }
 
@@ -150,7 +151,7 @@ export class LessonGroupsService {
     const [g] = await db.$queryRaw<GroupRow[]>`
       SELECT id::text, organization_id::text, kind, name, subject, teacher_id::text, supervisor_id::text, max_students,
              price_minor::text, currency, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on,
-             lessons_total, trial_mode, supervisor_responsibility, closed_at
+             lessons_total, trial_mode, supervisor_responsibility, substitute_teacher_id::text, closed_at
         FROM chat.lesson_group WHERE id = ${id.toLowerCase()}::uuid AND organization_id = ${orgId}::uuid`;
     if (!g) throw notFound(MSG.groupNotFound);
     return g;
@@ -191,6 +192,8 @@ export class LessonGroupsService {
     const sups = body.supervisors === undefined ? null : parseSupervisors(body.supervisors);
     const supervisorId = sups ? (sups[0] as SupervisorInput).staffId : uuid(body.supervisorId, 'supervisorId');
     const extraSubjects = body.subjects === undefined ? [] : parseSubjects(body.subjects);
+    const substituteId = body.substituteTeacherId == null ? null : uuid(body.substituteTeacherId, 'substituteTeacherId');
+    if (substituteId === teacherId) throw invalid(MSG.substituteIsTeacher);
     const price = money(body.priceMinor);
     const max = maxField(body.maxStudents);
     const currency = body.currency === undefined ? 'EGP' : typeof body.currency === 'string' && /^[A-Z]{3}$/.test(body.currency) ? body.currency : (() => { throw invalid('العملة غير صحيحة'); })();
@@ -225,6 +228,10 @@ export class LessonGroupsService {
                 ${w.actor.actorId}::uuid)
         RETURNING id::text`;
       const gid = (row as { id: string }).id;
+      if (substituteId) {
+        await this.activeTeacher(tx, w.orgId, substituteId);
+        await tx.$executeRaw`UPDATE chat.lesson_group SET substitute_teacher_id = ${substituteId}::uuid WHERE id = ${gid}::uuid`;
+      }
       if (sups?.[0]?.responsibility) await tx.$executeRaw`UPDATE chat.lesson_group SET supervisor_responsibility = ${sups[0].responsibility} WHERE id = ${gid}::uuid`;
       if (sups && sups.length > 1) await this.setExtraSupervisors(tx, w, gid, sups.slice(1));
       if (slots.length > 0) await this.replaceSlots(tx, w, gid, teacherId, slots, await this.dayOf(tx));
@@ -317,15 +324,19 @@ export class LessonGroupsService {
 
   /** The subjects (the first one is the group's own) and the supervisors (the first one is the group's own) with their notes. */
   private async courseParts(g: GroupRow, teacherName: string, supName: string, db: Pick<Tx, '$queryRaw'> = this.prisma) {
-    const extra = await db.$queryRaw<Array<{ id: string; subject: string; teacher_id: string; teacher_name: string }>>`
-      SELECT x.id::text, x.subject, x.teacher_id::text, t.name AS teacher_name
+    const extra = await db.$queryRaw<Array<{ id: string; subject: string; teacher_id: string; teacher_name: string; sub_id: string | null; sub_name: string | null }>>`
+      SELECT x.id::text, x.subject, x.teacher_id::text, t.name AS teacher_name, x.substitute_teacher_id::text AS sub_id, st.name AS sub_name
         FROM chat.lesson_group_subject x JOIN chat.teacher t ON t.id = x.teacher_id
+        LEFT JOIN chat.teacher st ON st.id = x.substitute_teacher_id
        WHERE x.group_id = ${g.id}::uuid AND x.removed_at IS NULL ORDER BY x.position, x.created_at`;
     const slots = await this.slotsOf(g.id, db, true);
     const times = (sid: string | null) => slots.filter((x) => x.subjectId === sid).map((x) => ({ id: x.id, weekday: x.weekday, startMinute: x.startMinute, durationMinutes: x.durationMinutes, timezone: x.timezone, validFrom: x.validFrom }));
+    const [first] = g.substitute_teacher_id
+      ? await db.$queryRaw<Array<{ name: string }>>`SELECT name FROM chat.teacher WHERE id = ${g.substitute_teacher_id}::uuid`
+      : [];
     const subjects = [
-      { id: null as string | null, subject: g.subject, teacher: { id: g.teacher_id, name: teacherName }, primary: true, slots: times(null) },
-      ...extra.map((e) => ({ id: e.id as string | null, subject: e.subject, teacher: { id: e.teacher_id, name: e.teacher_name }, primary: false, slots: times(e.id) })),
+      { id: null as string | null, subject: g.subject, teacher: { id: g.teacher_id, name: teacherName }, substitute: g.substitute_teacher_id ? { id: g.substitute_teacher_id, name: first?.name ?? '' } : null, primary: true, slots: times(null) },
+      ...extra.map((e) => ({ id: e.id as string | null, subject: e.subject, teacher: { id: e.teacher_id, name: e.teacher_name }, substitute: e.sub_id ? { id: e.sub_id, name: e.sub_name ?? '' } : null, primary: false, slots: times(e.id) })),
     ];
     const more = await db.$queryRaw<Array<{ staff_id: string; name: string; responsibility: string | null }>>`
       SELECT x.staff_id::text, s.name, x.responsibility
@@ -360,6 +371,8 @@ export class LessonGroupsService {
     const sups = 'supervisors' in body ? parseSupervisors(body.supervisors) : null;
     if (sups) supervisorId = (sups[0] as SupervisorInput).staffId;
     const newSubject = 'subject' in body ? text(body.subject, 120, MSG.subjectRequired) : null;
+    const hasSub = 'substituteTeacherId' in body;
+    const newSub = hasSub && body.substituteTeacherId != null ? uuid(body.substituteTeacherId, 'substituteTeacherId') : null;
     let newTeacherId: string | null = null;
     if ('teacherId' in body) {
       const t = uuid(body.teacherId, 'teacherId');
@@ -369,6 +382,8 @@ export class LessonGroupsService {
     await this.prisma.$transaction(async (tx) => {
       // The group row is locked so a size change and an add race cannot both pass the maximum.
       await tx.$queryRaw`SELECT id FROM chat.lesson_group WHERE id = ${g.id}::uuid FOR UPDATE`;
+      if (newTeacherId && g.substitute_teacher_id === newTeacherId && !(hasSub && newSub !== newTeacherId)) throw invalid(MSG.substituteIsTeacher);
+      if (newTeacherId && g.substitute_teacher_id === newTeacherId) await tx.$executeRaw`UPDATE chat.lesson_group SET substitute_teacher_id = NULL WHERE id = ${g.id}::uuid`;
       if (newTeacherId) await this.changeTeacher(tx, w, g, newTeacherId);
       if (supervisorId) {
         const sup = await tx.$queryRaw<Array<{ id: string }>>`
@@ -381,6 +396,11 @@ export class LessonGroupsService {
         await this.setExtraSupervisors(tx, w, g.id, sups.slice(1));
       }
       if (newSubject !== null) await tx.$executeRaw`UPDATE chat.lesson_group SET subject = ${newSubject}, updated_at = now() WHERE id = ${g.id}::uuid`;
+      if (hasSub) {
+        if (newSub === (newTeacherId ?? g.teacher_id)) throw invalid(MSG.substituteIsTeacher);
+        if (newSub) await this.activeTeacher(tx, w.orgId, newSub);
+        await tx.$executeRaw`UPDATE chat.lesson_group SET substitute_teacher_id = ${newSub}::uuid, updated_at = now() WHERE id = ${g.id}::uuid`;
+      }
       for (const [col, val] of sets) {
         if (col === 'name') await tx.$executeRaw`UPDATE chat.lesson_group SET name = ${val as string}, updated_at = now() WHERE id = ${g.id}::uuid`;
         else if (col === 'max_students') {
@@ -661,8 +681,8 @@ export class LessonGroupsService {
   // ------------------------------------------------------------------
 
   private async subjectOf(db: Pick<Tx, '$queryRaw'>, groupId: string, subjectId: string) {
-    const [x] = await db.$queryRaw<Array<{ id: string; subject: string; teacher_id: string }>>`
-      SELECT id::text, subject, teacher_id::text FROM chat.lesson_group_subject WHERE id = ${subjectId}::uuid AND group_id = ${groupId}::uuid AND removed_at IS NULL`;
+    const [x] = await db.$queryRaw<Array<{ id: string; subject: string; teacher_id: string; substitute_teacher_id: string | null }>>`
+      SELECT id::text, subject, teacher_id::text, substitute_teacher_id::text FROM chat.lesson_group_subject WHERE id = ${subjectId}::uuid AND group_id = ${groupId}::uuid AND removed_at IS NULL`;
     if (!x) throw notFound('المادة غير موجودة في هذا الجروب.');
     return x;
   }
@@ -688,10 +708,14 @@ export class LessonGroupsService {
   /** Add an extra subject (its own teacher and weekly times) to a group, inside the caller's transaction. */
   private async addSubjectIn(tx: Tx, w: Who, groupId: string, input: SubjectInput): Promise<string> {
     await this.activeTeacher(tx, w.orgId, input.teacherId);
+    if (input.substituteTeacherId) {
+      if (input.substituteTeacherId === input.teacherId) throw invalid(MSG.substituteIsTeacher);
+      await this.activeTeacher(tx, w.orgId, input.substituteTeacherId);
+    }
     const [n] = await tx.$queryRaw<Array<{ n: number }>>`SELECT (count(*) + 1)::int AS n FROM chat.lesson_group_subject WHERE group_id = ${groupId}::uuid AND removed_at IS NULL`;
     const [row] = await tx.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO chat.lesson_group_subject (organization_id, group_id, subject, teacher_id, position, created_by)
-      VALUES (${w.orgId}::uuid, ${groupId}::uuid, ${input.subject}, ${input.teacherId}::uuid, ${n?.n ?? 1}::int, ${w.actor.actorId}::uuid)
+      INSERT INTO chat.lesson_group_subject (organization_id, group_id, subject, teacher_id, substitute_teacher_id, position, created_by)
+      VALUES (${w.orgId}::uuid, ${groupId}::uuid, ${input.subject}, ${input.teacherId}::uuid, ${input.substituteTeacherId}::uuid, ${n?.n ?? 1}::int, ${w.actor.actorId}::uuid)
       RETURNING id::text`;
     const sid = (row as { id: string }).id;
     if (input.slots.length > 0) await this.replaceSlots(tx, w, groupId, input.teacherId, input.slots, await this.dayOf(tx), sid);
@@ -719,10 +743,16 @@ export class LessonGroupsService {
     const sid = uuid(subjectId, 'subjectId');
     const name = 'subject' in body ? text(body.subject, 120, MSG.subjectRequired) : null;
     const teacherId = 'teacherId' in body ? uuid(body.teacherId, 'teacherId') : null;
+    const hasSub = 'substituteTeacherId' in body;
+    const newSub = hasSub && body.substituteTeacherId != null ? uuid(body.substituteTeacherId, 'substituteTeacherId') : null;
     const slots = 'slots' in body ? parseSlots(body.slots) : null;
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM chat.lesson_group WHERE id = ${g.id}::uuid FOR UPDATE`;
       const cur = await this.subjectOf(tx, g.id, sid);
+      const teacherAfter = teacherId ?? cur.teacher_id;
+      if ((hasSub ? newSub : cur.substitute_teacher_id) === teacherAfter) throw invalid(MSG.substituteIsTeacher);
+      if (newSub) await this.activeTeacher(tx, w.orgId, newSub);
+      if (hasSub) await tx.$executeRaw`UPDATE chat.lesson_group_subject SET substitute_teacher_id = ${newSub}::uuid WHERE id = ${sid}::uuid`;
       let teacher = cur.teacher_id;
       if (teacherId && teacherId !== cur.teacher_id) {
         await this.activeTeacher(tx, w.orgId, teacherId);
@@ -1056,7 +1086,7 @@ function maxField(v: unknown): number | null {
 }
 
 interface SupervisorInput { staffId: string; responsibility: string | null }
-interface SubjectInput { subject: string; teacherId: string; slots: SlotTime[] }
+interface SubjectInput { subject: string; teacherId: string; substituteTeacherId: string | null; slots: SlotTime[] }
 
 /** `[{staffId, responsibility?}]`: at least one, no repeats, at most 8; the first is the group's own supervisor. */
 function parseSupervisors(raw: unknown): SupervisorInput[] {
@@ -1072,7 +1102,7 @@ function parseSupervisors(raw: unknown): SupervisorInput[] {
 }
 function parseSubject(raw: unknown): SubjectInput {
   const o = (raw ?? {}) as Record<string, unknown>;
-  return { subject: text(o.subject, 120, MSG.subjectRequired), teacherId: uuid(o.teacherId, 'teacherId'), slots: o.slots === undefined ? [] : parseSlots(o.slots) };
+  return { subject: text(o.subject, 120, MSG.subjectRequired), teacherId: uuid(o.teacherId, 'teacherId'), substituteTeacherId: o.substituteTeacherId == null ? null : uuid(o.substituteTeacherId, 'substituteTeacherId'), slots: o.slots === undefined ? [] : parseSlots(o.slots) };
 }
 function parseSubjects(raw: unknown): SubjectInput[] {
   if (!Array.isArray(raw) || raw.length > 8) throw invalid(MSG.subjectsInvalid);

@@ -58,6 +58,7 @@ export const MSG = {
   moveNeedsPrivatePrice: 'اكتب سعر الحصة الخاصة الجديدة (pricePerLessonMinor).',
   moveCurrency: 'لا يمكن النقل بين عملتين مختلفتين.',
   sameGroupOnly: 'اختر جروبًا آخر.',
+  substituteIsTeacher: 'المعلم البديل لا يكون هو معلم المادة نفسه.',
   subjectsClash: 'مادتان في نفس الكورس لا تلتقيان في وقت واحد: الطلاب يحضرون كل المواد.',
   subjectsInvalid: 'المواد: قائمة (حتى 8) لكل مادة اسم ومعلم ومواعيد.',
   supervisorsInvalid: 'المشرفون: مشرف واحد على الأقل (حتى 8) بدون تكرار.',

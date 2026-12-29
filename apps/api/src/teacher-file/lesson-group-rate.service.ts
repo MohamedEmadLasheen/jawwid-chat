@@ -71,7 +71,15 @@ export class LessonGroupRateService {
       union all
       select x.teacher_id::text, t.name, x.subject, false from chat.lesson_group_subject x join chat.teacher t on t.id = x.teacher_id
        where x.group_id = ${groupId}::uuid and x.removed_at is null`;
-    const teachers = people.map((p) => ({ teacherId: p.id, name: p.name, subject: p.subject, first: p.first }));
+    // One entry per teacher: the same teacher may teach several subjects (their subjects are joined) and has one rate in the group.
+    const byId = new Map<string, { teacherId: string; name: string; subject: string; first: boolean }>();
+    const firstTeacher = people.find((p) => p.first)?.id;
+    for (const p of people) {
+      const cur = byId.get(p.id);
+      if (cur) cur.subject = `${cur.subject}، ${p.subject}`;
+      else byId.set(p.id, { teacherId: p.id, name: p.name, subject: p.subject, first: p.id === firstTeacher });
+    }
+    const teachers = [...byId.values()];
     return { groupId, current: wide.current, history: wide.history, byTeacher, teachers };
   }
 

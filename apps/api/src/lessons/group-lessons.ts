@@ -216,7 +216,24 @@ export class GroupLessons {
     if (!loaded) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'lesson not found');
     const { lesson, standing, ctx } = loaded;
     const g = (lesson as unknown as GroupRow).group as NonNullable<GroupRow['group']>;
+    // Staff who may put a substitute in see the subject's fixed substitute first (never put on a lesson by itself).
+    const canManage = standing === 'manager' || (standing === 'supervisor' && ctx.responsible);
+    let suggested: { id: string; name: string } | null = null;
+    if (canManage && lesson.outcome === null) {
+      const [r] = await this.d.prisma.$queryRaw<Array<{ id: string | null; name: string | null }>>`
+        SELECT t.id::text AS id, t.name
+          FROM chat.lesson l
+          JOIN chat.lesson_group g ON g.id = l.group_id
+          LEFT JOIN chat.lesson_group_slot s ON s.id = l.group_slot_id
+          LEFT JOIN chat.lesson_group_subject sub ON sub.id = s.subject_id
+          JOIN chat.teacher t ON t.id = CASE WHEN s.subject_id IS NULL THEN g.substitute_teacher_id ELSE sub.substitute_teacher_id END
+                              AND t.is_active AND t.left_at IS NULL AND t.id <> l.teacher_id
+         WHERE l.id = ${lesson.id}::uuid`;
+      if (r?.id) suggested = { id: r.id, name: r.name ?? '' };
+    }
     return {
+      canManage,
+      suggestedSubstitute: suggested,
       lessonId: lesson.id,
       group: { id: g.id, name: g.name, kind: g.kind, subject: g.subject, studentCount: ctx.members.length },
       title: ctx.title,

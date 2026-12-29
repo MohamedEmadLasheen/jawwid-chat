@@ -3853,6 +3853,8 @@ model LessonGroup {
   trialMode      String    @default("none") @map("trial_mode")
   /// A written note of what the first supervisor is responsible for (a note, not a permission).
   supervisorResponsibility String? @map("supervisor_responsibility")
+  /// The fixed substitute of the group's first subject (optional, never the teacher).
+  substituteTeacherId String? @map("substitute_teacher_id") @db.Uuid
   closedAt       DateTime? @map("closed_at") @db.Timestamptz
   createdBy      String    @map("created_by") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -3915,6 +3917,7 @@ model LessonGroupSubject {
   groupId        String    @map("group_id") @db.Uuid
   subject        String
   teacherId      String    @map("teacher_id") @db.Uuid
+  substituteTeacherId String? @map("substitute_teacher_id") @db.Uuid
   position       Int       @default(1)
   removedAt      DateTime? @map("removed_at") @db.Timestamptz
   createdBy      String    @map("created_by") @db.Uuid

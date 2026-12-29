@@ -84,11 +84,11 @@ export function useSetRate(id: string) {
 }
 export function useAddSubject(id: string) {
   const refresh = useRefresh()
-  return useMutation({ mutationFn: (b: { subject: string; teacherId: string; slots: GroupSlot[] }) => groupsApi.addSubject(id, b), onSuccess: refresh })
+  return useMutation({ mutationFn: (b: { subject: string; teacherId: string; substituteTeacherId?: string | null; slots: GroupSlot[] }) => groupsApi.addSubject(id, b), onSuccess: refresh })
 }
 export function useUpdateSubject(id: string) {
   const refresh = useRefresh()
-  return useMutation({ mutationFn: (a: { subjectId: string; body: { subject?: string; teacherId?: string; slots?: GroupSlot[] } }) => groupsApi.updateSubject(id, a.subjectId, a.body), onSuccess: refresh })
+  return useMutation({ mutationFn: (a: { subjectId: string; body: { subject?: string; teacherId?: string; substituteTeacherId?: string | null; slots?: GroupSlot[] } }) => groupsApi.updateSubject(id, a.subjectId, a.body), onSuccess: refresh })
 }
 export function useRemoveSubject(id: string) {
   const refresh = useRefresh()

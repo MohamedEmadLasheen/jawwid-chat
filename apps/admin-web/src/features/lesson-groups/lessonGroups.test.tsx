@@ -305,6 +305,27 @@ describe('a course with several subjects and several supervisors', () => {
     expect(calls('PATCH', /\/lesson-groups\/grp-1$/)).toHaveLength(0)
   })
 
+  it('a subject can have a fixed substitute; the form never offers the subject\'s own teacher as its substitute; saving sends only what changed', async () => {
+    on('GET', /\/teachers\/candidates$/, () => json({ teachers: [{ id: 't-1', name: 'معلم الفقه', isActive: true }, { id: 't-2', name: 'معلم العقيدة', isActive: true }] }))
+    on('PATCH', /\/lesson-groups\/grp-1$/, () => json(GROUP))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }))
+    const select = await screen.findByRole('combobox', { name: 'معلم بديل ثابت (اختياري)' })
+    await user.click(select)
+    expect(screen.queryByRole('option', { name: 'معلم الفقه' })).toBeNull() // t-1 is the teacher of this group's subject
+    await user.keyboard('{Escape}')
+    await chooseOption(user, select, 't-2')
+    await user.click(screen.getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(calls('PATCH', /\/lesson-groups\/grp-1$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('PATCH', /\/lesson-groups\/grp-1$/)[0]![1] as RequestInit).body))).toMatchObject({ substituteTeacherId: 't-2' })
+  })
+
+  it('the group page names a subject\'s fixed substitute', async () => {
+    show({ ...COURSE, subjects: COURSE.subjects!.map((x, i) => (i === 1 ? { ...x, substitute: { id: 't-1', name: 'معلم الفقه' } } : x)) })
+    expect((await screen.findAllByTestId('lg-subject'))[1]).toHaveTextContent('البديل الثابت: معلم الفقه')
+  })
+
   it('the rate screen has one rate for the group and one for each extra subject\'s teacher; a rate saved for them names the teacher', async () => {
     on('GET', /\/teacher-rate$/, () => json({
       groupId: 'grp-1', current: { hourlyRate: '60.00', currency: 'EGP', effectiveFrom: '2026-11-01' }, history: [], byTeacher: [],

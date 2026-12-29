@@ -39,6 +39,14 @@ create unique index lesson_group_supervisor_one_live on chat.lesson_group_superv
 alter table chat.lesson_group add column supervisor_responsibility text check (supervisor_responsibility is null or length(supervisor_responsibility) <= 300);
 alter table chat.lesson_group_pay add column teacher_id uuid references chat.teacher (id);
 
+-- A fixed substitute teacher per subject (optional): offered first when the subject's teacher cannot give a lesson. It is never put
+-- on a lesson by itself, and it is never the subject's own teacher. The same teacher may teach several subjects and may be the
+-- fixed substitute of another one: nothing here is unique per teacher.
+alter table chat.lesson_group add column substitute_teacher_id uuid references chat.teacher (id);
+alter table chat.lesson_group add constraint lesson_group_substitute_is_not_the_teacher check (substitute_teacher_id is distinct from teacher_id);
+alter table chat.lesson_group_subject add column substitute_teacher_id uuid references chat.teacher (id);
+alter table chat.lesson_group_subject add constraint lesson_group_subject_substitute_is_not_the_teacher check (substitute_teacher_id is distinct from teacher_id);
+
 alter table chat.lesson_group_subject enable row level security;
 alter table chat.lesson_group_supervisor enable row level security;
 revoke all on chat.lesson_group_subject, chat.lesson_group_supervisor from public, anon, authenticated, chat_app;

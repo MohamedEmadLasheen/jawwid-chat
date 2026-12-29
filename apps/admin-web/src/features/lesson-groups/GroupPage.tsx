@@ -108,7 +108,7 @@ export function GroupBody({ group }: { group: GroupDetail }) {
                 <dd className="kv__v">
                   {group.subjects?.map((x) => (
                     <span key={x.id ?? 'first'} className="lg-time" data-testid="lg-subject">
-                      <strong dir="auto">{x.subject}</strong> · {x.teacher.name} ·{' '}
+                      <strong dir="auto">{x.subject}</strong> · {x.teacher.name}{x.substitute ? ` (${tx(G.substituteOf, { name: x.substitute.name })})` : ''} ·{' '}
                       {sortSlots(x.slots).map((t) => `${tx(WEEKDAYS.find((d) => d.iso === t.weekday)!.label)} ${minuteLabel(t.startMinute, locale)}`).join('، ')}
                     </span>
                   ))}

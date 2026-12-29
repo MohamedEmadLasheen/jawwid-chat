@@ -8,6 +8,7 @@
  *   tafsir (T2's subject): two held 60-minute lessons with a report    -> T2: 2 x 80 = 160.00
  *   a third tafsir lesson without a report                              -> +0
  *   a fiqh lesson given to T2 as a substitute, held with a report       -> T2 +80.00 (T2's own rate), T1 +0 for it
+ *   one teacher with TWO subjects of one course (T1: fiqh x2 + aqeedah x3, group rate 60) -> 5 x 60 = 300.00 for T1
  */
 import { randomUUID } from 'node:crypto';
 import { PrismaAuditService } from '@platform/audit.service';
@@ -269,5 +270,69 @@ describe('the subjects through the service', () => {
     expect(d.supervisors).toHaveLength(1);
     expect(d.teacher.id).toBe(t1);
     expect(d.supervisor.id).toBe(s.otherAdminId);
+  });
+});
+
+describe('one teacher, several subjects; a fixed substitute per subject', () => {
+  it('the same teacher teaches two subjects of one course and a subject of another course: nothing blocks it, and the pay adds up (5 x 60 = 300)', async () => {
+    const aq = randomUUID();
+    await prisma.$executeRawUnsafe(
+      `insert into chat.lesson_group_subject (id, organization_id, group_id, subject, teacher_id, position, created_by) values ($1::uuid, chat.default_organization_id(), $2::uuid, 'عقيدة', $3::uuid, 2, $4::uuid)`, aq, groupId, t1, ownerId);
+    const aqSlot = randomUUID();
+    await prisma.$executeRawUnsafe(
+      `insert into chat.lesson_group_slot (id, organization_id, group_id, weekday, start_minute, duration_minutes, timezone, valid_from, subject_id, created_by) values ($1::uuid, chat.default_organization_id(), $2::uuid, 3, 600, 60, 'Africa/Cairo', '2026-01-01', $3::uuid, $4::uuid)`, aqSlot, groupId, aq, ownerId);
+    for (const d of ['2026-11-07', '2026-11-14']) await report(t1, await lessonOf(fiqhSlot, t1, `${d}T08:00:00Z`));
+    for (const d of ['2026-11-04', '2026-11-11', '2026-11-18']) await report(t1, await lessonOf(aqSlot, t1, `${d}T08:00:00Z`));
+    expect(await groupPay(t1)).toBe(300);
+    // The teacher's other subject does not change T2's pay.
+    expect(await groupPay(t2)).toBe(0);
+    // A second course given to the same teacher at another time is accepted through the service (no unique rule on the teacher).
+    const second = await groups.create(ownerId, {
+      kind: 'monthly', name: 'كورس آخر', subject: 'حديث', teacherId: t1, supervisorId: s.otherAdminId, priceMinor: 50000,
+      slots: [{ weekday: 7, startMinute: 900, durationMinutes: 60 }],
+      subjects: [{ subject: 'سيرة', teacherId: t1, slots: [{ weekday: 1, startMinute: 900, durationMinutes: 60 }] }],
+    });
+    expect(second.subjects?.map((x) => x.teacher.id)).toEqual([t1, t1]);
+    // The same teacher in the same slot of two subjects of one course is a clash; at different times it is not.
+    await expect(groups.updateSubject(ownerId, second.id, second.subjects![1]!.id!, { slots: [{ weekday: 7, startMinute: 900, durationMinutes: 60 }] })).rejects.toThrow();
+  });
+
+  it('a fixed substitute is set per subject, is never the subject\'s own teacher, may teach another subject, and is only SUGGESTED for a lesson', async () => {
+    // T1 teaches fiqh and has T2 as fixed substitute; T2 teaches tafsir and has T1 as fixed substitute (a teacher of one subject covers another).
+    let d = await groups.update(ownerId, groupId, { substituteTeacherId: t2 });
+    expect(d.subjects![0]!.substitute?.id).toBe(t2);
+    d = await groups.updateSubject(ownerId, groupId, subjectId, { substituteTeacherId: t1 });
+    expect(d.subjects![1]!.substitute?.id).toBe(t1);
+    await expect(groups.update(ownerId, groupId, { substituteTeacherId: t1 })).rejects.toThrow();
+    await expect(groups.updateSubject(ownerId, groupId, subjectId, { substituteTeacherId: t2 })).rejects.toThrow();
+    await expect(prisma.$executeRawUnsafe(`update chat.lesson_group set substitute_teacher_id = teacher_id where id = $1::uuid`, groupId)).rejects.toThrow();
+    // Nothing is put on a lesson by itself.
+    const fiqh = await lessonOf(fiqhSlot, t1, new Date(Date.now() + 4 * 24 * HOUR).toISOString());
+    const tafsir = await lessonOf(tafsirSlot, t2, new Date(Date.now() + 5 * 24 * HOUR).toISOString());
+    expect((await prisma.lesson.findUniqueOrThrow({ where: { id: fiqh } })).teacherId).toBe(t1);
+    expect(await prisma.lessonSubstitute.count({ where: { lessonId: { in: [fiqh, tafsir] } } })).toBe(0);
+    // The per-lesson step offers each subject's own fixed substitute first.
+    const actor = await lessons.conversations_actor(ownerId);
+    expect((await lessons.groups.groupView(actor, fiqh)).suggestedSubstitute?.id).toBe(t2);
+    expect((await lessons.groups.groupView(actor, tafsir)).suggestedSubstitute?.id).toBe(t1);
+    // Taking it is the ordinary per-lesson substitute: the lesson goes to T2 and is paid to whoever gave it.
+    await lessons.groups.substitute(ownerId, fiqh, { teacherId: t2 });
+    expect((await prisma.lesson.findUniqueOrThrow({ where: { id: fiqh } })).teacherId).toBe(t2);
+  });
+
+  it('a group with no fixed substitute reads exactly as before: none is suggested', async () => {
+    const f = await lessonOf(fiqhSlot, t1, new Date(Date.now() + 4 * 24 * HOUR).toISOString());
+    const actor = await lessons.conversations_actor(ownerId);
+    const v = await lessons.groups.groupView(actor, f);
+    expect(v.suggestedSubstitute).toBeNull();
+    expect(v.canManage).toBe(true);
+  });
+
+  it('handing a subject to its own fixed substitute needs the substitute cleared in the same request (it becomes the teacher)', async () => {
+    await groups.update(ownerId, groupId, { substituteTeacherId: t2 });
+    await expect(groups.update(ownerId, groupId, { teacherId: t2, substituteTeacherId: t2 })).rejects.toThrow();
+    const d = await groups.update(ownerId, groupId, { teacherId: t2, substituteTeacherId: null });
+    expect(d.teacher.id).toBe(t2);
+    expect(d.subjects![0]!.substitute).toBeNull();
   });
 });

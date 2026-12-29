@@ -14,7 +14,7 @@ const clampMinutes = (n: number) => Math.min(240, Math.max(15, n || 60))
 const DEFAULT_SLOT: GroupSlot = { weekday: 6, startMinute: 17 * 60, durationMinutes: 60 }
 
 /** An extra subject being written: `id` is null until it is saved. */
-interface SubjectDraft { key: string; id: string | null; subject: string; teacherId: string; slots: GroupSlot[] }
+interface SubjectDraft { key: string; id: string | null; subject: string; teacherId: string; substituteId: string; slots: GroupSlot[] }
 interface SupervisorDraft { key: string; staffId: string; note: string }
 let draftKey = 0
 const nextKey = () => `d${++draftKey}`
@@ -41,6 +41,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
   const [name, setName] = useState(group?.name ?? '')
   const [subject, setSubject] = useState(group?.subject ?? '')
   const [teacherId, setTeacherId] = useState(group?.teacher.id ?? '')
+  const [substituteId, setSubstituteId] = useState(group?.subjects?.find((x) => x.primary)?.substitute?.id ?? '')
   const [supervisorId, setSupervisorId] = useState(group?.supervisor.id ?? '')
   const [max, setMax] = useState(group?.maxStudents != null ? String(group.maxStudents) : '')
   const [price, setPrice] = useState(group ? String(group.priceMinor / 100) : '')
@@ -55,7 +56,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
   const [extraSups, setExtraSups] = useState<SupervisorDraft[]>(() => (group?.supervisors ?? []).slice(1).map((s) => ({ key: nextKey(), staffId: s.staffId, note: s.responsibility ?? '' })))
   // Several subjects: the first is the one above; the rest are here, each with its own teacher and times.
   const [extraSubjects, setExtraSubjects] = useState<SubjectDraft[]>(() =>
-    (group?.subjects ?? []).filter((x) => !x.primary).map((x) => ({ key: nextKey(), id: x.id, subject: x.subject, teacherId: x.teacher.id, slots: sortSlots(x.slots) })),
+    (group?.subjects ?? []).filter((x) => !x.primary).map((x) => ({ key: nextKey(), id: x.id, subject: x.subject, teacherId: x.teacher.id, substituteId: x.substitute?.id ?? '', slots: sortSlots(x.slots) })),
   )
 
   const priceMinor = toMinor(price)
@@ -68,6 +69,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
     : priceMinor === null ? G.needPrice
     : kind === 'course' && (!startsOn || !endsOn || !(Number(lessons) >= 1)) ? G.needCourse
     : slots.length === 0 ? G.noTimes
+    : (substituteId !== '' && substituteId === teacherId) || extraSubjects.some((x) => x.substituteId !== '' && x.substituteId === x.teacherId) ? G.substituteIsTeacher
     : extraSubjects.some((x) => !x.subject.trim() || !x.teacherId || x.slots.length === 0) ? G.needSubjectTeacher
     : extraSups.some((x) => !x.staffId) ? G.needSupervisor
     : new Set([supervisorId, ...extraSups.map((x) => x.staffId)]).size !== extraSups.length + 1 ? G.needSupervisorsDistinct
@@ -87,7 +89,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
       const supList = extraSups.length > 0 || hadMany ? { supervisors: [{ staffId: supervisorId, responsibility: primaryNote.trim() || null }, ...extraSups.map((x) => ({ staffId: x.staffId, responsibility: x.note.trim() || null }))] } : { supervisorId }
       void (async () => {
         try {
-          let saved = await update.mutateAsync({ name: name.trim(), ...(subject.trim() !== group.subject ? { subject: subject.trim() } : {}), maxStudents: maxN, priceMinor, ...supList, trialMode: trial, ...(teacherId !== group.teacher.id ? { teacherId } : {}) })
+          let saved = await update.mutateAsync({ name: name.trim(), ...(subject.trim() !== group.subject ? { subject: subject.trim() } : {}), maxStudents: maxN, priceMinor, ...supList, trialMode: trial, ...(teacherId !== group.teacher.id ? { teacherId } : {}), ...(substituteId !== (group.subjects?.find((x) => x.primary)?.substitute?.id ?? '') ? { substituteTeacherId: substituteId || null } : {}) })
           if (!sameTimes) saved = await setTimes.mutateAsync(times)
           // Extra subjects: the ones taken out are removed, the new ones added, the changed ones updated (only what changed is sent).
           const before = (group.subjects ?? []).filter((x) => !x.primary)
@@ -95,11 +97,12 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
           for (const x of extraSubjects) {
             const slotsOut = x.slots.map((t) => ({ ...t, durationMinutes: clampMinutes(t.durationMinutes) }))
             const old = before.find((b) => b.id === x.id)
-            if (!old) saved = await addSubject.mutateAsync({ subject: x.subject.trim(), teacherId: x.teacherId, slots: slotsOut })
+            if (!old) saved = await addSubject.mutateAsync({ subject: x.subject.trim(), teacherId: x.teacherId, ...(x.substituteId ? { substituteTeacherId: x.substituteId } : {}), slots: slotsOut })
             else {
               const body = {
                 ...(x.subject.trim() !== old.subject ? { subject: x.subject.trim() } : {}),
                 ...(x.teacherId !== old.teacher.id ? { teacherId: x.teacherId } : {}),
+                ...(x.substituteId !== (old.substitute?.id ?? '') ? { substituteTeacherId: x.substituteId || null } : {}),
                 ...(JSON.stringify(sortSlots(slotsOut)) !== JSON.stringify(sortSlots(old.slots)) ? { slots: slotsOut } : {}),
               }
               if (Object.keys(body).length > 0) saved = await updateSubject.mutateAsync({ subjectId: x.id as string, body })
@@ -118,8 +121,9 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
       subject: subject.trim(),
       teacherId,
       supervisorId,
+      ...(substituteId ? { substituteTeacherId: substituteId } : {}),
       ...(extraSups.length > 0 ? { supervisors: [{ staffId: supervisorId, responsibility: primaryNote.trim() || null }, ...extraSups.map((x) => ({ staffId: x.staffId, responsibility: x.note.trim() || null }))] } : {}),
-      ...(extraSubjects.length > 0 ? { subjects: extraSubjects.map((x) => ({ subject: x.subject.trim(), teacherId: x.teacherId, slots: x.slots.map((t) => ({ ...t, durationMinutes: clampMinutes(t.durationMinutes) })) })) } : {}),
+      ...(extraSubjects.length > 0 ? { subjects: extraSubjects.map((x) => ({ subject: x.subject.trim(), teacherId: x.teacherId, ...(x.substituteId ? { substituteTeacherId: x.substituteId } : {}), slots: x.slots.map((t) => ({ ...t, durationMinutes: clampMinutes(t.durationMinutes) })) })) } : {}),
       maxStudents: maxN,
       priceMinor,
       trialMode: trial,
@@ -165,6 +169,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
           <SearchableSelect id={`${uid}-teacher`} className="select" value={teacherId} onValueChange={setTeacherId} options={teacherOptions} placeholder={tx(G.choose)} aria-invalid={tried && !teacherId} />
           {err(G.needTeacher, tried) && <span className="field__error">{tx(G.needTeacher)}</span>}
         </div>
+        <SubstituteSelect id={`${uid}-subst`} value={substituteId} onChange={setSubstituteId} options={teacherOptions.filter((o) => o.value !== teacherId)} />
         <div className="field">
           <label className="field__label" htmlFor={`${uid}-sup`}>{tx(G.supervisor)}</label>
           <SearchableSelect id={`${uid}-sup`} className="select" value={supervisorId} onValueChange={setSupervisorId} options={supervisorOptions} placeholder={tx(G.choose)} aria-invalid={tried && !supervisorId} />
@@ -221,6 +226,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
               <label className="field__label" htmlFor={`${uid}-t-${x.key}`}>{tx(G.teacher)}</label>
               <SearchableSelect id={`${uid}-t-${x.key}`} className="select" value={x.teacherId} onValueChange={(v) => setExtraSubjects((all) => all.map((y) => (y.key === x.key ? { ...y, teacherId: v } : y)))} options={teacherOptions} placeholder={tx(G.choose)} aria-invalid={tried && !x.teacherId} />
             </div>
+            <SubstituteSelect id={`${uid}-subst-${x.key}`} value={x.substituteId} onChange={(v) => setExtraSubjects((all) => all.map((y) => (y.key === x.key ? { ...y, substituteId: v } : y)))} options={teacherOptions.filter((o) => o.value !== x.teacherId)} />
             <SlotRows slots={x.slots} onChange={(next) => setExtraSubjects((all) => all.map((y) => (y.key === x.key ? { ...y, slots: next } : y)))} tried={tried} label={`${tx(G.times)} — ${x.subject.trim() || tx(G.extraSubject, { n: n + 2 })}`} />
             <button type="button" className="btn btn--sm btn--ghost" onClick={() => setExtraSubjects((all) => all.filter((y) => y.key !== x.key))}>
               <Icon name="close" size={14} />
@@ -229,7 +235,7 @@ export function GroupForm({ group, onClose, onSaved }: { group?: GroupDetail; on
           </div>
         ))}
         <div className="field">
-          <button type="button" className="btn btn--sm" onClick={() => setExtraSubjects((all) => [...all, { key: nextKey(), id: null, subject: '', teacherId: '', slots: [DEFAULT_SLOT] }])}>
+          <button type="button" className="btn btn--sm" onClick={() => setExtraSubjects((all) => [...all, { key: nextKey(), id: null, subject: '', teacherId: '', substituteId: '', slots: [DEFAULT_SLOT] }])}>
             <Icon name="plus" size={14} />
             {tx(G.addSubject)}
           </button>
@@ -294,5 +300,17 @@ function SlotRows({ slots, onChange, tried, label }: { slots: GroupSlot[]; onCha
         {tx(G.addTime)}
       </button>
     </fieldset>
+  )
+}
+
+/** The optional fixed substitute of a subject. An empty choice means none (and changes nothing for existing groups). */
+function SubstituteSelect({ id, value, onChange, options }: { id: string; value: string; onChange: (v: string) => void; options: Array<{ value: string; label: string }> }) {
+  const tx = useScheduleText()
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>{tx(G.fixedSubstitute)}</label>
+      <SearchableSelect id={id} className="select" value={value} onValueChange={onChange} options={options} placeholder={tx(G.noSubstitute)} />
+      <span className="field__hint">{tx(G.fixedSubstituteHint)}</span>
+    </div>
   )
 }

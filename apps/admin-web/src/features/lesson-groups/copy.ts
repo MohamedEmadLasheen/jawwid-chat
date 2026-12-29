@@ -56,6 +56,12 @@ export const G = {
   choose: { en: 'Choose…', ar: 'اختر…' },
 
   // Several subjects, several supervisors
+  fixedSubstitute: { en: 'Fixed substitute teacher (optional)', ar: 'معلم بديل ثابت (اختياري)' },
+  fixedSubstituteHint: { en: 'Offered first when the teacher cannot give a lesson. Nothing is changed by itself: you still confirm each lesson.', ar: 'يُقترح أولًا لما المعلم ما يقدرش يدّي الحصة. مفيش حاجة بتتغيّر لوحدها: إنت اللي بتأكد كل حصة.' },
+  substituteIsTeacher: { en: 'The substitute cannot be the subject\'s own teacher.', ar: 'البديل ما يكونش هو معلم المادة نفسه.' },
+  noSubstitute: { en: 'None', ar: 'بدون' },
+  substituteOf: { en: 'Fixed substitute: {name}', ar: 'البديل الثابت: {name}' },
+  substituteSuggested: { en: 'Suggested: the subject\'s fixed substitute.', ar: 'مقترح: البديل الثابت للمادة.' },
   firstSubject: { en: 'First subject', ar: 'المادة الأولى' },
   extraSubject: { en: 'Subject {n}', ar: 'المادة {n}' },
   addSubject: { en: 'Add another subject (its own teacher and times)', ar: 'إضافة مادة أخرى (بمعلمها ومواعيدها)' },
