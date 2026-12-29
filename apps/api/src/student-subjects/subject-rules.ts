@@ -63,3 +63,26 @@ export function parseExtraLessons(body: Record<string, unknown>): { lessons: num
 export function supervisorOfSubject(own: string | null, students: string | null): string | null {
   return own ?? students;
 }
+
+/**
+ * Rule 2 on a change of the STUDENT's supervisor: a student group moves with the child unless it is an added subject's own
+ * chat whose subject has its own supervisor (`ownSupervisorSubjects` holds those subject ids).
+ */
+export function chatFollowsStudentSupervisor(chatSubjectId: string | null, ownSupervisorSubjects: ReadonlySet<string>): boolean {
+  return chatSubjectId === null || !ownSupervisorSubjects.has(chatSubjectId);
+}
+
+/**
+ * A change of ONE subject's own supervisor (`next` undefined = not in the patch, null = back to the student's): who sat in the
+ * subject's chat before and who sits there now, or null when nobody changes or there is no one to seat.
+ */
+export function subjectSupervisorSwap(
+  current: string | null,
+  next: string | null | undefined,
+  students: string | null,
+): { from: string | null; to: string } | null {
+  if (next === undefined) return null;
+  const from = supervisorOfSubject(current, students);
+  const to = supervisorOfSubject(next, students);
+  return to && to !== from ? { from, to } : null;
+}

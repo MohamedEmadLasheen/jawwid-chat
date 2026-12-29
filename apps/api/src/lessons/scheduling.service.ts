@@ -403,11 +403,19 @@ export class SchedulingService {
    * shown before anyone chooses it. Staff who may change the teacher ask for
    * another teacher's options with `teacherId`.
    */
-  async scheduleOptions(actorId: string, learnerId: string, teacherId?: string) {
+  async scheduleOptions(actorId: string, learnerId: string, teacherId?: string, subjectId?: string) {
     const actor = await this.conversations.requireActor(actorId);
     const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule', undefined, true);
     let forTeacher = learner.teacherId;
-    if (teacherId !== undefined && teacherId !== learner.teacherId) {
+    // PD-97: an added subject's picker (its own teacher, its own times replaced); the others' times are never offered.
+    let subject: { id: string; teacherId: string } | null = null;
+    if (subjectId !== undefined) {
+      if (!isUuid(subjectId)) throw invalid('subjectId: must be a uuid');
+      subject = await this.prisma.learnerSubject.findFirst({ where: { id: subjectId.toLowerCase(), learnerId: learner.id, endedAt: null }, select: { id: true, teacherId: true } });
+      if (!subject) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'subject not found');
+      forTeacher = subject.teacherId;
+    }
+    if (!subject && teacherId !== undefined && teacherId !== learner.teacherId) {
       this.requireAct(actor, standing, 'transfer');
       forTeacher = (await this.orgTeacher(actor, teacherId)).id;
     }
@@ -417,7 +425,7 @@ export class SchedulingService {
     const familyTimeZone = await this.familyZoneOfLearner(learner.id);
     if (!forTeacher) return { timezone: null, familyTimeZone, durationMinutes: duration, locked, current, options: [], reason: 'no_teacher' as const };
     const step = Number(await this.config.get('lesson.slot_step_minutes'));
-    const rows = await this.weeklyOptions(forTeacher, duration, step, learner.id);
+    const rows = await this.weeklyOptions(forTeacher, duration, step, learner.id, subject?.id ?? null);
     const except = await this.weeklyExceptions(forTeacher, duration, step, learner.id);
     const reason = rows.length > 0 ? null : locked ? ('locked' as const) : (await this.explainNoFreeTime(forTeacher, duration)).reason;
     return {
@@ -1362,7 +1370,7 @@ export class SchedulingService {
     const teacherId = subject?.teacherId ?? learner.teacherId;
     if (!teacherId) throw stateError('this learner has no teacher yet');
     const timezone = await this.teacherZone(teacherId);
-    await this.assertFree(teacherId, learner.id, slots);
+    await this.assertFree(teacherId, learner.id, slots, this.prisma, subject?.id ?? null);
     const today = await this.teacherToday(teacherId);
     const from = effectiveFrom ?? today;
     if (from < today) throw invalid('effectiveFrom: today or later');
@@ -1396,7 +1404,7 @@ export class SchedulingService {
     /** PD-97: the added subject whose times these are; null = the primary subject. Only that subject's slots end. */
     subjectId: string | null = null,
   ) {
-    await this.assertFree(teacherId, learner.id, slots, tx);
+    await this.assertFree(teacherId, learner.id, slots, tx, subjectId);
     const ended = await tx.$queryRaw<Array<{ id: string }>>`
       UPDATE chat.learner_schedule_slot
          SET valid_to = greatest(valid_from, ${from}::date)
@@ -1467,7 +1475,14 @@ export class SchedulingService {
   }
 
   /** Every wanted weekly time must be free for the teacher (this learner's own current times excepted). */
-  async assertFree(teacherId: string, learnerId: string, slots: WeeklySlot[], db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma) {
+  async assertFree(
+    teacherId: string,
+    learnerId: string,
+    slots: WeeklySlot[],
+    db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma,
+    /** PD-97: the added subject these times belong to; null = the primary subject. Its own current times are replaced, every other subject's are obstacles. */
+    subjectId: string | null = null,
+  ) {
     for (const a of slots) {
       for (const b of slots) {
         if (a !== b && a.weekday === b.weekday && a.startMinute < b.startMinute + b.durationMinutes && b.startMinute < a.startMinute + a.durationMinutes) {
@@ -1476,6 +1491,9 @@ export class SchedulingService {
       }
     }
     for (const s of slots) {
+      if (await this.clashesWithOtherSubject(learnerId, subjectId, s, db)) {
+        throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} is not a free time for this teacher: it clashes with another subject of the same student`);
+      }
       if (!(await this.isFree(teacherId, learnerId, s, db))) {
         const why = await this.whyNotFree(teacherId, learnerId, s, db);
         throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} is not a free time for this teacher: ${why}`);
@@ -1499,8 +1517,25 @@ export class SchedulingService {
     return 'it is not a time she can start a lesson at';
   }
 
+  /**
+   * PD-97: one weekly time overlaps a current weekly time of the SAME student's other subjects (any teacher, the same one
+   * included). The student's own times of this subject are being replaced and never count. A student without added subjects
+   * has no other subject's times, so nothing changes for them.
+   */
+  async clashesWithOtherSubject(learnerId: string, subjectId: string | null, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma): Promise<boolean> {
+    const [r] = await db.$queryRaw<Array<{ clash: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1 FROM chat.learner_schedule_slot x
+         WHERE x.learner_id = ${learnerId}::uuid AND x.valid_to IS NULL
+           AND x.subject_id IS DISTINCT FROM ${subjectId}::uuid AND x.weekday = ${s.weekday}
+           AND int4range(x.start_minute, x.start_minute + x.duration_minutes)
+               && int4range(${s.startMinute}::int, ${s.startMinute + s.durationMinutes}::int)) AS clash`;
+    return r?.clash === true;
+  }
+
   /** One weekly time is free for the teacher (this learner's own times excepted). */
-  async isFree(teacherId: string, learnerId: string, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma): Promise<boolean> {
+  async isFree(teacherId: string, learnerId: string, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma, subjectId: string | null = null): Promise<boolean> {
+    if (await this.clashesWithOtherSubject(learnerId, subjectId, s, db)) return false;
     const rows = await db.$queryRaw<Array<{ ok: boolean }>>`
       SELECT EXISTS (
         SELECT 1 FROM chat.teacher_free_weekly_slots(${teacherId}::uuid, ${s.durationMinutes}::int, 5, ${learnerId}::uuid) f
@@ -1694,13 +1729,19 @@ export class SchedulingService {
     return out;
   }
 
-  private async weeklyOptions(teacherId: string, duration: number, step: number, learnerId: string) {
+  private async weeklyOptions(teacherId: string, duration: number, step: number, learnerId: string, subjectId: string | null = null) {
     return this.prisma.$queryRaw<Array<{ weekday: number; start_minute: number; timezone: string; next_at: Date }>>`
       WITH f AS (
         SELECT * FROM chat.teacher_free_weekly_slots(${teacherId}::uuid, ${duration}::int, ${step}::int, ${learnerId}::uuid)
       ), d AS (
         SELECT f.*, (now() AT TIME ZONE f.timezone)::date AS today
           FROM f
+         WHERE NOT EXISTS (
+           SELECT 1 FROM chat.learner_schedule_slot x
+            WHERE x.learner_id = ${learnerId}::uuid AND x.valid_to IS NULL
+              AND x.subject_id IS DISTINCT FROM ${subjectId}::uuid AND x.weekday = f.weekday
+              AND int4range(x.start_minute, x.start_minute + x.duration_minutes)
+                  && int4range(f.start_minute, f.start_minute + ${duration}::int))
       )
       SELECT d.weekday::int AS weekday, d.start_minute, d.timezone,
              (SELECT min(x) FROM (VALUES

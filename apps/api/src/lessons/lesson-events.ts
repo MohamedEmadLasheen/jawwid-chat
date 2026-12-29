@@ -149,7 +149,9 @@ export class LessonEvents {
              (SELECT array_agg(c.id::text ORDER BY c.created_at)
                 FROM chat.conversation c
                WHERE c.archived_at IS NULL AND c.organization_id = l.organization_id AND l.learner_id IS NOT NULL
-                 AND ((c.type = 'student_group' AND c.learner_id = l.learner_id)
+                 AND ((c.type = 'student_group' AND c.learner_id = l.learner_id
+                       AND CASE WHEN l.subject_id IS NULL THEN c.subject_id IS NULL
+                                ELSE c.id = (SELECT sj.conversation_id FROM chat.learner_subject sj WHERE sj.id = l.subject_id) END)
                       OR (c.type = 'family_group' AND EXISTS (
                             SELECT 1 FROM chat.conversation_learner cl WHERE cl.conversation_id = c.id AND cl.learner_id = l.learner_id)))
              ) AS conversation_ids

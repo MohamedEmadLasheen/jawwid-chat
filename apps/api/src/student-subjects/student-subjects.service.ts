@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
-import { AUDIT_SERVICE, SUBSCRIPTION_LOCK } from '../platform/tokens';
+import { AUDIT_SERVICE, REALTIME_REVOCATION, SUBSCRIPTION_LOCK } from '../platform/tokens';
+import { NO_REALTIME_REVOCATION, type RealtimeRevocation } from '../platform/realtime-revocation';
 import type { AuditService } from '../platform/audit.service';
 import type { Actor } from '../platform/types';
 import type { BillingAccess, OperationsDepartmentRole, SalesDepartmentRole } from '../platform/pd012-policy';
@@ -9,9 +10,10 @@ import { canGrantSubscriptionException } from '../platform/subscription-policy';
 import type { SubscriptionLockReader } from '../platform/subscription-lock';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
 import { BillingService } from '../billing/billing.service';
+import { SchedulingService } from '../lessons/scheduling.service';
 import { childSubscriptions, academyToday } from '../billing/subscription-reads';
 import { dateOnly, day, invalid } from '../billing/validate';
-import { parseExtraLessons, parseNewSubject, parseSubjectPackage, parseSubjectPatch, supervisorOfSubject } from './subject-rules';
+import { parseExtraLessons, parseNewSubject, parseSubjectPackage, parseSubjectPatch, subjectSupervisorSwap, supervisorOfSubject } from './subject-rules';
 import { standingOf, subjectStandings, type SubjectPackageStanding } from './subject-packages';
 
 export interface SubjectView {
@@ -42,8 +44,10 @@ export class StudentSubjectsService {
     private readonly prisma: PrismaService,
     private readonly conversations: ConversationService,
     private readonly billing: BillingService,
+    private readonly scheduling: SchedulingService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     @Inject(SUBSCRIPTION_LOCK) private readonly locks: SubscriptionLockReader,
+    @Optional() @Inject(REALTIME_REVOCATION) private readonly revocation: RealtimeRevocation = NO_REALTIME_REVOCATION,
   ) {}
 
   async list(actorId: string, learnerId: string): Promise<SubjectView[]> {
@@ -137,11 +141,18 @@ export class StudentSubjectsService {
       const t = await this.prisma.teacher.findFirst({ where: { id: teacherChange, organizationId: subject.organizationId, isActive: true, leftAt: null }, select: { id: true } });
       if (!t) throw invalid('teacherId: an active teacher of the academy');
     }
+    const evictions: Array<{ conversationId: string; removed: string[] }> = [];
     await this.prisma.$transaction(async (tx) => {
       await this.conversations.assertActorLive(tx, actor);
       let removed: Array<{ conversation_id: string; removed_teacher_id: string }> = [];
       if (teacherChange) {
         const oldSlots = await tx.learnerScheduleSlot.findMany({ where: { subjectId: subject.id, validTo: null } });
+        // The same times with the new teacher must be free for her and must not clash with the student's other subjects.
+        await this.scheduling.assertFree(
+          teacherChange, subject.learnerId,
+          oldSlots.map((x) => ({ weekday: x.weekday, startMinute: x.startMinute, durationMinutes: x.durationMinutes })),
+          tx, subject.id,
+        );
         try {
           removed = await tx.$queryRaw<Array<{ conversation_id: string; removed_teacher_id: string }>>`
             SELECT conversation_id::text, removed_teacher_id::text FROM chat.change_subject_teacher(${subject.id}::uuid, ${teacherChange}::uuid, ${actor.actorId}::uuid)`;
@@ -163,6 +174,16 @@ export class StudentSubjectsService {
       }
       if (patch.supervisorId !== undefined) {
         await tx.learnerSubject.update({ where: { id: subject.id }, data: { supervisorId: patch.supervisorId } });
+        // Rule 2: the admin seat of the subject's OWN chat (case A) follows its supervisor; a shared chat is the student's.
+        const chat = await tx.conversation.findFirst({ where: { subjectId: subject.id, type: 'student_group', archivedAt: null }, select: { id: true } });
+        if (chat) {
+          const students = (await tx.learnerSupervision.findUnique({ where: { learnerId: subject.learnerId }, select: { supervisorId: true } }))?.supervisorId ?? null;
+          const swap = subjectSupervisorSwap(subject.supervisorId, patch.supervisorId, students);
+          if (swap) {
+            const moved = await this.conversations.swapSubjectChatSupervisor(tx, chat.id, swap.from, swap.to, actor.actorId);
+            if (moved) evictions.push(moved);
+          }
+        }
       }
       await this.audit.audit(tx, {
         actorId: actor.actorId,
@@ -175,6 +196,8 @@ export class StudentSubjectsService {
       });
       void removed;
     });
+    for (const e of evictions) if (e.removed.length) this.revocation.leaveConversation(e.removed, e.conversationId);
+    if (evictions.some((e) => e.removed.length)) await this.revocation.confirmRevoked();
     return this.present(learner.id);
   }
 
