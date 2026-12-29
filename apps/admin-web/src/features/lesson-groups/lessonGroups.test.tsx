@@ -221,6 +221,109 @@ describe('the teacher rate panel', () => {
   })
 })
 
+describe('a course with several subjects and several supervisors', () => {
+  const COURSE: GroupDetail = {
+    ...GROUP,
+    subjects: [
+      { id: null, subject: 'فقه', teacher: { id: 't-1', name: 'معلم الفقه' }, primary: true, slots: [{ weekday: 6, startMinute: 1020, durationMinutes: 60 }] },
+      { id: 'sub-2', subject: 'عقيدة', teacher: { id: 't-2', name: 'معلم العقيدة' }, primary: false, slots: [{ weekday: 2, startMinute: 1080, durationMinutes: 45 }] },
+    ],
+    supervisors: [
+      { staffId: 's-1', name: 'مشرفة المواعيد', responsibility: 'المواعيد والدفع', primary: true },
+      { staffId: 's-2', name: 'مشرفة المتابعة', responsibility: 'متابعة الطلاب', primary: false },
+    ],
+  }
+
+  it('the page lists each subject with its teacher and times, and each supervisor with what they are responsible for', async () => {
+    show(COURSE)
+    const subjects = await screen.findAllByTestId('lg-subject')
+    expect(subjects).toHaveLength(2)
+    expect(subjects[1]).toHaveTextContent('عقيدة')
+    expect(subjects[1]).toHaveTextContent('معلم العقيدة')
+    const sups = screen.getAllByTestId('lg-supervisor')
+    expect(sups).toHaveLength(2)
+    expect(sups[0]).toHaveTextContent('المواعيد والدفع')
+    expect(sups[1]).toHaveTextContent('متابعة الطلاب')
+  })
+
+  it('a single-subject, single-supervisor group keeps its short form: no extra block until it is asked for', async () => {
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }))
+    await screen.findByRole('dialog')
+    expect(screen.queryByTestId('lg-extra-subject')).toBeNull()
+    expect(screen.queryByTestId('lg-extra-supervisor')).toBeNull()
+    expect(screen.queryByText('مسؤولية هذا المشرف (ملاحظة مكتوبة)')).toBeNull()
+  })
+
+  it('adding another subject sends it (its teacher and times) to the subjects route; the group itself is not re-sent a teacher', async () => {
+    on('GET', /\/teachers\/candidates$/, () => json({ teachers: [{ id: 't-1', name: 'معلم الفقه', isActive: true }, { id: 't-2', name: 'معلم العقيدة', isActive: true }] }))
+    on('PATCH', /\/lesson-groups\/grp-1$/, () => json(GROUP))
+    on('POST', /\/lesson-groups\/grp-1\/subjects$/, () => json(COURSE))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }))
+    await user.click(await screen.findByRole('button', { name: /إضافة مادة أخرى/ }))
+    const block = await screen.findByTestId('lg-extra-subject')
+    await user.type(within(block).getByRole('textbox', { name: 'المادة' }), 'عقيدة')
+    await chooseOption(user, within(block).getAllByRole('combobox')[0]!, 't-2')
+    await user.click(screen.getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(calls('POST', /\/subjects$/)).toHaveLength(1))
+    const body = JSON.parse(String((calls('POST', /\/subjects$/)[0]![1] as RequestInit).body))
+    expect(body).toMatchObject({ subject: 'عقيدة', teacherId: 't-2' })
+    expect(body.slots).toHaveLength(1)
+    expect(JSON.parse(String((calls('PATCH', /\/lesson-groups\/grp-1$/)[0]![1] as RequestInit).body))).not.toHaveProperty('teacherId')
+  })
+
+  it('adding a second supervisor with a note sends the whole list, the group\'s own supervisor first', async () => {
+    on('GET', /\/learners\?/, () => json({ students: [], filters: { supervisors: [{ id: 's-1', name: 'مشرف' }, { id: 's-2', name: 'مشرفة المتابعة' }] } }))
+    on('PATCH', /\/lesson-groups\/grp-1$/, () => json(GROUP))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }))
+    await user.click(await screen.findByRole('button', { name: 'إضافة مشرف آخر' }))
+    const row = await screen.findByTestId('lg-extra-supervisor')
+    await chooseOption(user, within(row).getByRole('combobox'), 's-2')
+    await user.type(within(row).getByRole('textbox'), 'متابعة الطلاب')
+    await user.click(screen.getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(calls('PATCH', /\/lesson-groups\/grp-1$/)).toHaveLength(1))
+    const body = JSON.parse(String((calls('PATCH', /\/lesson-groups\/grp-1$/)[0]![1] as RequestInit).body))
+    expect(body.supervisors).toEqual([{ staffId: 's-1', responsibility: null }, { staffId: 's-2', responsibility: 'متابعة الطلاب' }])
+  })
+
+  it('the same supervisor twice is refused before anything is sent', async () => {
+    on('GET', /\/learners\?/, () => json({ students: [], filters: { supervisors: [{ id: 's-1', name: 'مشرف' }] } }))
+    on('PATCH', /\/lesson-groups\/grp-1$/, () => json(GROUP))
+    show(GROUP)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }))
+    await user.click(await screen.findByRole('button', { name: 'إضافة مشرف آخر' }))
+    const row = await screen.findByTestId('lg-extra-supervisor')
+    await chooseOption(user, within(row).getByRole('combobox'), 's-1')
+    await user.click(screen.getByRole('button', { name: 'حفظ' }))
+    expect(await screen.findByText('كل مشرف يظهر مرة واحدة فقط.')).toBeInTheDocument()
+    expect(calls('PATCH', /\/lesson-groups\/grp-1$/)).toHaveLength(0)
+  })
+
+  it('the rate screen has one rate for the group and one for each extra subject\'s teacher; a rate saved for them names the teacher', async () => {
+    on('GET', /\/teacher-rate$/, () => json({
+      groupId: 'grp-1', current: { hourlyRate: '60.00', currency: 'EGP', effectiveFrom: '2026-11-01' }, history: [], byTeacher: [],
+      teachers: [{ teacherId: 't-1', name: 'معلم الفقه', subject: 'فقه', first: true }, { teacherId: 't-2', name: 'معلم العقيدة', subject: 'عقيدة', first: false }],
+    }))
+    on('PUT', /\/teacher-rate$/, () => json({}))
+    show(COURSE)
+    const panels = await screen.findAllByTestId('lg-rate-panel')
+    expect(panels).toHaveLength(2)
+    expect(panels[1]).toHaveTextContent('معلم العقيدة')
+    const user = userEvent.setup()
+    await user.type(within(panels[1]!).getByLabelText('الأجر بالساعة'), '80')
+    await user.type(within(panels[1]!).getByLabelText('يسري من'), '2026-12-01')
+    await user.click(within(panels[1]!).getByRole('button', { name: 'حفظ الأجر' }))
+    await waitFor(() => expect(calls('PUT', /\/teacher-rate$/)).toHaveLength(1))
+    expect(JSON.parse(String((calls('PUT', /\/teacher-rate$/)[0]![1] as RequestInit).body))).toMatchObject({ hourlyRate: 80, teacherId: 't-2' })
+  })
+})
+
 describe('who sees the page', () => {
   it('Operations and Sales (and the super admin) are offered it; nobody else', () => {
     for (const role of ['admin', 'manager', 'super_admin'] as const) {

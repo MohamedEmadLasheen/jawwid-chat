@@ -65,7 +65,14 @@ export class LessonGroupRateService {
     const ids = [...new Set(rows.flatMap((r) => (r.teacher_id ? [r.teacher_id] : [])))];
     const names = ids.length === 0 ? [] : await this.prisma.$queryRaw<{ id: string; name: string }[]>`select id::text, name from chat.teacher where id = any(${ids}::uuid[])`;
     const byTeacher = ids.map((id) => ({ teacherId: id, name: names.find((n) => n.id === id)?.name ?? '', ...scope(rows.filter((r) => r.teacher_id === id)) }));
-    return { groupId, current: wide.current, history: wide.history, byTeacher };
+    // Who the group's teachers are (the first subject's and every extra subject's), so the rate screen can list one rate each.
+    const people = await this.prisma.$queryRaw<{ id: string; name: string; subject: string; first: boolean }[]>`
+      select g.teacher_id::text as id, t.name, g.subject, true as first from chat.lesson_group g join chat.teacher t on t.id = g.teacher_id where g.id = ${groupId}::uuid
+      union all
+      select x.teacher_id::text, t.name, x.subject, false from chat.lesson_group_subject x join chat.teacher t on t.id = x.teacher_id
+       where x.group_id = ${groupId}::uuid and x.removed_at is null`;
+    const teachers = people.map((p) => ({ teacherId: p.id, name: p.name, subject: p.subject, first: p.first }));
+    return { groupId, current: wide.current, history: wide.history, byTeacher, teachers };
   }
 
   private async requireGroup(org: string, groupId: string) {
