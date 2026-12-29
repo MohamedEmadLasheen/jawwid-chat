@@ -229,22 +229,27 @@ export interface NewCount {
   students: number
 }
 
+/** The two numbers, and the same two for each source (trial lesson / transferred / entered by hand, source not recorded). */
+export interface NewCountBySource extends NewCount {
+  by: Record<'trial' | 'transferred' | 'entered', NewCount>
+}
+
 /** GET /trials/new-students/stats -- mirrored from apps/api/src/new-students/new-student-stats.ts. All days are the academy's. */
 export interface NewStudentStatsDto {
   zone: string
   today: string
-  scope: { supervisorId: string | null }
-  thisMonth: NewCount & { month: string }
+  scope: { supervisorId: string | null; source: 'trial' | 'transferred' | 'entered' | null }
+  thisMonth: NewCountBySource & { month: string }
   period: {
     from: string
     to: string
-    current: NewCount
-    previous: NewCount & { from: string; to: string }
+    current: NewCountBySource
+    previous: NewCountBySource & { from: string; to: string }
     diff: NewCount
   }
-  months: Array<NewCount & { month: string; diff: NewCount }>
+  months: Array<NewCountBySource & { month: string; diff: NewCount }>
   /** Students who joined in the period; only when a supervisor is chosen. */
-  people: Array<{ learnerId: string; name: string; familyId: string; familyName: string; joinedOn: string }>
+  people: Array<{ learnerId: string; name: string; familyId: string; familyName: string; joinedOn: string; source: 'trial' | 'transferred' | 'entered' | null }>
   /** Loaded before the system had joining dates: never counted in a month. */
   noJoinDate: NewCount
   supervisors: Array<{ id: string; name: string; students: number }>
@@ -256,6 +261,7 @@ export interface NewStudentStatsQuery {
   compareFrom?: string
   compareTo?: string
   supervisorId?: string
+  source?: 'trial' | 'transferred' | 'entered'
 }
 
 export interface TrialSlotsDto {

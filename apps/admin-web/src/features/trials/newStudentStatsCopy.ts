@@ -38,6 +38,14 @@ export const ST = {
     en: 'students (from {families} families) were loaded before joining dates were kept. They are not counted in any month.',
     ar: 'طالبًا (من {families} أسرة) دخلوا النظام قبل تسجيل تاريخ الانضمام. لا يُحسبون في أي شهر.',
   },
+  source: { en: 'Source', ar: 'المصدر' },
+  sourceAll: { en: 'All sources', ar: 'كل المصادر' },
+  bySource: { en: 'By source', ar: 'حسب المصدر' },
+  bySourceHint: {
+    en: 'Trial lessons are families won through Sales. Transferred are students who already had lessons in the old system. “Entered by hand” were entered with no carried-over package, so the record cannot say which of the two they are.',
+    ar: 'الحصص التجريبية أسر دخلت عن طريق المبيعات. المنقولون طلاب كان عندهم حصص في النظام القديم. «المُدخلون يدويًا» أُدخلوا بدون باقة منقولة، فالسجل لا يقول أي النوعين هم.',
+  },
+  sourceShort: { en: 'Trial / Transferred / By hand', ar: 'تجريبية / منقول / يدوي' },
   retry: { en: 'Try again', ar: 'حاول مرة أخرى' },
   loadError: { en: 'The statistics could not be loaded.', ar: 'تعذّر تحميل الإحصائيات.' },
 } satisfies Record<string, Pair>

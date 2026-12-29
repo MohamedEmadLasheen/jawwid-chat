@@ -95,7 +95,9 @@ export interface EnteredFamily {
   familyId: string
   contactId: string
   parentName: string | null
-  children: Array<{ id: string; name: string | null }>
+  children: Array<{ id: string; name: string | null; source?: 'transferred' | 'entered' }>
+  /** Where the family came from, from what is recorded: transferred = a carried-over package on every child. */
+  source?: 'transferred' | 'entered' | 'mixed'
   enteredBy: StaffRef
   enteredAt: string
   supervisor: StaffRef | null

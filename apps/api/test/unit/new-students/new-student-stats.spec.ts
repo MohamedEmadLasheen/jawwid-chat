@@ -3,16 +3,17 @@
  * the supervisor filter, the previous-period comparison, the month table, and
  * the students with no join date. Fixed dates only (never "today + N").
  */
-import { academyDay, addDays, addMonths, computeStats, isDay, type StatLearner } from '../../../src/new-students/new-student-stats';
+import { academyDay, addDays, addMonths, computeStats, isDay, type Source, type StatLearner } from '../../../src/new-students/new-student-stats';
 
 const sup = (id: string) => ({ id, name: `Supervisor ${id}` });
-const L = (learnerId: string, familyId: string, joinedAt: string | null, supervisor = sup('s1')): StatLearner => ({
+const L = (learnerId: string, familyId: string, joinedAt: string | null, supervisor = sup('s1'), source: Source | null = joinedAt === null ? null : 'transferred'): StatLearner => ({
   learnerId,
   name: `child ${learnerId}`,
   familyId,
   familyName: `family ${familyId}`,
   joinedAt: joinedAt === null ? null : new Date(joinedAt),
   supervisor,
+  source,
 });
 const base = { today: '2026-12-29', from: '2026-12-01', to: '2026-12-29' };
 
@@ -37,7 +38,7 @@ describe('computeStats', () => {
       [L('a', 'F1', '2026-12-03T10:00:00Z'), L('b', 'F1', '2026-12-03T10:00:00Z'), L('c', 'F2', '2026-11-20T10:00:00Z')],
       base,
     );
-    expect(r.thisMonth).toEqual({ month: '2026-12', families: 1, students: 2 });
+    expect(r.thisMonth).toMatchObject({ month: '2026-12', families: 1, students: 2 });
     expect(r.months.at(-2)).toMatchObject({ month: '2026-11', families: 1, students: 1 });
   });
 
@@ -60,7 +61,7 @@ describe('computeStats', () => {
   it('the 48 families entered by hand in December count in December', () => {
     const entered = Array.from({ length: 48 }, (_, i) => L(`k${i}`, `H${i}`, `2026-12-${String(15 + (i % 10)).padStart(2, '0')}T09:00:00Z`));
     const r = computeStats(entered, base);
-    expect(r.thisMonth).toEqual({ month: '2026-12', families: 48, students: 48 });
+    expect(r.thisMonth).toMatchObject({ month: '2026-12', families: 48, students: 48 });
     expect(r.months.at(-2)).toMatchObject({ families: 0, students: 0 });
   });
 
@@ -116,5 +117,45 @@ describe('computeStats', () => {
     const data = [{ ...L('a', 'F1', '2026-12-03T10:00:00Z'), supervisor: null }];
     expect(computeStats(data, base).thisMonth.students).toBe(1);
     expect(computeStats(data, { ...base, supervisorId: 's1' }).thisMonth.students).toBe(0);
+  });
+
+  describe('where a student came from', () => {
+    const mix = [
+      L('t1', 'T1', '2026-12-03T10:00:00Z', sup('s1'), 'trial'),
+      L('t2', 'T1', '2026-12-03T10:00:00Z', sup('s1'), 'trial'),
+      L('m1', 'M1', '2026-12-04T10:00:00Z', sup('s1'), 'transferred'),
+      L('m2', 'M2', '2026-12-05T10:00:00Z', sup('s2'), 'transferred'),
+      L('e1', 'E1', '2026-12-06T10:00:00Z', sup('s2'), 'entered'),
+      L('x1', 'X1', null),
+    ];
+    it('splits the two numbers by source, and the parts add up to the total', () => {
+      const r = computeStats(mix, base);
+      expect(r.thisMonth).toMatchObject({ families: 4, students: 5 });
+      expect(r.thisMonth.by).toEqual({
+        trial: { families: 1, students: 2 },
+        transferred: { families: 2, students: 2 },
+        entered: { families: 1, students: 1 },
+      });
+      expect(r.months.at(-1)!.by.transferred).toEqual({ families: 2, students: 2 });
+      expect(r.period.current.by.trial.students).toBe(2);
+    });
+    it('a source filter narrows the totals, the list and the table; the breakdown stays whole', () => {
+      const r = computeStats(mix, { ...base, source: 'transferred', supervisorId: 's1' });
+      expect(r.scope).toEqual({ supervisorId: 's1', source: 'transferred' });
+      expect(r.thisMonth).toMatchObject({ families: 1, students: 1 });
+      expect(r.thisMonth.by.trial.students).toBe(2);
+      expect(r.people.map((p) => p.learnerId)).toEqual(['m1']);
+      expect(r.people[0]!.source).toBe('transferred');
+    });
+    it('students with no enrolment have no source and are only in the no-join-date count', () => {
+      const r = computeStats(mix, base);
+      expect(r.noJoinDate).toEqual({ students: 1, families: 1 });
+      expect(Object.values(r.thisMonth.by).reduce((n, b) => n + b.students, 0)).toBe(r.thisMonth.students);
+    });
+    it('a family takes the source of its first student', () => {
+      const r = computeStats([L('a', 'F', '2026-11-05T10:00:00Z', sup('s1'), 'transferred'), L('b', 'F', '2026-12-05T10:00:00Z', sup('s1'), 'trial')], base);
+      expect(r.thisMonth.by.trial).toEqual({ families: 0, students: 1 });
+      expect(r.months.at(-2)!.by.transferred).toEqual({ families: 1, students: 1 });
+    });
   });
 });

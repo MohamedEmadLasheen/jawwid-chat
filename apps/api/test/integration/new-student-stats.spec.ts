@@ -101,4 +101,28 @@ describe('stats', () => {
     expect(await refused(enrolment.stats(s.managerId, { from: '2026-12-31', to: '2026-12-01' }))).toBe(CommErrorCode.VALIDATION);
     expect(await refused(enrolment.stats(s.managerId, { supervisorId: 'not-an-id' }))).toBe(CommErrorCode.VALIDATION);
   });
+
+  it('source: an intake student with a live carried-over package is transferred, without one it is entered, and a trial is a trial', async () => {
+    await enrolAt('2026-12-10T10:00:00Z', [s.learnerId]);
+    await g.prisma.$transaction([
+      g.prisma.$executeRawUnsafe(`set local session_replication_role = replica`),
+      g.prisma.$executeRawUnsafe(
+        `insert into chat.learner_subscription (organization_id, learner_id, family_id, plan_months, lessons_included, starts_on, source, created_by, lessons_used_before)
+         values (chat.default_organization_id(), $1::uuid, $2::uuid, 3, 24, '2026-12-10', 'carried_over', $3::uuid, 6)`,
+        s.learnerId, s.familyId, s.ownerId,
+      ),
+      g.prisma.$executeRawUnsafe(
+        `insert into chat.student_enrolment (organization_id, family_id, contact_id, learner_ids, origin, kind, assigned_by, assigned_at)
+         values (chat.default_organization_id(), $1::uuid, $2::uuid, $3::uuid[], 'trial', 'added_children', $4::uuid, '2026-12-12T10:00:00Z')`,
+        s.familyId, s.parentId, [s.secondLearnerId], s.ownerId,
+      ),
+    ]);
+    const r = await enrolment.stats(s.managerId, PERIOD);
+    expect(r.period.current.by.transferred.students).toBe(1);
+    expect(r.period.current.by.trial.students).toBe(1);
+    expect(r.period.current.by.entered.students).toBe(0);
+    const only = await enrolment.stats(s.managerId, { ...PERIOD, source: 'trial' });
+    expect(only.period.current.students).toBe(1);
+    expect(await refused(enrolment.stats(s.managerId, { source: 'bogus' }))).toBe(CommErrorCode.VALIDATION);
+  });
 });

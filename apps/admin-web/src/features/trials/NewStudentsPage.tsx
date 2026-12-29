@@ -46,6 +46,7 @@ import { SubscriptionForm, draftFrom, formErrors, toInput, type SubscriptionDraf
 import { NewStudentSetup, type SetupIntent } from './NewStudentSetup'
 import { EnteredFamilies } from '@/features/intake/EnteredFamilies'
 import { NewStudentStats } from './NewStudentStats'
+import { SRC } from './sourceCopy'
 import '../teachers/teachers.css'
 import './trials.css'
 import './new-students.css'
@@ -190,9 +191,7 @@ export function NewStudentsPage() {
         selected={open?.trialId === s.trialId}
         onOpen={() => setOpenId(s.trialId)}
         quiet={status === 'signed_up' && !!group}
-        status={
-          undefined
-        }
+        status={<Badge tone="ok">{tx(SRC.trial.label)}</Badge>}
         fact={fact}
         age={<Age iso={since(s)} late={late} />}
         actions={<RowActions label={`${tx(NS.moreActions)}: ${s.parent.name}`} primary={primary} more={more(s)} />}
@@ -254,6 +253,7 @@ export function NewStudentsPage() {
                   s={open}
                   status={
                     <>
+                      <Badge tone="ok">{tx(SRC.trial.label)}</Badge>
                       <Badge tone={STATUS[openStatus].tone} dot>{tx(STATUS[openStatus].label)}</Badge>
                       <Age iso={since(open)} late={assignLate(open, openStatus)} />
                     </>

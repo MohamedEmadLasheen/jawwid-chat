@@ -17,12 +17,25 @@ import { ACADEMY_ZONE } from '../platform/time-zone';
  * they were loaded, not the day they joined, so they get no date and are
  * reported apart ("no join date") -- never as new in the month they were loaded.
  *
+ * WHERE A STUDENT CAME FROM -- read from what is recorded, never guessed:
+ *   trial        the first enrolment is origin `trial`: a trial lesson whose outcome Sales recorded as "subscribed",
+ *                assigned by Operations (this is the Sales path).
+ *   transferred  the first enrolment is origin `intake` (entered by hand, the migration from the old system) AND the
+ *                student has a live carried-over package (`learner_subscription.source = 'carried_over'`, PD-42):
+ *                a student who already had lessons, moved over with the package they had left.
+ *   entered      origin `intake` but no carried-over package. The record cannot say whether this one was moved
+ *                from the old system or signed up directly; it is shown apart, not put in either of the others.
+ *   (none)       no enrolment at all: loaded before the flow; no source and no join date.
+ *
  * A FAMILY is new on the first day any of its students joined. A family that
  * has even one undated (loaded-before) student is an old family: it is counted
  * apart, and a child added later is a new student in an old family.
  *
  * Days and months are the academy's own (Africa/Cairo).
  */
+
+export const SOURCES = ['trial', 'transferred', 'entered'] as const;
+export type Source = (typeof SOURCES)[number];
 
 export interface StatLearner {
   learnerId: string;
@@ -32,6 +45,8 @@ export interface StatLearner {
   /** The first enrolment's instant, or null when the student has none (loaded before the flow). */
   joinedAt: Date | null;
   supervisor: { id: string; name: string } | null;
+  /** Where the student came from; null when they have no enrolment. */
+  source: Source | null;
 }
 
 export interface StatsQuery {
@@ -42,6 +57,8 @@ export interface StatsQuery {
   compareFrom?: string;
   compareTo?: string;
   supervisorId?: string | null;
+  /** Only this source; null/undefined = all. */
+  source?: Source | null;
   /** The students the viewer may see; null = all. A family's date still reads ALL its students. */
   visible?: ReadonlySet<string> | null;
   /** Today in the academy's zone, 'YYYY-MM-DD'. */
@@ -50,32 +67,37 @@ export interface StatsQuery {
   months?: number;
 }
 
-export interface Count {
+export interface Basic {
   families: number;
   students: number;
+}
+
+/** The two numbers, and the same two for each source (the source filter does not change `by`). */
+export interface Count extends Basic {
+  by: Record<Source, Basic>;
 }
 
 export interface MonthRow extends Count {
   month: string;
   /** Against the month before. */
-  diff: Count;
+  diff: Basic;
 }
 
 export interface StatsResult {
-  scope: { supervisorId: string | null };
+  scope: { supervisorId: string | null; source: Source | null };
   thisMonth: { month: string } & Count;
   period: {
     from: string;
     to: string;
     current: Count;
     previous: { from: string; to: string } & Count;
-    diff: Count;
+    diff: Basic;
   };
   months: MonthRow[];
   /** Students who joined inside the period (only when a supervisor is chosen), oldest first. */
-  people: Array<{ learnerId: string; name: string; familyId: string; familyName: string; joinedOn: string }>;
+  people: Array<{ learnerId: string; name: string; familyId: string; familyName: string; joinedOn: string; source: Source | null }>;
   /** The ones that cannot be placed in any month: loaded before the flow existed. */
-  noJoinDate: Count;
+  noJoinDate: Basic;
   supervisors: Array<{ id: string; name: string; students: number }>;
 }
 
@@ -109,21 +131,30 @@ export function addMonths(month: string, n: number): string {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
 }
 
-const sub = (a: Count, b: Count): Count => ({ families: a.families - b.families, students: a.students - b.students });
+const sub = (a: Basic, b: Basic): Basic => ({ families: a.families - b.families, students: a.students - b.students });
 
 export function computeStats(learners: StatLearner[], q: StatsQuery): StatsResult {
   const supervisorId = q.supervisorId ?? null;
+  const source = q.source ?? null;
   const dayOf = new Map<string, string | null>(); // learner -> join day
   for (const l of learners) dayOf.set(l.learnerId, l.joinedAt ? academyDay(l.joinedAt) : null);
 
   // A family's day: its first student's, unless one of its students has no date (an old family).
+  // Its source is the source of that first student (a tie goes to the earlier source in SOURCES).
   const familyDay = new Map<string, string | null>();
+  const familySource = new Map<string, Source | null>();
+  const rank = (x: Source | null) => (x === null ? 99 : SOURCES.indexOf(x));
   for (const l of learners) {
     const d = dayOf.get(l.learnerId) ?? null;
     const seen = familyDay.get(l.familyId);
-    if (seen === undefined) familyDay.set(l.familyId, d);
-    else if (seen === null || d === null) familyDay.set(l.familyId, null);
-    else if (d < seen) familyDay.set(l.familyId, d);
+    if (seen === undefined) {
+      familyDay.set(l.familyId, d);
+      familySource.set(l.familyId, l.source);
+    } else if (seen === null || d === null) familyDay.set(l.familyId, null);
+    else if (d < seen || (d === seen && rank(l.source) < rank(familySource.get(l.familyId) ?? null))) {
+      familyDay.set(l.familyId, d);
+      familySource.set(l.familyId, l.source);
+    }
   }
 
   const seen = (l: StatLearner) => !q.visible || q.visible.has(l.learnerId);
@@ -131,18 +162,22 @@ export function computeStats(learners: StatLearner[], q: StatsQuery): StatsResul
   const chosen = learners.filter(mineOf);
   const chosenFamilies = new Set(chosen.map((l) => l.familyId));
 
-  const count = (from: string, to: string): Count => {
+  const basic = (from: string, to: string, only: Source | null): Basic => {
     const students = chosen.filter((l) => {
       const d = dayOf.get(l.learnerId);
-      return d !== null && d !== undefined && d >= from && d <= to;
+      return d !== null && d !== undefined && d >= from && d <= to && (only === null || l.source === only);
     }).length;
     let families = 0;
     for (const f of chosenFamilies) {
       const d = familyDay.get(f);
-      if (d !== null && d !== undefined && d >= from && d <= to) families += 1;
+      if (d !== null && d !== undefined && d >= from && d <= to && (only === null || familySource.get(f) === only)) families += 1;
     }
     return { families, students };
   };
+  const count = (from: string, to: string): Count => ({
+    ...basic(from, to, source),
+    by: { trial: basic(from, to, 'trial'), transferred: basic(from, to, 'transferred'), entered: basic(from, to, 'entered') },
+  });
 
   const monthBounds = (month: string) => {
     const from = `${month}-01`;
@@ -171,12 +206,12 @@ export function computeStats(learners: StatLearner[], q: StatsQuery): StatsResul
     : chosen
         .flatMap((l) => {
           const d = dayOf.get(l.learnerId);
-          return d && d >= q.from && d <= q.to ? [{ learnerId: l.learnerId, name: l.name, familyId: l.familyId, familyName: l.familyName, joinedOn: d }] : [];
+          return d && d >= q.from && d <= q.to && (source === null || l.source === source) ? [{ learnerId: l.learnerId, name: l.name, familyId: l.familyId, familyName: l.familyName, joinedOn: d, source: l.source }] : [];
         })
         .sort((a, b) => a.joinedOn.localeCompare(b.joinedOn) || a.name.localeCompare(b.name));
 
   const undated = chosen.filter((l) => dayOf.get(l.learnerId) === null);
-  const noJoinDate: Count = {
+  const noJoinDate: Basic = {
     students: undated.length,
     families: [...chosenFamilies].filter((f) => familyDay.get(f) === null).length,
   };
@@ -190,7 +225,7 @@ export function computeStats(learners: StatLearner[], q: StatsQuery): StatsResul
   }
 
   return {
-    scope: { supervisorId },
+    scope: { supervisorId, source },
     thisMonth: { month: thisMonthKey, ...count(`${thisMonthKey}-01`, monthBounds(thisMonthKey).to) },
     period: { from: q.from, to: q.to, current, previous: { from: prevFrom, to: prevTo, ...previous }, diff: sub(current, previous) },
     months,

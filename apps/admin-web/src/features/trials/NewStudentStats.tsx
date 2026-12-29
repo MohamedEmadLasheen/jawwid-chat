@@ -6,6 +6,7 @@ import type { Pair } from "../teachers/copy";
 import type { NewCount, NewStudentStatsDto } from "./api";
 import { useNewStudentStats } from "./hooks";
 import { ST } from "./newStudentStatsCopy";
+import { SRC, type StudentSource } from "./sourceCopy";
 import {
   monthDay,
   rangeFor,
@@ -50,9 +51,11 @@ export function NewStudentStats() {
     rangeFor("thisMonth", today),
   );
   const [supervisorId, setSupervisorId] = useState("");
+  const [source, setSource] = useState<StudentSource | "all">("all");
   const q = useNewStudentStats({
     ...range,
     ...(supervisorId ? { supervisorId } : {}),
+    ...(source !== "all" ? { source } : {}),
   });
   const monthName = useMemo(() => {
     const f = new Intl.DateTimeFormat(LOCALE_TAG[locale], {
@@ -146,6 +149,20 @@ export function NewStudentStats() {
                   </option>
                 ))}
               </SearchableSelect>
+            </div>
+            <div className="nss-range" role="group" aria-label={tx(ST.source)}>
+              {(["all", "trial", "transferred", "entered"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`nss-chip${source === k ? " nss-chip--on" : ""}`}
+                  aria-pressed={source === k}
+                  title={k === "all" ? undefined : tx(SRC[k].hint)}
+                  onClick={() => setSource(k)}
+                >
+                  {k === "all" ? tx(ST.sourceAll) : tx(SRC[k].label)}
+                </button>
+              ))}
             </div>
             <div className="nss-range" role="group" aria-label={tx(ST.range)}>
               {PRESETS.map((p) => (
@@ -244,6 +261,45 @@ export function NewStudentStats() {
             </table>
           </div>
 
+          <h3 className="nss-h3">{tx(ST.bySource)}</h3>
+          <div className="nss-scroll">
+            <table className="table nss-table" data-testid="nss-by-source">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="sr-only">{tx(ST.source)}</span>
+                  </th>
+                  <th scope="col" className="nss-num">
+                    {tx(ST.families)}
+                  </th>
+                  <th scope="col" className="nss-num">
+                    {tx(ST.students)}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {(["trial", "transferred", "entered"] as const).map((k) => {
+                  const cur = d.period.current.by[k];
+                  const prev = d.period.previous.by[k];
+                  return (
+                    <tr key={k} data-source={k}>
+                      <th scope="row">{tx(SRC[k].label)}</th>
+                      <td className="nss-num">
+                        {number(cur.families)}{" "}
+                        <small className="nss-vs"><Delta n={cur.families - prev.families} /></small>
+                      </td>
+                      <td className="nss-num">
+                        {number(cur.students)}{" "}
+                        <small className="nss-vs"><Delta n={cur.students - prev.students} /></small>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="nss-muted">{tx(ST.bySourceHint)}</p>
+
           {supervisorId && (
             <div className="nss-people" data-testid="nss-people">
               <h3 className="nss-h3">{tx(ST.people)}</h3>
@@ -257,6 +313,7 @@ export function NewStudentStats() {
                         <th scope="col">{tx(ST.students)}</th>
                         <th scope="col">{tx(ST.family)}</th>
                         <th scope="col">{tx(ST.joined)}</th>
+                        <th scope="col">{tx(ST.source)}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -269,6 +326,7 @@ export function NewStudentStats() {
                             <bdi>{p.familyName}</bdi>
                           </td>
                           <td>{dayName(p.joinedOn)}</td>
+                          <td>{p.source ? tx(SRC[p.source].label) : "—"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -292,6 +350,7 @@ export function NewStudentStats() {
                   <th scope="col" className="nss-num">
                     {tx(ST.students)}
                   </th>
+                  <th scope="col" className="nss-num nss-wrap">{tx(ST.sourceShort)}</th>
                   <th scope="col" className="nss-num nss-wrap">{tx(ST.diffFamilies)}</th>
                   <th scope="col" className="nss-num nss-wrap">{tx(ST.diffStudents)}</th>
                 </tr>
@@ -302,6 +361,9 @@ export function NewStudentStats() {
                     <th scope="row" className="nss-wrap">{monthName(m.month)}</th>
                     <td className="nss-num">{number(m.families)}</td>
                     <td className="nss-num">{number(m.students)}</td>
+                    <td className="nss-num" dir="ltr">
+                      {number(m.by.trial.students)} / {number(m.by.transferred.students)} / {number(m.by.entered.students)}
+                    </td>
                     <td className="nss-num"><Delta n={m.diff.families} /></td>
                     <td className="nss-num"><Delta n={m.diff.students} /></td>
                   </tr>

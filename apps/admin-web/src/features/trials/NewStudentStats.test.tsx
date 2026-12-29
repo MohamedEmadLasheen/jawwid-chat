@@ -9,22 +9,28 @@ import type { NewStudentStatsDto } from './api'
 /** New-student statistics block. Synthetic people only; the clock is fixed to 29 Dec 2026 (Cairo). */
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const by = (t: number, m: number, e: number, tf = t, mf = m, ef = e) => ({
+  trial: { families: tf, students: t },
+  transferred: { families: mf, students: m },
+  entered: { families: ef, students: e },
+})
 const months = Array.from({ length: 12 }, (_, i) => ({
   month: `2026-${String(i + 1).padStart(2, '0')}`,
   families: i === 11 ? 48 : i === 10 ? 3 : 0,
   students: i === 11 ? 51 : i === 10 ? 4 : 0,
+  by: i === 11 ? by(2, 48, 1, 1, 46, 1) : i === 10 ? by(1, 3, 0) : by(0, 0, 0),
   diff: { families: i === 11 ? 45 : i === 10 ? 3 : 0, students: i === 11 ? 47 : i === 10 ? 4 : 0 },
 }))
 const BASE: NewStudentStatsDto = {
   zone: 'Africa/Cairo',
   today: '2026-12-29',
-  scope: { supervisorId: null },
-  thisMonth: { month: '2026-12', families: 48, students: 51 },
+  scope: { supervisorId: null, source: null },
+  thisMonth: { month: '2026-12', families: 48, students: 51, by: by(2, 48, 1, 1, 46, 1) },
   period: {
     from: '2026-12-01',
     to: '2026-12-29',
-    current: { families: 48, students: 51 },
-    previous: { from: '2026-11-01', to: '2026-11-29', families: 3, students: 4 },
+    current: { families: 48, students: 51, by: by(2, 48, 1, 1, 46, 1) },
+    previous: { from: '2026-11-01', to: '2026-11-29', families: 3, students: 4, by: by(1, 3, 0) },
     diff: { families: 45, students: 47 },
   },
   months,
@@ -103,11 +109,11 @@ describe('New-student statistics', () => {
       url.searchParams.get('supervisorId') === 'sup-1'
         ? {
             ...BASE,
-            scope: { supervisorId: 'sup-1' },
-            thisMonth: { month: '2026-12', families: 1, students: 2 },
+            scope: { supervisorId: 'sup-1', source: null },
+            thisMonth: { month: '2026-12', families: 1, students: 2, by: by(0, 2, 0) },
             people: [
-              { learnerId: 'l1', name: 'Child Alpha', familyId: 'f1', familyName: 'Family Alpha', joinedOn: '2026-12-03' },
-              { learnerId: 'l2', name: 'Child Beta', familyId: 'f1', familyName: 'Family Alpha', joinedOn: '2026-12-03' },
+              { learnerId: 'l1', name: 'Child Alpha', familyId: 'f1', familyName: 'Family Alpha', joinedOn: '2026-12-03', source: 'transferred' as const },
+              { learnerId: 'l2', name: 'Child Beta', familyId: 'f1', familyName: 'Family Alpha', joinedOn: '2026-12-03', source: 'transferred' as const },
             ],
           }
         : BASE
@@ -160,4 +166,24 @@ describe('New-student statistics', () => {
     expect(await screen.findByText('The statistics could not be loaded.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
-})
+  it('splits by where the student came from: trial lesson, transferred, entered by hand (source not recorded)', async () => {
+    render()
+    const t = await screen.findByTestId('nss-by-source')
+    const rows = within(t).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent(/From a trial lesson.*1.*0.*2.*\+1/)
+    expect(rows[2]).toHaveTextContent(/Transferred.*46.*48/)
+    expect(rows[3]).toHaveTextContent(/Entered by hand, source not recorded.*1.*1/)
+    // The month table carries the same split for every month.
+    expect(within(screen.getByTestId('nss-months')).getAllByRole('row')[1]).toHaveTextContent('2 / 48 / 1')
+  })
+
+  it('a source chip narrows everything to that source and asks the server for it', async () => {
+    render()
+    await screen.findByTestId('nss-by-source')
+    await userEvent.click(screen.getByRole('button', { name: 'Transferred' }))
+    await waitFor(() => expect(calls.at(-1)).toContain('source=transferred'))
+    expect(screen.getByRole('button', { name: 'Transferred' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'All sources' }))
+    await waitFor(() => expect(calls.at(-1)).not.toContain('source='))
+  })
+});
