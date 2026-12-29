@@ -1,0 +1,90 @@
+import { useState } from 'react'
+import { Badge, type Tone } from '@/shared/components/Badge'
+import { useSubscription } from '@/features/subscriptions/hooks'
+import type { StudentSubject, SubjectPackageState } from './api'
+import { B, useCopy, type Pair } from './copy'
+import { useSubjects } from './hooks'
+import { AddSubjectDialog, AddSubjectPackageDialog, ChangeSubjectDialog, GrantSubjectExtraDialog } from './SubjectDialogs'
+import './subjects.css'
+
+const STATE: Record<SubjectPackageState, { tone: Tone; label: Pair }> = {
+  open: { tone: 'ok', label: B.stateOpen },
+  closed: { tone: 'danger', label: B.stateClosed },
+  none: { tone: 'neutral', label: B.stateNone },
+}
+
+type Acting = { kind: 'package' | 'extra' | 'change'; subject: StudentSubject } | null
+
+/**
+ * PD-97 on the Student Profile: the student's subjects (main first), each with its course, teacher, supervisor, package
+ * counter, state and extra lessons, and the actions. Who may act is the existing package permission (`canAddSubscription`)
+ * and the extra-lessons one; the server decides again on every request. A reader the server refuses sees nothing.
+ */
+export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: string; studentTeacherId: string | null }) {
+  const tx = useCopy()
+  const q = useSubjects(learnerId)
+  const sub = useSubscription(learnerId)
+  const [adding, setAdding] = useState(false)
+  const [acting, setActing] = useState<Acting>(null)
+  if (!q.data) return null
+  const canManage = sub.data?.canAddSubscription === true
+  const canExtra = sub.data?.packageLock?.canGrantExtraLessons === true
+  const subjects = [...q.data].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+
+  return (
+    <section className="card panel tf-section" aria-labelledby="st-subjects" data-testid="subjects-section">
+      <div className="tf-section__head">
+        <h2 id="st-subjects" className="tf-section__title">{tx(B.title)}</h2>
+        {canManage && (
+          <button type="button" className="btn btn--sm" onClick={() => setAdding(true)}>{tx(B.add)}</button>
+        )}
+      </div>
+      <p className="field__hint">{tx(B.hint)}</p>
+      <ul className="subj-list">
+        {subjects.map((s) => {
+          const st = STATE[s.package.state]
+          const p = s.package
+          return (
+            <li key={s.id} className="subj-card" data-testid={`subject-${s.id}`}>
+              <div className="subj-card__head">
+                <strong dir="auto">{s.course.name}</strong>
+                {s.isPrimary && <Badge tone="gold">{tx(B.primary)}</Badge>}
+                <Badge tone={st.tone} dot>{tx(st.label)}</Badge>
+              </div>
+              <dl className="tf-kv subj-kv">
+                <dt>{tx(B.teacher)}</dt>
+                <dd dir="auto">{s.teacher.name}</dd>
+                <dt>{tx(B.supervisor)}</dt>
+                <dd dir="auto">{s.supervisor ? s.supervisor.name : <span className="tf-muted">{tx(B.noSupervisor)}</span>}</dd>
+                <dt>{tx(B.package)}</dt>
+                <dd>
+                  {p.included === null ? (
+                    <span className="tf-muted">{tx(B.noPackage)}</span>
+                  ) : (
+                    tx(B.packageCounter, { used: p.used ?? 0, included: p.included, left: p.left ?? 0 })
+                  )}
+                </dd>
+              </dl>
+              {s.extrasLeft > 0 && <p className="field__hint">{tx(B.extrasLeft, { n: s.extrasLeft })}</p>}
+              <div className="subj-actions">
+                {canManage && !s.isPrimary && (
+                  <button type="button" className="btn btn--sm" onClick={() => setActing({ kind: 'package', subject: s })}>{tx(B.addPackage)}</button>
+                )}
+                {canExtra && !s.isPrimary && (
+                  <button type="button" className="btn btn--sm" onClick={() => setActing({ kind: 'extra', subject: s })}>{tx(B.grantExtra)}</button>
+                )}
+                {canManage && !s.isPrimary && (
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => setActing({ kind: 'change', subject: s })}>{tx(B.change)}</button>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {adding && <AddSubjectDialog learnerId={learnerId} studentTeacherId={studentTeacherId} onClose={() => setAdding(false)} />}
+      {acting?.kind === 'package' && <AddSubjectPackageDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
+      {acting?.kind === 'extra' && <GrantSubjectExtraDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
+      {acting?.kind === 'change' && <ChangeSubjectDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
+    </section>
+  )
+}

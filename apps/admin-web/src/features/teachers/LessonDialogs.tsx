@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { SubjectPicker, subjectBody } from '@/features/subjects/SubjectPicker'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ApiError } from '@/core/api/errors'
 import { ACADEMY_ZONE, whenIn } from '@/core/time/academyTime'
@@ -137,9 +138,11 @@ export function AddLessonDialog({
   const { locale } = useI18n()
   const base = useId()
   const [minutesText, setMinutesText] = useState(String(defaultMinutes))
+  // PD-97: '' = the primary subject; the picker shows only for a student with added subjects.
+  const [subjectId, setSubjectId] = useState('')
   const minutes = Number(minutesText)
   const minutesOk = Number.isInteger(minutes) && minutes >= 15 && minutes <= 240
-  const q = useFreeSlots(learner.id, minutesOk ? minutes : 0)
+  const q = useFreeSlots(learner.id, minutesOk ? minutes : 0, subjectId || undefined)
   // CHATSCHED-007: one key per time chosen in this dialog -- a double click or a
   // retry after a timeout is the same lesson; another time is another request.
   const [seed] = useState(newSubmitKey)
@@ -149,8 +152,9 @@ export function AddLessonDialog({
         learnerId: learner.id,
         startsAt,
         endsAt: new Date(new Date(startsAt).getTime() + minutes * 60_000).toISOString(),
+        ...subjectBody(subjectId),
       },
-      `add-lesson:${seed}:${startsAt}:${minutes}`,
+      `add-lesson:${seed}:${startsAt}:${minutes}:${subjectId}`,
     ),
   )
   return (
@@ -171,6 +175,7 @@ export function AddLessonDialog({
           onChange={(e) => setMinutesText(e.target.value)}
         />
       </div>
+      <SubjectPicker learnerId={learner.id} value={subjectId} onChange={setSubjectId} />
       <QueryBoundary isLoading={false} error={q.error} onRetry={() => void q.refetch()}>
         <PickOne
           slots={q.data?.slots ?? []}

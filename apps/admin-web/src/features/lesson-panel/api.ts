@@ -1,4 +1,5 @@
 import { api } from '@/core/api/client'
+import type { SubjectRef } from '@/features/subjects/api'
 
 /**
  * PD-63 stage 4: the supervisor's lesson panel and the cross-student list, mirrored from
@@ -25,6 +26,8 @@ export interface ReasonOption extends ReasonWords {
 
 export interface PanelLesson {
   id: string
+  /** PD-97: only for a student who has added subjects. */
+  subject?: SubjectRef | null
   kind: string
   startsAt: string
   endsAt: string
@@ -87,6 +90,8 @@ export interface LengthOptions {
 export type LengthBody = { mode: 'merge'; reason?: string } | { mode: 'extend'; minutes: number; scope: 'this' | 'rest'; reason?: string }
 
 export interface PanelPackage {
+  /** PD-97: the subject this counter is for; only for a student who has added subjects. */
+  subject?: SubjectRef | null
   lessonsIncluded: number | null
   lessonsUsed: number | null
   lessonsLeft: number | null
@@ -113,6 +118,8 @@ export interface PanelPause {
 }
 
 export interface PanelChild {
+  /** PD-97: the subject of this panel block, when the student has added subjects. */
+  subject?: SubjectRef | null
   learner: { id: string; name: string }
   package: PanelPackage | null
   /** The child's temporary pause in force or coming; null when none. */

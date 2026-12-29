@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { SubjectPicker, subjectBody } from '@/features/subjects/SubjectPicker'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ACADEMY_ZONE, clockIn, dayMonthIn, isoToAcademyWallClock, weekdayIn } from '@/core/time/academyTime'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
@@ -83,13 +84,16 @@ export function weeklySummary(rows: Row[], from: string, locale: 'ar' | 'en'): {
  * kept from the current times.
  */
 export function WeeklyChangeDialog({ learner, onClose }: { learner: { id: string; name: string }; onClose: () => void }) {
-  const q = useScheduleOptions(learner.id)
+  // PD-97: '' = the primary subject; the picker shows only for a student with added subjects.
+  const [subjectId, setSubjectId] = useState('')
+  const q = useScheduleOptions(learner.id, undefined, subjectId || undefined)
   const { locale } = useI18n()
   const tx = (p: Pair) => (locale === 'ar' ? p.ar : p.en)
   return (
     <Dialog title={fill(tx(O.weeklyTitle), { name: learner.name })} onClose={onClose} footer={!q.data ? <DialogCancelButton onClick={onClose} /> : undefined}>
+      <SubjectPicker learnerId={learner.id} value={subjectId} onChange={setSubjectId} />
       <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
-        {q.data && <WeeklyEditor learnerId={learner.id} data={q.data} onRefresh={() => void q.refetch()} onClose={onClose} />}
+        {q.data && <WeeklyEditor key={subjectId} learnerId={learner.id} subjectId={subjectId} data={q.data} onRefresh={() => void q.refetch()} onClose={onClose} />}
       </QueryBoundary>
     </Dialog>
   )
@@ -97,11 +101,13 @@ export function WeeklyChangeDialog({ learner, onClose }: { learner: { id: string
 
 function WeeklyEditor({
   learnerId,
+  subjectId,
   data,
   onRefresh,
   onClose,
 }: {
   learnerId: string
+  subjectId: string
   data: ScheduleOptions
   onRefresh: () => void
   onClose: () => void
@@ -114,7 +120,7 @@ function WeeklyEditor({
   const [editing, setEditing] = useState<number | null>(null)
   const [from, setFrom] = useState(today)
   const save = useOp((body: { slots: Array<{ weekday: number; start: string; durationMinutes: number }>; effectiveFrom: string }) =>
-    opsApi.setSchedule(learnerId, body),
+    opsApi.setSchedule(learnerId, { ...body, ...subjectBody(subjectId) }),
   )
 
   const set = (id: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
