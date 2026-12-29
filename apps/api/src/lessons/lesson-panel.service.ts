@@ -1,6 +1,8 @@
 import { lengthMarker } from './length-marker';
 import { Injectable, Optional } from '@nestjs/common';
 import { packageLockEnforced } from '../platform/subscription-lock';
+import { loadSubjectTags, subjectPart } from '../student-subjects/subject-tags';
+import { addedSubjectPackages } from '../student-subjects/subject-packages';
 import { PermissionService } from '../platform/permissions/permission.service';
 import { PrismaService } from '../platform/prisma.service';
 import { AuthorizationService } from '../platform/authorization.service';
@@ -151,6 +153,8 @@ export class LessonPanelService {
     });
     const changeOf = new Map(liveChanges.map((c) => [c.lessonId, c]));
     const now = Date.now();
+    // PD-97: each lesson names its subject, only for a student who has added subjects.
+    const subjectTags = await loadSubjectTags(this.prisma, [l.id]);
     const lessons = rows.map((r) => {
       const raw = rawOf.get(r.id)!;
       const decision = decisionOf.get(r.id) ?? null;
@@ -164,6 +168,7 @@ export class LessonPanelService {
       const countable = (r.kind === 'regular' || r.kind === 'makeup') && r.outcome !== null && !NO_COUNTING.has(r.outcome) && r.absenceBasis !== 'teacher_apology';
       return {
         id: r.id,
+        ...subjectPart(subjectTags, l.id, r.subjectId),
         kind: r.kind,
         startsAt: r.startsAt.toISOString(),
         endsAt: r.endsAt.toISOString(),
@@ -259,6 +264,8 @@ export class LessonPanelService {
         : null,
       apologies: apologiesThisMonth,
       lessons,
+      // PD-97: the packages of the student's ADDED subjects (absent for a student with one subject).
+      ...(subjectTags.primary.has(l.id) ? { subjectPackages: (await addedSubjectPackages(this.prisma, [l.id])).get(l.id) ?? [] } : {}),
     };
   }
 

@@ -743,6 +743,8 @@ export class LessonService {
       learner: { id: string; name: string };
       startsAt: string | null;
       endsAt: string | null;
+      /** PD-97: only for a student with added subjects. */
+      subject?: { id: string | null; name: string };
       /** PD-15, a report ticket only: the number the report form starts from. */
       suggestedLessonNumber?: number;
       /** PD-30: the M of "Lesson N of M", when the child has a subscription. */
@@ -764,6 +766,7 @@ export class LessonService {
         supervisesLearner: supervised.has(l.learnerId),
       });
     const lessonNumbers = new Map<string, { suggestedLessonNumber: number; suggestedLessonTotal?: number }>();
+    const ticketSubjects = await loadSubjectTags(this.prisma, rows.map((r) => r.learnerId));
     // PD-70: a lesson with an apology request waiting offers its family and its teacher no second apology.
     const waiting = new Set(
       (await this.prisma.apologyRequest.findMany({ where: { lessonId: { in: rows.map((r) => r.id) }, status: 'pending' }, select: { lessonId: true } }))
@@ -786,6 +789,7 @@ export class LessonService {
             ticket: act,
             lessonId: l.id,
             learner: { id: l.learner.id, name: l.learner.name },
+            ...subjectPart(ticketSubjects, l.learnerId, l.subjectId),
             startsAt: l.startsAt.toISOString(),
             endsAt: l.endsAt.toISOString(),
             ...(numbering ?? {}),

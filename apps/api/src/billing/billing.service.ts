@@ -23,6 +23,8 @@ import { PaymentsReadService, type MoneyView } from './payments-read.service';
 import { PaymentReminders } from './payment-reminders.service';
 import { STRIPE_GATEWAY, StripeSdkGateway, type StripeGateway } from './stripe.gateway';
 import { childSubscriptions, forParent } from './subscription-reads';
+import { addedSubjectPackages } from '../student-subjects/subject-packages';
+import { loadSubjectTags } from '../student-subjects/subject-tags';
 import { assertReplay, isoDay, lockIdempotencyKey } from './idempotency';
 import { inReviewMode, refuseReviewOrganizationStaff, reviewDemoBankAccount, reviewDemoRequest } from './review-mode';
 
@@ -746,10 +748,19 @@ export class BillingService {
     requests: Array<{ status: string; payableInApp: boolean; child: { id: string | null } | null }>,
   ) {
     const children = await childSubscriptions(this.prisma, familyId);
-    const renewed = await this.prisma.$queryRaw<{ learner_id: string }[]>`
-      SELECT learner_id::text FROM chat.renewal_request
+    const renewed = await this.prisma.$queryRaw<{ learner_id: string; subject_id: string | null }[]>`
+      SELECT learner_id::text, subject_id::text FROM chat.renewal_request
        WHERE family_id = ${familyId}::uuid AND requested_on = chat.pd030_today()`;
-    const askedToday = new Set(renewed.map((r) => r.learner_id));
+    // The legacy flag is the PRIMARY subject's; an added subject's request is its own (PD-97).
+    const askedToday = new Set(renewed.filter((r) => r.subject_id === null).map((r) => r.learner_id));
+    const askedSubject = new Set(renewed.filter((r) => r.subject_id !== null).map((r) => r.subject_id as string));
+    // PD-97: `packages[]` only for a child with added subjects, so every other child's payload is unchanged.
+    const added = await addedSubjectPackages(this.prisma, children.map((c) => c.child.id));
+    const tags = added.size > 0 ? await loadSubjectTags(this.prisma, [...added.keys()]) : null;
+    const closedPrimary = new Set(
+      added.size === 0 ? [] : (await this.prisma.$queryRaw<{ id: string }[]>`
+        SELECT x::text AS id FROM unnest(${[...added.keys()]}::uuid[]) AS x WHERE chat.learner_package_closed(x)`).map((r) => r.id),
+    );
     return children.map((c) => {
       const open = (id: string | null) => id === null || id === c.child.id;
       const hasOpenPayment =
@@ -757,7 +768,19 @@ export class BillingService {
         // Store payments policy: a request the app may not take (not for live
         // one-to-one lessons) is not something to pay here.
         requests.some((r) => r.status === 'open' && r.payableInApp && open(r.child?.id ?? null));
-      return { ...forParent(c), hasOpenPayment, renewalRequestedToday: askedToday.has(c.child.id) };
+      const extra = added.get(c.child.id);
+      const packages = extra && tags
+        ? [
+            {
+              subjectId: null, subjectName: tags.primary.get(c.child.id)?.name ?? '',
+              lessonsIncluded: c.lessonsIncluded, lessonsUsed: c.lessonsUsed, lessonsLeft: c.lessonsLeft,
+              state: c.lessonsIncluded === null ? 'none' : closedPrimary.has(c.child.id) ? 'closed' : 'open',
+              renewalRequestedToday: askedToday.has(c.child.id),
+            },
+            ...extra.map((p) => ({ ...p, renewalRequestedToday: askedSubject.has(p.subjectId as string) })),
+          ]
+        : null;
+      return { ...forParent(c), hasOpenPayment, renewalRequestedToday: askedToday.has(c.child.id), ...(packages ? { packages } : {}) };
     });
   }
 

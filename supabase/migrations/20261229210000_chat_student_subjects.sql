@@ -646,6 +646,73 @@ $$;
 revoke all on function chat.change_subject_teacher(uuid, uuid, uuid) from public;
 grant execute on function chat.change_subject_teacher(uuid, uuid, uuid) to chat_app;
 
+-- ---------------------------------------------------------------------------
+-- 9. (API layer) Package notices of an ADDED subject: closed / reopened, once per change, named by subject (chat.package_event.subject_id).
+--    The primary subject's own events (chat.refresh_package_events) read only its own rows.
+-- ---------------------------------------------------------------------------
+alter table chat.package_event add column subject_id uuid references chat.learner_subject (id) on delete cascade;
+create index package_event_subject_idx on chat.package_event (subject_id, at desc) where subject_id is not null;
+
+select pg_temp.patch_fn('chat.refresh_package_events(uuid)'::regprocedure,
+  'where e.learner_id = p_learner and e.kind in (''closed'', ''reopened'')',
+  'where e.learner_id = p_learner and e.subject_id is null and e.kind in (''closed'', ''reopened'')');
+
+create or replace function chat.refresh_subject_events(p_subject uuid)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = chat, pg_temp
+as $$
+declare
+  v_s        chat.learner_subject%rowtype;
+  v_family   uuid;
+  v_key      uuid;
+  v_included integer;
+  v_closed   boolean;
+  v_last     text;
+begin
+  select * into v_s from chat.learner_subject where id = p_subject;
+  if v_s.id is null then
+    return;
+  end if;
+  select l.family_id into v_family from chat.learner l where l.id = v_s.learner_id;
+  select p.id into v_key from chat.subject_package p
+   where p.subject_id = p_subject and p.voided_at is null order by p.created_at desc, p.id desc limit 1;
+  if v_key is null then
+    return;
+  end if;
+  select sum(p.lessons_included)::integer into v_included from chat.subject_package p where p.subject_id = p_subject and p.voided_at is null;
+  v_closed := chat.subject_package_closed(p_subject);
+  select e.kind into v_last from chat.package_event e
+   where e.subject_id = p_subject and e.kind in ('closed', 'reopened') order by e.at desc, e.id desc limit 1;
+  if v_closed and v_last is distinct from 'closed' then
+    insert into chat.package_event (organization_id, learner_id, family_id, subscription_id, kind, lessons_included, subject_id)
+    values (v_s.organization_id, v_s.learner_id, v_family, v_key, 'closed', v_included, p_subject);
+  elsif not v_closed and v_last = 'closed' then
+    insert into chat.package_event (organization_id, learner_id, family_id, subscription_id, kind, lessons_included, subject_id)
+    values (v_s.organization_id, v_s.learner_id, v_family, v_key, 'reopened', v_included, p_subject);
+  end if;
+end;
+$$;
+revoke all on function chat.refresh_subject_events(uuid) from public;
+grant execute on function chat.refresh_subject_events(uuid) to chat_app;
+
+create or replace function chat.subject_lock_writes_events()
+returns trigger
+language plpgsql
+security definer
+set search_path = chat, pg_temp
+as $$
+begin
+  perform chat.refresh_subject_events(new.subject_id);
+  return null;
+end;
+$$;
+create trigger subject_lock_writes_events
+  after insert or update on chat.subject_lock
+  for each row execute function chat.subject_lock_writes_events();
+
 do $$
 declare f text;
 begin

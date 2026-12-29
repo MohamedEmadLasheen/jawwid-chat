@@ -22,6 +22,7 @@ import { PALETTE_KEYS } from './palette';
 import { groupTitle } from '../lessons/group-title';
 import { teacherIsErased } from './erased-teacher';
 import { dashboardTile, type DashboardTile } from '../dashboard/dashboard-tile';
+import { loadSubjectTags, subjectPart } from '../student-subjects/subject-tags';
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -332,7 +333,7 @@ export class CalendarService {
     // days and the lessons (three queries computed it three times).
     type DayRow = { teacher_id: string; day: string; shift: unknown; work: unknown; leave: unknown; empty: unknown; free: unknown };
     type LessonRow = {
-      id: string; teacher_id: string; learner_id: string | null; learner_name: string | null; prospect_name: string | null;
+      id: string; teacher_id: string; learner_id: string | null; subject_id: string | null; learner_name: string | null; prospect_name: string | null;
       kind: string; st: string; outcome: string | null; payment_hold: boolean; starts_at: string; ends_at: string;
       moved_from: string | null; matches: boolean; color_key: string | null; within_hours: boolean;
       pause_id: string | null; pause_active: boolean | null; pause_return_on: string | null; pause_note: string | null; returning: boolean;
@@ -351,7 +352,7 @@ export class CalendarService {
              FROM cap c
             WHERE c.teacher_id IN (SELECT teacher_id FROM shown)) x) AS days,
         (SELECT coalesce(jsonb_agg(to_jsonb(y) ORDER BY y.starts_at, y.teacher_id), '[]'::jsonb) FROM (
-           SELECT m.id::text AS id, m.teacher_id::text AS teacher_id, m.learner_id::text AS learner_id,
+           SELECT m.id::text AS id, m.teacher_id::text AS teacher_id, m.learner_id::text AS learner_id, m.subject_id::text AS subject_id,
                   ln.name AS learner_name, tp.display_name AS prospect_name,
                   m.kind, m.st, m.outcome, (m.outcome = 'suspended' AND m.outcome_by_kind = 'system') AS payment_hold,
                   m.starts_at, m.ends_at, m.moved_from::text AS moved_from, m.matches, col.color_key,
@@ -390,6 +391,7 @@ export class CalendarService {
                 LIMIT 1) rt ON true) y) AS lessons`;
 
     const categoryOf = new Map(teachers.map((t) => [t.teacher_id, t.category]));
+    const subjectTags = await loadSubjectTags(this.prisma, lessons.map((l) => l.learner_id));
     return {
       zone,
       from: f.from,
@@ -423,6 +425,8 @@ export class CalendarService {
           ...(named
             ? {
                 learner: l.learner_id ? { id: l.learner_id, name: l.learner_name } : null,
+                // PD-97: only for a student with added subjects.
+                ...subjectPart(subjectTags, l.learner_id, l.subject_id),
                 prospect: l.prospect_name ? { name: l.prospect_name } : null,
                 outcome: l.outcome,
                 suspendedFor: l.payment_hold ? 'payment' : null,
@@ -821,7 +825,7 @@ export class CalendarService {
          GROUP BY c.teacher_id
       ),
       m AS (
-        SELECT l.id, l.teacher_id, l.learner_id, l.prospect_id, l.kind, l.outcome, l.outcome_by_kind,
+        SELECT l.id, l.teacher_id, l.learner_id, l.subject_id, l.prospect_id, l.kind, l.outcome, l.outcome_by_kind,
                l.starts_at, l.ends_at, l.moved_from, chat.calendar_status(l.kind, l.outcome) AS st, ls.supervisor_id,
                -- PD-94: a group lesson is ONE row with no single learner; its supervisor is the group's one (never a colour).
                l.group_id, lg.name AS group_name, lg.supervisor_id AS group_supervisor_id,

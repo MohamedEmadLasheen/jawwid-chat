@@ -11,6 +11,7 @@ import type { AuditService } from '../platform/audit.service';
 import type { Actor } from '../platform/types';
 import { scopeCovers } from '../platform/teacher-scope';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
+import { loadSubjectTags, subjectPart } from '../student-subjects/subject-tags';
 import { OutboxService } from '../communication/outbox/outbox.service';
 import { ReminderService } from '../communication/notifications/reminder.service';
 import { CommEvent } from '../communication/contracts/events';
@@ -334,6 +335,7 @@ export class SchedulingService {
     // away, cancelled or paused is skipped), so a reader in any zone sees it in
     // their own clock.
     const next = await this.slotNextStarts(slots.map((x) => x.id));
+    const tags = await loadSubjectTags(this.prisma, [learner.id]);
     return {
       learnerId: learner.id,
       timezone: slots[0]?.timezone ?? null,
@@ -345,6 +347,9 @@ export class SchedulingService {
         durationMinutes: s.durationMinutes,
         validFrom: s.validFrom.toISOString().slice(0, 10),
         nextStartsAt: next.get(s.id)?.toISOString() ?? null,
+        // PD-97: only for a student with added subjects (which subject, and its teacher when it is not the student's own).
+        ...subjectPart(tags, learner.id, s.subjectId),
+        ...(s.subjectId ? { teacherId: s.teacherId } : {}),
       })),
       // The weekly times typed at registration that are waiting for the teacher's hours (or a free time).
       requestedTimes: (
@@ -373,7 +378,16 @@ export class SchedulingService {
     const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule', 'manage_enrollment', true);
     const slots = slotsField(body.slots, true);
     const effectiveFrom = body.effectiveFrom === undefined ? null : dateOnlyField(body.effectiveFrom, 'effectiveFrom');
-    await this.applySchedule(actor, learner, slots, effectiveFrom, null);
+    // PD-97: `subjectId` sets the weekly times of ONE added subject (with its own teacher); absent = the primary subject's, and
+    // only those are replaced.
+    let subject: { id: string; teacherId: string } | null = null;
+    if (body.subjectId !== undefined && body.subjectId !== null) {
+      if (!isUuid(body.subjectId)) throw invalid('subjectId: must be a uuid');
+      const row = await this.prisma.learnerSubject.findFirst({ where: { id: (body.subjectId as string).toLowerCase(), learnerId: learner.id, endedAt: null }, select: { id: true, teacherId: true } });
+      if (!row) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'subject not found');
+      subject = row;
+    }
+    await this.applySchedule(actor, learner, slots, effectiveFrom, null, subject);
     return this.schedule(actorId, learnerId);
   }
 
@@ -1343,9 +1357,10 @@ export class SchedulingService {
     slots: WeeklySlot[],
     effectiveFrom: string | null,
     then: ((tx: Tx) => Promise<void>) | null,
+    subject: { id: string; teacherId: string } | null = null,
   ) {
-    if (!learner.teacherId) throw stateError('this learner has no teacher yet');
-    const teacherId = learner.teacherId;
+    const teacherId = subject?.teacherId ?? learner.teacherId;
+    if (!teacherId) throw stateError('this learner has no teacher yet');
     const timezone = await this.teacherZone(teacherId);
     await this.assertFree(teacherId, learner.id, slots);
     const today = await this.teacherToday(teacherId);
@@ -1354,7 +1369,7 @@ export class SchedulingService {
 
     await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
-        await this.applyScheduleTx(tx, actor, learner, teacherId, timezone, slots, from, []);
+        await this.applyScheduleTx(tx, actor, learner, teacherId, timezone, slots, from, [], subject?.id ?? null);
         if (then) await then(tx);
       }),
     );
@@ -1378,12 +1393,14 @@ export class SchedulingService {
     slots: WeeklySlot[],
     from: string,
     endedSlotIds: string[],
+    /** PD-97: the added subject whose times these are; null = the primary subject. Only that subject's slots end. */
+    subjectId: string | null = null,
   ) {
     await this.assertFree(teacherId, learner.id, slots, tx);
     const ended = await tx.$queryRaw<Array<{ id: string }>>`
       UPDATE chat.learner_schedule_slot
          SET valid_to = greatest(valid_from, ${from}::date)
-       WHERE learner_id = ${learner.id}::uuid AND valid_to IS NULL
+       WHERE learner_id = ${learner.id}::uuid AND valid_to IS NULL AND subject_id IS NOT DISTINCT FROM ${subjectId}::uuid
       RETURNING id::text AS id`;
     // EVERY slot this learner ever had, not only the ones ended just now: a lesson kept open
     // across an earlier change (same weekday and time) still points at that older, already
@@ -1391,7 +1408,7 @@ export class SchedulingService {
     // weekly time was dropped later (production, 2026-12-17: the old times stayed in the
     // calendars). Past, held and reported lessons are filtered out below (outcome IS NULL).
     const everySlot = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT id::text AS id FROM chat.learner_schedule_slot WHERE learner_id = ${learner.id}::uuid`;
+      SELECT id::text AS id FROM chat.learner_schedule_slot WHERE learner_id = ${learner.id}::uuid AND subject_id IS NOT DISTINCT FROM ${subjectId}::uuid`;
     const slotIds = [...new Set([...ended.map((e) => e.id), ...everySlot.map((e) => e.id), ...endedSlotIds])];
     if (slotIds.length > 0) {
       // CHATSCHED-009: a lesson whose exact instant a new weekly time keeps (same
@@ -1435,6 +1452,7 @@ export class SchedulingService {
           timezone,
           validFrom: new Date(`${from}T00:00:00Z`),
           createdBy: actor.actorId,
+          ...(subjectId ? { subjectId } : {}),
         })),
       });
     }
@@ -1443,7 +1461,7 @@ export class SchedulingService {
       action: 'learner.schedule_set',
       entity: 'learner',
       entityId: learner.id,
-      after: { effectiveFrom: from, teacherId, slots: slots.map((s) => ({ weekday: s.weekday, start: hhmm(s.startMinute), durationMinutes: s.durationMinutes })) },
+      after: { effectiveFrom: from, teacherId, ...(subjectId ? { subjectId } : {}), slots: slots.map((s) => ({ weekday: s.weekday, start: hhmm(s.startMinute), durationMinutes: s.durationMinutes })) },
       reason: 'regular lesson times replaced',
     });
   }

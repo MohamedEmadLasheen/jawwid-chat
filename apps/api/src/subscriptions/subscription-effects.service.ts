@@ -207,7 +207,7 @@ export class SubscriptionEffects {
              FOR UPDATE SKIP LOCKED`;
           if (claimed.length === 0) return null;
           const rows = await tx.$queryRaw<PackageEventRow[]>`
-            SELECT id::text, learner_id::text AS "learnerId", kind, lessons_included AS "lessonsIncluded",
+            SELECT id::text, learner_id::text AS "learnerId", subject_id::text AS "subjectId", kind, lessons_included AS "lessonsIncluded",
                    lessons_left AS "lessonsLeft", to_char(renew_by, 'YYYY-MM-DD') AS "renewBy"
               FROM chat.package_event WHERE id = ${claimed[0]!.id}::uuid`;
           // The renewal reminder is not a payment lock: it goes out whether or not the lock is enforced.
@@ -239,17 +239,26 @@ export class SubscriptionEffects {
     const learner = await tx.learner.findUnique({ where: { id: ev.learnerId }, select: { id: true, name: true, familyId: true } });
     if (!learner) return [];
     const lang = await this.familyLanguage(learner.familyId);
-    const subject = { learnerId: learner.id, learnerName: learner.name, lessonsIncluded: ev.lessonsIncluded };
+    // PD-97: an ADDED subject's notice goes to that subject's chat and names the subject ("Adam · Arabic"), and stops only its lessons.
+    const added = ev.subjectId
+      ? await tx.learnerSubject.findUnique({ where: { id: ev.subjectId }, select: { id: true, conversationId: true, teacherId: true, courseId: true } })
+      : null;
+    const addedCourse = added ? await tx.course.findUnique({ where: { id: added.courseId }, select: { name: true } }) : null;
+    const shownName = added ? `${learner.name} · ${addedCourse?.name ?? ''}`.trim() : learner.name;
+    const subject = { learnerId: learner.id, learnerName: shownName, lessonsIncluded: ev.lessonsIncluded };
     if (ev.kind === 'two_left') return [() => this.remindRenewal(ev, learner, lang)];
     if (ev.kind === 'closed' || ev.kind === 'reopened') {
       const kind = ev.kind === 'closed' ? CardKind.PACKAGE_CLOSED : CardKind.PACKAGE_REOPENED;
-      for (const group of await this.groupsOf(tx, learner.id)) {
+      const groups = added
+        ? added.conversationId ? await tx.conversation.findMany({ where: { id: added.conversationId, archivedAt: null } }) : []
+        : await this.groupsOf(tx, learner.id);
+      for (const group of groups) {
         await this.lessons.postCardInto(tx, group, null, null, kind, subject, lang);
       }
       // Group package lock (owner, 2026-12-20): the parent and the teacher are told when the group locks, once per closing
       // (the event row is the memory). Nothing is pushed for a reopening: the group simply works again.
       return ev.kind === 'closed'
-        ? [() => this.stopLessonReminders(learner.id), () => this.pushPackageClosed(ev, learner, lang)]
+        ? [() => this.stopLessonReminders(learner.id, added?.id ?? null), () => this.pushPackageClosed(ev, { ...learner, name: shownName }, lang, added?.teacherId ?? null)]
         : [() => this.resumeLessonReminders(learner.id)];
     }
     // last_lesson: the family's direct chat with its supervisor, never the group (the teacher reads that), and one push.
@@ -262,11 +271,13 @@ export class SubscriptionEffects {
   }
 
   /** The child's lessons still to come stop reminding everybody: the teacher must not wait for a student who will not come. */
-  private async stopLessonReminders(learnerId: string): Promise<void> {
+  private async stopLessonReminders(learnerId: string, subjectId: string | null = null): Promise<void> {
     if (!this.reminders) return;
+    // PD-97: a closed primary package stops the primary lessons only; a closed subject stops that subject's lessons only.
     const upcoming = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT id::text FROM chat.lesson
-       WHERE learner_id = ${learnerId}::uuid AND kind IN ('regular', 'makeup') AND outcome IS NULL AND starts_at > now()`;
+       WHERE learner_id = ${learnerId}::uuid AND subject_id IS NOT DISTINCT FROM ${subjectId}::uuid
+         AND kind IN ('regular', 'makeup') AND outcome IS NULL AND starts_at > now()`;
     for (const l of upcoming) await this.reminders.cancelForSubject(l.id);
   }
 
@@ -283,6 +294,7 @@ export class SubscriptionEffects {
     ev: PackageEventRow,
     learner: { id: string; name: string; familyId: string },
     lang: CardLanguage,
+    subjectTeacherId: string | null = null,
   ): Promise<void> {
     const parents = await this.prisma.contact.findMany({ where: { familyId: learner.familyId, isActive: true }, select: { id: true } });
     for (const p of parents) {
@@ -298,8 +310,10 @@ export class SubscriptionEffects {
         scheduledAt: new Date(),
       });
     }
-    const teacher = await this.prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT t.id::text AS id FROM chat.learner l JOIN chat.teacher t ON t.id = l.teacher_id WHERE l.id = ${learner.id}::uuid`;
+    const teacher = subjectTeacherId
+      ? [{ id: subjectTeacherId }]
+      : await this.prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT t.id::text AS id FROM chat.learner l JOIN chat.teacher t ON t.id = l.teacher_id WHERE l.id = ${learner.id}::uuid`;
     for (const t of teacher) {
       await this.notifications.schedule({
         dedupeKey: `package_stopped_teacher:${ev.id}:${t.id}`,
@@ -383,7 +397,7 @@ export class SubscriptionEffects {
    * unique key). The supervisor reads it in the family's direct chat and on
    * Payments > Renewal requests; the Sales department gets a push.
    */
-  async requestRenewal(actorId: string, learnerId: string) {
+  async requestRenewal(actorId: string, learnerId: string, subjectIdRaw?: unknown) {
     const { contact } = await this.billing.requireParent(actorId);
     // OA-12: an App Review account never writes a renewal request, an audit row,
     // a chat card or a staff task -- refused before anything is looked up.
@@ -394,25 +408,36 @@ export class SubscriptionEffects {
       select: { id: true, name: true, familyId: true, organizationId: true },
     });
     if (!learner) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'child not found');
+    // PD-97: the renewal of ONE added subject; absent = the primary subject, as before.
+    let subjectId: string | null = null;
+    let subjectName: string | null = null;
+    if (subjectIdRaw !== undefined && subjectIdRaw !== null) {
+      if (!isUuid(subjectIdRaw)) throw new CommError(CommErrorCode.VALIDATION, 'subjectId: must be a uuid', 400);
+      const sub = await this.prisma.learnerSubject.findFirst({ where: { id: (subjectIdRaw as string).toLowerCase(), learnerId: learner.id, endedAt: null }, select: { id: true, courseId: true } });
+      if (!sub) throw new CommError(CommErrorCode.BILLING_NOT_FOUND, 'subject not found');
+      subjectId = sub.id;
+      subjectName = (await this.prisma.course.findUnique({ where: { id: sub.courseId }, select: { name: true } }))?.name ?? null;
+    }
     const created = await this.prisma.$transaction(async (tx) => {
+      // No conflict target: the one-a-day rule is a constraint before PD-97's migration and an expression index after it.
       const rows = await tx.$queryRaw<Array<{ id: string }>>`
-        INSERT INTO chat.renewal_request (learner_id, organization_id, family_id, requested_by, requested_on)
-        VALUES (${learner.id}::uuid, ${learner.organizationId}::uuid, ${learner.familyId}::uuid, ${contact.id}::uuid, chat.pd030_today())
-        ON CONFLICT (learner_id, requested_on) DO NOTHING
+        INSERT INTO chat.renewal_request (learner_id, organization_id, family_id, requested_by, requested_on, subject_id)
+        VALUES (${learner.id}::uuid, ${learner.organizationId}::uuid, ${learner.familyId}::uuid, ${contact.id}::uuid, chat.pd030_today(), ${subjectId}::uuid)
+        ON CONFLICT DO NOTHING
         RETURNING id::text`;
       if (rows.length === 0) return null;
       await this.audit.audit(tx, {
         action: 'subscription.renewal_requested',
         entity: 'learner',
         entityId: learner.id,
-        after: { renewalRequestId: rows[0]!.id, contactId: contact.id },
+        after: { renewalRequestId: rows[0]!.id, contactId: contact.id, ...(subjectId ? { subjectId } : {}) },
         reason: 'a parent asked to renew',
       });
       const direct = await this.familyDirect(tx, learner.id);
       if (direct) {
         await this.lessons.postCardInto(
           tx, direct, null, null, CardKind.RENEWAL_REQUESTED,
-          { learnerId: learner.id, learnerName: learner.name }, await this.familyLanguage(learner.familyId),
+          { learnerId: learner.id, learnerName: subjectName ? `${learner.name} · ${subjectName}` : learner.name }, await this.familyLanguage(learner.familyId),
         );
       }
       return rows[0]!.id;
@@ -514,7 +539,7 @@ export class SubscriptionEffects {
     const rows = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT c.id::text FROM chat.conversation c
        WHERE c.archived_at IS NULL
-         AND ((c.type = 'student_group' AND c.learner_id = ${learnerId}::uuid)
+         AND ((c.type = 'student_group' AND c.learner_id = ${learnerId}::uuid AND c.subject_id IS NULL)
            OR (c.type = 'family_group' AND EXISTS (
                  SELECT 1 FROM chat.conversation_learner cl
                   WHERE cl.conversation_id = c.id AND cl.learner_id = ${learnerId}::uuid))
@@ -596,6 +621,8 @@ export class SubscriptionEffects {
 interface PackageEventRow {
   id: string;
   learnerId: string;
+  /** PD-97: the added subject whose package closed / reopened; null for the primary subject. */
+  subjectId?: string | null;
   kind: 'closed' | 'reopened' | 'last_lesson' | 'two_left';
   lessonsIncluded: number | null;
   lessonsLeft: number | null;
