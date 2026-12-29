@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Ip, Optional, Param, Post, Query, UseFilters } from '@nestjs/common';
 import { Public } from '../../platform/auth/auth.guard';
-import { CommErrorFilter } from '../../communication/api/http-exception.filter';
+import { PublicApplyErrorFilter } from './application-error-english';
 import { CLIENT_ADDRESS_POLICY, readClientAddressPolicy, sourceAddress, type ClientAddressPolicy } from '../../platform/auth/client-address';
 import { TeacherApplicationPublicService } from './teacher-application-public.service';
 
@@ -9,7 +9,7 @@ import { TeacherApplicationPublicService } from './teacher-application-public.se
  * applicant their own data only. Nothing here reads another applicant, a staff member or the teacher account.
  */
 @Controller('apply')
-@UseFilters(CommErrorFilter)
+@UseFilters(PublicApplyErrorFilter)
 export class TeacherApplicationPublicController {
   private readonly addressPolicy: ClientAddressPolicy;
   constructor(

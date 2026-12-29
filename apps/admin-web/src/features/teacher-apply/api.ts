@@ -129,7 +129,11 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       credentials: 'omit',
-      headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(getApplyLang() === 'en' ? { 'Accept-Language': 'en' } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
@@ -148,7 +152,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 const langQuery = () => (getApplyLang() === 'en' ? 'lang=en' : '')
 
 /** A server-written message is Arabic; in English the page shows its own English line instead. */
-export const serverText = (e: { message: string }, fallback: string): string => (getApplyLang() === 'en' ? fallback : e.message || fallback)
+export const serverText = (e: { message: string }, fallback: string): string => (e.message || fallback)
 
 export const fetchForm = (job?: string) =>
   call<FormDefinition>('GET', `/apply/form?${[job ? `job=${encodeURIComponent(job)}` : '', langQuery()].filter(Boolean).join('&')}`.replace(/\?$/, ''))
