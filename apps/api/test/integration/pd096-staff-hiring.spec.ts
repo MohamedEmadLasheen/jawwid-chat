@@ -359,7 +359,8 @@ describe('4. the whole circle (an employee)', () => {
   });
   it('second interview, then training skipped, the department opinion and rating, and the owner’s meeting', async () => {
     expect((await http(teachersMgr(), 'POST', hire(`/${id}/stage`), { to: 'second_interview', ...interview(100) })).status).toBe(201);
-    expect((await http(teachersMgr(), 'PUT', hire(`/${id}/evaluation`), { opinion: 'مناسب جدًا', rating: 4, note: 'ممتاز في التواصل' })).status).toBeLessThan(300);
+    expect((await http(teachersMgr(), 'PUT', hire(`/${id}/evaluation`), { opinion: 'مناسب جدًا', trainingRating: 4, trainingNote: 'ممتاز في التواصل' })).status).toBe(200);
+    expect((await http(owner(), 'GET', hire(`/${id}`))).json.evaluation).toMatchObject({ opinion: 'مناسب جدًا', trainingRating: 4, trainingNote: 'ممتاز في التواصل' });
     expect((await http(teachersMgr(), 'POST', hire(`/${id}/stage`), { to: 'management_meeting', ...interview(120) })).status).toBe(201);
     // the department manager cannot hold the owner's meeting, cannot accept
     expect((await http(teachersMgr(), 'POST', hire(`/${id}/stage`), { to: 'probation' })).status).toBeGreaterThanOrEqual(400);
@@ -371,7 +372,8 @@ describe('4. the whole circle (an employee)', () => {
     expect((await http(owner(), 'PUT', hire(`/${id}/meeting/assignee`), { staffId: holderId })).status).toBeLessThan(300);
     expect((await http(holder, 'GET', hire(`/${id}`))).status).toBe(200);
     expect((await http(holder, 'POST', hire(`/${id}/stage`), { to: 'probation' })).status).toBe(403);
-    expect((await http(holder, 'PUT', hire(`/${id}/meeting/note`), { note: 'لقاء ممتاز' })).status).toBeLessThan(300);
+    expect((await http(holder, 'PUT', hire(`/${id}/meeting/note`), { note: 'لقاء ممتاز' })).status).toBe(200);
+    expect((await http(owner(), 'GET', hire(`/${id}`))).json.meeting).toMatchObject({ note: 'لقاء ممتاز', assigneeId: holderId });
     expect((await http(m.supervisors[1]!.subject, 'GET', hire(`/${id}`))).status).toBe(403);
   });
   it('the owner alone starts the test period (skipping the meeting is a move on) and signs the contract; each stage sends the owner’s message', async () => {

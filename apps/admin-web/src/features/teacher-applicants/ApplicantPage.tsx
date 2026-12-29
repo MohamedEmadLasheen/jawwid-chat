@@ -10,6 +10,7 @@ import { QueryBoundary } from '@/shared/components/States'
 import { teacherFilePath } from '@/features/supervision/TeachersTabs'
 import { AnswersSection, KindSection } from './Answers'
 import { MessagesPanel } from './MessagesPanel'
+import { TeacherMeetingCard } from './TeacherMeetingCard'
 import { MoveDialog } from './MoveDialog'
 import type { ApplicantDetail, ApplicantMove } from './api'
 import { STAGE_LABEL, STAGE_TONE, SUBJECT_LABEL, T, useCopy } from './copy'
@@ -117,6 +118,7 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
           {section === 'messages' && <MessagesPanel detail={detail} />}
         </div>
         <aside className="tap-side">
+          <TeacherMeetingCard detail={detail} />
           <section className="sheet tap-card" aria-label={tx(T.actions)}>
             <h3 className="tap-step__title">{tx(T.actions)}</h3>
             {detail.moves.length === 0 || !detail.can.move ? (
