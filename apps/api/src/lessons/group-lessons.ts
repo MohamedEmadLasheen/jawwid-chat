@@ -93,10 +93,11 @@ export class GroupLessons {
     return rows.map((r) => ({ memberId: r.member_id, learnerId: r.learner_id, name: r.name, familyId: r.family_id }));
   }
 
-  private async responsibleFor(actor: Actor, supervisorId: string): Promise<boolean> {
+  /** Is `actor` (or someone whose book they hold) ONE OF the group's supervisors? Several supervisors may follow one group. */
+  private async responsibleFor(actor: Actor, groupId: string): Promise<boolean> {
     if (actor.kind !== ActorKind.STAFF || !actor.isActive) return false;
     const [r] = await this.d.prisma.$queryRaw<Array<{ ok: boolean }>>`
-      SELECT (${supervisorId}::uuid IN (SELECT chat.staff_principals(${actor.actorId}::uuid, now()))) AS ok`;
+      SELECT (chat.lesson_group_supervisor_ids(${groupId}::uuid) && ARRAY(SELECT chat.staff_principals(${actor.actorId}::uuid, now()))) AS ok`;
     return r?.ok === true;
   }
 
@@ -125,7 +126,7 @@ export class GroupLessons {
       standing = ownChildren.length > 0 ? 'family' : null;
     } else if (actor.kind === ActorKind.STAFF) {
       supervised = new Set(await this.d.lessons.supervisedLearnerIds(actor, new Date()));
-      responsible = await this.responsibleFor(actor, group.supervisorId);
+      responsible = await this.responsibleFor(actor, group.id);
       if (actor.staffRole === StaffRole.SUPER_ADMIN || (await this.d.lessons.supervisesTeacher(actor, row.teacherId))) standing = 'manager';
       else if (responsible || members.some((m) => supervised.has(m.learnerId))) standing = 'supervisor';
     }
@@ -255,7 +256,7 @@ export class GroupLessons {
                     SELECT 1 FROM chat.lesson_group_members_at(l.group_id, l.starts_at) x
                       JOIN chat.learner n ON n.id = x.learner_id WHERE n.family_id = ${family}::uuid))
               OR (${teachers}::uuid[] IS NOT NULL AND l.teacher_id = ANY (${teachers}::uuid[]))
-              OR (${actor.kind === ActorKind.STAFF}::boolean AND g.supervisor_id IN (SELECT chat.staff_principals(${actor.actorId}::uuid, ${now}::timestamptz)))
+              OR (${actor.kind === ActorKind.STAFF}::boolean AND chat.lesson_group_supervisor_ids(g.id) && ARRAY(SELECT chat.staff_principals(${actor.actorId}::uuid, ${now}::timestamptz)))
               OR (${actor.kind === ActorKind.STAFF}::boolean AND EXISTS (
                     SELECT 1 FROM chat.lesson_group_members_at(l.group_id, l.starts_at) x WHERE x.learner_id = ANY (${supervised}::uuid[]))))
        ORDER BY l.starts_at
