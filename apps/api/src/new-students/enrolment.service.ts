@@ -158,8 +158,9 @@ export class NewStudentEnrolmentService {
     const supervisorId = str('supervisorId');
     if (supervisorId !== undefined && !isUuid(supervisorId)) throw bad('supervisorId: an id');
     const sourceRaw = str('source');
-    if (sourceRaw !== undefined && sourceRaw !== 'all' && !(SOURCES as readonly string[]).includes(sourceRaw)) throw bad('source: trial, transferred or entered');
-    const source = sourceRaw === undefined || sourceRaw === 'all' ? null : (sourceRaw as Source);
+    if (sourceRaw !== undefined && sourceRaw !== 'all' && !(SOURCES as readonly string[]).includes(sourceRaw)) throw bad('source: all, trial, transferred, trial_unpaid or entered');
+    // No source asked for = the headline number: students who came from a trial lesson AND paid.
+    const source: Source | null = sourceRaw === 'all' ? null : ((sourceRaw as Source | undefined) ?? 'trial');
     const months = str('months') === undefined ? 12 : Number(str('months'));
     if (!Number.isInteger(months) || months < 1 || months > 36) throw bad('months: 1 to 36');
 
@@ -179,7 +180,7 @@ export class NewStudentEnrolmentService {
     const supervised = all ? [] : viewer.supervised;
     const rows = await this.prisma.$queryRaw<Array<{
       learner_id: string; name: string; family_id: string; family_name: string; joined_at: Date | null;
-      supervisor_id: string | null; supervisor_name: string | null; first_origin: string | null; carried: boolean;
+      supervisor_id: string | null; supervisor_name: string | null; first_origin: string | null; carried: boolean; paid: boolean;
     }>>`
       SELECT l.id::text AS learner_id, l.name, l.family_id::text AS family_id, f.display_name AS family_name,
              (SELECT min(e.assigned_at) FROM chat.student_enrolment e
@@ -188,7 +189,13 @@ export class NewStudentEnrolmentService {
              (SELECT e.origin FROM chat.student_enrolment e
                WHERE e.organization_id = ${org}::uuid AND l.id = ANY(e.learner_ids) ORDER BY e.assigned_at, e.id LIMIT 1) AS first_origin,
              EXISTS (SELECT 1 FROM chat.learner_subscription c
-                      WHERE c.learner_id = l.id AND c.source = 'carried_over' AND c.voided_at IS NULL) AS carried
+                      WHERE c.learner_id = l.id AND c.source = 'carried_over' AND c.voided_at IS NULL) AS carried,
+             -- "Paid": money arrived -- a payment that is not voided and not refunded in full, of this child or of the whole
+             -- family. For an instalment plan the first instalment paid is enough; an unpaid schedule is not.
+             EXISTS (SELECT 1 FROM chat.payment p
+                      WHERE p.organization_id = ${org}::uuid AND p.voided_at IS NULL
+                        AND (p.learner_id = l.id OR (p.learner_id IS NULL AND p.family_id = l.family_id))
+                        AND p.amount_minor > COALESCE((SELECT sum(r.amount_minor) FROM chat.payment_refund r WHERE r.payment_id = p.id), 0)) AS paid
         FROM chat.learner l
         JOIN chat.family f ON f.id = l.family_id
         LEFT JOIN chat.learner_supervision ls ON ls.learner_id = l.id
@@ -205,7 +212,7 @@ export class NewStudentEnrolmentService {
       familyName: r.family_name,
       joinedAt: r.joined_at,
       supervisor: r.supervisor_id ? { id: r.supervisor_id, name: r.supervisor_name ?? '' } : null,
-      source: r.first_origin === 'trial' ? 'trial' : r.first_origin === 'intake' ? (r.carried ? 'transferred' : 'entered') : null,
+      source: r.first_origin === 'trial' ? (r.paid ? 'trial' : 'trial_unpaid') : r.first_origin === 'intake' ? (r.carried ? 'transferred' : 'entered') : null,
     }));
     let visible: Set<string> | null = null;
     if (!all) {

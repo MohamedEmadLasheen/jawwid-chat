@@ -1,12 +1,22 @@
 import type { Pair } from '../teachers/copy'
 
 /** Where a new student came from, as the records say (never guessed). Shared by the board, the entered list and the statistics. */
-export type StudentSource = 'trial' | 'transferred' | 'entered'
+export type StudentSource = 'trial' | 'transferred' | 'trial_unpaid' | 'entered'
 
 export const SRC = {
-  trial: {
+  /** On the trial board: every card there came from a trial lesson, paid or not. */
+  trialAny: {
     label: { en: 'From a trial lesson', ar: 'من حصة تجريبية' },
     hint: { en: 'A trial lesson that succeeded; the family subscribed through Sales.', ar: 'حصة تجريبية نجحت واشترك أهلها عن طريق المبيعات.' },
+  },
+  /** In the statistics: the headline kind. */
+  trial: {
+    label: { en: 'From a trial lesson, paid', ar: 'من حصة تجريبية ودفعوا' },
+    hint: { en: 'A trial lesson that succeeded, subscribed through Sales, and a payment is recorded.', ar: 'حصة تجريبية نجحت واشتركوا عن طريق المبيعات ومسجّل لهم دفع.' },
+  },
+  trial_unpaid: {
+    label: { en: 'From a trial lesson, not paid yet', ar: 'من حصة تجريبية ولم يدفعوا بعد' },
+    hint: { en: 'Subscribed through Sales but no payment is recorded yet. Not in the main number.', ar: 'اشتركوا عن طريق المبيعات ولا يوجد دفع مسجّل. غير محسوبين في الرقم الأساسي.' },
   },
   transferred: {
     label: { en: 'Transferred', ar: 'منقول من النظام القديم' },
@@ -22,4 +32,4 @@ export const SRC = {
   },
 } satisfies Record<string, { label: Pair; hint: Pair }>
 
-export const SOURCE_TONE = { trial: 'ok', transferred: 'info', entered: 'neutral', mixed: 'info' } as const
+export const SOURCE_TONE = { trial: 'ok', trial_unpaid: 'waiting', transferred: 'info', entered: 'neutral', mixed: 'info' } as const

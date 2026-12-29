@@ -4,11 +4,18 @@ import type { Pair } from '../teachers/copy'
 export const ST = {
   title: { en: 'New students', ar: 'الطلاب الجدد' },
   rule: {
-    en: 'A student counts once, in the month they first joined. A renewal or an added subject is not a new student.',
-    ar: 'يُحسب الطالب مرة واحدة، في الشهر الذي انضمّ فيه أول مرة. التجديد أو إضافة مادة لا يجعله طالبًا جديدًا.',
+    en: 'The main number counts students who came from a trial lesson and paid. Transferred students are counted on their own. A student counts once, in the month they first joined.',
+    ar: 'الرقم الأساسي للطلاب اللي جم من حصة تجريبية ودفعوا. المنقولون من النظام القديم رقم لوحدهم. يُحسب الطالب مرة واحدة، في الشهر الذي انضمّ فيه أول مرة.',
   },
   thisMonth: { en: 'This month', ar: 'هذا الشهر' },
   families: { en: 'Families', ar: 'الأسر' },
+  mainTitle: { en: 'New (trial lesson, paid)', ar: 'جدد (حصة تجريبية ودفعوا)' },
+  transferredTitle: { en: 'Transferred', ar: 'منقولون' },
+  apart: { en: 'Not counted above', ar: 'غير محسوبين فوق' },
+  notPaid: { en: 'trial lesson, not paid yet', ar: 'حصة تجريبية ولم يدفعوا بعد' },
+  byHand: { en: 'entered by hand, source not recorded', ar: 'أُدخلوا يدويًا والمصدر غير مسجّل' },
+  apartCol: { en: 'Not counted (students)', ar: 'غير محسوبين (طلاب)' },
+  transferredCol: { en: 'Transferred (families / students)', ar: 'منقولون (أسر / طلاب)' },
   students: { en: 'Students', ar: 'الطلاب' },
   supervisor: { en: 'Supervisor', ar: 'المشرفة' },
   supervisorSearch: { en: 'Type a name to search', ar: 'اكتب الاسم للبحث' },
@@ -45,7 +52,7 @@ export const ST = {
     en: 'Trial lessons are families won through Sales. Transferred are students who already had lessons in the old system. “Entered by hand” were entered with no carried-over package, so the record cannot say which of the two they are.',
     ar: 'الحصص التجريبية أسر دخلت عن طريق المبيعات. المنقولون طلاب كان عندهم حصص في النظام القديم. «المُدخلون يدويًا» أُدخلوا بدون باقة منقولة، فالسجل لا يقول أي النوعين هم.',
   },
-  sourceShort: { en: 'Trial / Transferred / By hand', ar: 'تجريبية / منقول / يدوي' },
+  
   retry: { en: 'Try again', ar: 'حاول مرة أخرى' },
   loadError: { en: 'The statistics could not be loaded.', ar: 'تعذّر تحميل الإحصائيات.' },
 } satisfies Record<string, Pair>

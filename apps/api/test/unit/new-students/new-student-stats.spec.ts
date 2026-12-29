@@ -126,14 +126,16 @@ describe('computeStats', () => {
       L('m1', 'M1', '2026-12-04T10:00:00Z', sup('s1'), 'transferred'),
       L('m2', 'M2', '2026-12-05T10:00:00Z', sup('s2'), 'transferred'),
       L('e1', 'E1', '2026-12-06T10:00:00Z', sup('s2'), 'entered'),
+      L('u1', 'U1', '2026-12-07T10:00:00Z', sup('s2'), 'trial_unpaid'),
       L('x1', 'X1', null),
     ];
     it('splits the two numbers by source, and the parts add up to the total', () => {
       const r = computeStats(mix, base);
-      expect(r.thisMonth).toMatchObject({ families: 4, students: 5 });
+      expect(r.thisMonth).toMatchObject({ families: 5, students: 6 });
       expect(r.thisMonth.by).toEqual({
         trial: { families: 1, students: 2 },
         transferred: { families: 2, students: 2 },
+        trial_unpaid: { families: 1, students: 1 },
         entered: { families: 1, students: 1 },
       });
       expect(r.months.at(-1)!.by.transferred).toEqual({ families: 2, students: 2 });
@@ -157,5 +159,18 @@ describe('computeStats', () => {
       expect(r.thisMonth.by.trial).toEqual({ families: 0, students: 1 });
       expect(r.months.at(-2)!.by.transferred).toEqual({ families: 1, students: 1 });
     });
+  });
+
+  it('the headline (trial and paid) is its own number: the others never add into it', () => {
+    const data = [
+      L('t1', 'T1', '2026-12-03T10:00:00Z', sup('s1'), 'trial'),
+      L('u1', 'U1', '2026-12-04T10:00:00Z', sup('s1'), 'trial_unpaid'),
+      L('m1', 'M1', '2026-12-05T10:00:00Z', sup('s1'), 'transferred'),
+    ];
+    const r = computeStats(data, { ...base, source: 'trial', compareFrom: '2026-11-01', compareTo: '2026-11-30' });
+    expect(r.thisMonth).toMatchObject({ families: 1, students: 1 });
+    expect(r.thisMonth.by.transferred).toEqual({ families: 1, students: 1 });
+    expect(r.thisMonth.by.trial_unpaid).toEqual({ families: 1, students: 1 });
+    expect(r.months.at(-1)!.diff).toEqual({ families: 1, students: 1 });
   });
 });

@@ -17,15 +17,16 @@ import { ACADEMY_ZONE } from '../platform/time-zone';
  * they were loaded, not the day they joined, so they get no date and are
  * reported apart ("no join date") -- never as new in the month they were loaded.
  *
- * WHERE A STUDENT CAME FROM -- read from what is recorded, never guessed:
- *   trial        the first enrolment is origin `trial`: a trial lesson whose outcome Sales recorded as "subscribed",
- *                assigned by Operations (this is the Sales path).
- *   transferred  the first enrolment is origin `intake` (entered by hand, the migration from the old system) AND the
- *                student has a live carried-over package (`learner_subscription.source = 'carried_over'`, PD-42):
- *                a student who already had lessons, moved over with the package they had left.
- *   entered      origin `intake` but no carried-over package. The record cannot say whether this one was moved
- *                from the old system or signed up directly; it is shown apart, not put in either of the others.
- *   (none)       no enrolment at all: loaded before the flow; no source and no join date.
+ * WHERE A STUDENT CAME FROM, and whether they paid -- read from what is recorded, never guessed. Four kinds:
+ *   trial        first enrolment is origin `trial` (a trial lesson Sales recorded as "subscribed", assigned by Operations)
+ *                AND money has arrived for them (the service decides "paid": a recorded, not voided, not fully refunded
+ *                `chat.payment` of the student or of their family). THIS is the headline "new students" number.
+ *   transferred  first enrolment is origin `intake` (entered by hand: the move from the old system) AND the student has a
+ *                live carried-over package (`learner_subscription.source = 'carried_over'`). Counted on its own, beside
+ *                the headline, never added to it.
+ *   trial_unpaid origin `trial` but no payment recorded yet. Shown apart, "not paid yet".
+ *   entered      origin `intake` without a carried-over package: the record cannot say moved or new. Shown apart.
+ *   (none)       no enrolment at all: loaded before the flow; no kind and no join date.
  *
  * A FAMILY is new on the first day any of its students joined. A family that
  * has even one undated (loaded-before) student is an old family: it is counted
@@ -34,7 +35,7 @@ import { ACADEMY_ZONE } from '../platform/time-zone';
  * Days and months are the academy's own (Africa/Cairo).
  */
 
-export const SOURCES = ['trial', 'transferred', 'entered'] as const;
+export const SOURCES = ['trial', 'transferred', 'trial_unpaid', 'entered'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export interface StatLearner {
@@ -176,7 +177,7 @@ export function computeStats(learners: StatLearner[], q: StatsQuery): StatsResul
   };
   const count = (from: string, to: string): Count => ({
     ...basic(from, to, source),
-    by: { trial: basic(from, to, 'trial'), transferred: basic(from, to, 'transferred'), entered: basic(from, to, 'entered') },
+    by: Object.fromEntries(SOURCES.map((k) => [k, basic(from, to, k)])) as Record<Source, Basic>,
   });
 
   const monthBounds = (month: string) => {

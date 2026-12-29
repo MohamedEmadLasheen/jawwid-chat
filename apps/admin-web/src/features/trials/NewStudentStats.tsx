@@ -6,7 +6,7 @@ import type { Pair } from "../teachers/copy";
 import type { NewCount, NewStudentStatsDto } from "./api";
 import { useNewStudentStats } from "./hooks";
 import { ST } from "./newStudentStatsCopy";
-import { SRC, type StudentSource } from "./sourceCopy";
+import { SRC } from "./sourceCopy";
 import {
   monthDay,
   rangeFor,
@@ -51,11 +51,9 @@ export function NewStudentStats() {
     rangeFor("thisMonth", today),
   );
   const [supervisorId, setSupervisorId] = useState("");
-  const [source, setSource] = useState<StudentSource | "all">("all");
   const q = useNewStudentStats({
     ...range,
     ...(supervisorId ? { supervisorId } : {}),
-    ...(source !== "all" ? { source } : {}),
   });
   const monthName = useMemo(() => {
     const f = new Intl.DateTimeFormat(LOCALE_TAG[locale], {
@@ -88,7 +86,11 @@ export function NewStudentStats() {
 
   const d: NewStudentStatsDto | undefined = q.data;
   return (
-    <section className={`sheet nss${q.isPlaceholderData ? ' nss--stale' : ''}`} aria-label={tx(ST.title)} aria-busy={q.isPlaceholderData}>
+    <section
+      className={`sheet nss${q.isPlaceholderData ? " nss--stale" : ""}`}
+      aria-label={tx(ST.title)}
+      aria-busy={q.isPlaceholderData}
+    >
       {q.isLoading && !d && (
         <p className="nss-muted" aria-busy="true">
           …
@@ -116,19 +118,41 @@ export function NewStudentStats() {
             </div>
             <div className="nss-tiles" data-testid="nss-this-month">
               <Figure
-                label={tx(ST.families)}
-                value={number(d.thisMonth.families)}
+                label={`${tx(ST.mainTitle)}: ${tx(ST.families)}`}
+                value={number(d.thisMonth.by.trial.families)}
                 sub={monthName(d.thisMonth.month)}
                 testid="nss-month-families"
               />
               <Figure
-                label={tx(ST.students)}
-                value={number(d.thisMonth.students)}
+                label={`${tx(ST.mainTitle)}: ${tx(ST.students)}`}
+                value={number(d.thisMonth.by.trial.students)}
                 sub={monthName(d.thisMonth.month)}
                 testid="nss-month-students"
               />
+              <Figure
+                label={`${tx(ST.transferredTitle)}: ${tx(ST.families)}`}
+                value={number(d.thisMonth.by.transferred.families)}
+                sub={monthName(d.thisMonth.month)}
+                testid="nss-month-transferred-families"
+              />
+              <Figure
+                label={`${tx(ST.transferredTitle)}: ${tx(ST.students)}`}
+                value={number(d.thisMonth.by.transferred.students)}
+                sub={monthName(d.thisMonth.month)}
+                testid="nss-month-transferred-students"
+              />
             </div>
           </div>
+
+          {(d.thisMonth.by.trial_unpaid.students > 0 ||
+            d.thisMonth.by.entered.students > 0) && (
+            <p className="nss-muted" data-testid="nss-apart">
+              {tx(ST.apart)}: {number(d.thisMonth.by.trial_unpaid.students)}{" "}
+              {tx(ST.notPaid)}
+              {" · "}
+              {number(d.thisMonth.by.entered.students)} {tx(ST.byHand)}
+            </p>
+          )}
 
           <div className="nss-controls">
             <div className="field nss-field">
@@ -149,20 +173,6 @@ export function NewStudentStats() {
                   </option>
                 ))}
               </SearchableSelect>
-            </div>
-            <div className="nss-range" role="group" aria-label={tx(ST.source)}>
-              {(["all", "trial", "transferred", "entered"] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={`nss-chip${source === k ? " nss-chip--on" : ""}`}
-                  aria-pressed={source === k}
-                  title={k === "all" ? undefined : tx(SRC[k].hint)}
-                  onClick={() => setSource(k)}
-                >
-                  {k === "all" ? tx(ST.sourceAll) : tx(SRC[k].label)}
-                </button>
-              ))}
             </div>
             <div className="nss-range" role="group" aria-label={tx(ST.range)}>
               {PRESETS.map((p) => (
@@ -278,7 +288,9 @@ export function NewStudentStats() {
                 </tr>
               </thead>
               <tbody>
-                {(["trial", "transferred", "entered"] as const).map((k) => {
+                {(
+                  ["trial", "transferred", "trial_unpaid", "entered"] as const
+                ).map((k) => {
                   const cur = d.period.current.by[k];
                   const prev = d.period.previous.by[k];
                   return (
@@ -286,11 +298,15 @@ export function NewStudentStats() {
                       <th scope="row">{tx(SRC[k].label)}</th>
                       <td className="nss-num">
                         {number(cur.families)}{" "}
-                        <small className="nss-vs"><Delta n={cur.families - prev.families} /></small>
+                        <small className="nss-vs">
+                          <Delta n={cur.families - prev.families} />
+                        </small>
                       </td>
                       <td className="nss-num">
                         {number(cur.students)}{" "}
-                        <small className="nss-vs"><Delta n={cur.students - prev.students} /></small>
+                        <small className="nss-vs">
+                          <Delta n={cur.students - prev.students} />
+                        </small>
                       </td>
                     </tr>
                   );
@@ -343,29 +359,52 @@ export function NewStudentStats() {
             <table className="table nss-table" data-testid="nss-months">
               <thead>
                 <tr>
-                  <th scope="col" className="nss-wrap">{tx(ST.month)}</th>
+                  <th scope="col" className="nss-wrap">
+                    {tx(ST.month)}
+                  </th>
                   <th scope="col" className="nss-num">
                     {tx(ST.families)}
                   </th>
                   <th scope="col" className="nss-num">
                     {tx(ST.students)}
                   </th>
-                  <th scope="col" className="nss-num nss-wrap">{tx(ST.sourceShort)}</th>
-                  <th scope="col" className="nss-num nss-wrap">{tx(ST.diffFamilies)}</th>
-                  <th scope="col" className="nss-num nss-wrap">{tx(ST.diffStudents)}</th>
+                  <th scope="col" className="nss-num nss-wrap">
+                    {tx(ST.diffFamilies)}
+                  </th>
+                  <th scope="col" className="nss-num nss-wrap">
+                    {tx(ST.diffStudents)}
+                  </th>
+                  <th scope="col" className="nss-num nss-wrap">
+                    {tx(ST.transferredCol)}
+                  </th>
+                  <th scope="col" className="nss-num nss-wrap">
+                    {tx(ST.apartCol)}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {[...d.months].reverse().map((m) => (
                   <tr key={m.month}>
-                    <th scope="row" className="nss-wrap">{monthName(m.month)}</th>
-                    <td className="nss-num">{number(m.families)}</td>
-                    <td className="nss-num">{number(m.students)}</td>
-                    <td className="nss-num" dir="ltr">
-                      {number(m.by.trial.students)} / {number(m.by.transferred.students)} / {number(m.by.entered.students)}
+                    <th scope="row" className="nss-wrap">
+                      {monthName(m.month)}
+                    </th>
+                    <td className="nss-num">{number(m.by.trial.families)}</td>
+                    <td className="nss-num">{number(m.by.trial.students)}</td>
+                    <td className="nss-num">
+                      <Delta n={m.diff.families} />
                     </td>
-                    <td className="nss-num"><Delta n={m.diff.families} /></td>
-                    <td className="nss-num"><Delta n={m.diff.students} /></td>
+                    <td className="nss-num">
+                      <Delta n={m.diff.students} />
+                    </td>
+                    <td className="nss-num" dir="ltr">
+                      {number(m.by.transferred.families)} /{" "}
+                      {number(m.by.transferred.students)}
+                    </td>
+                    <td className="nss-num">
+                      {number(
+                        m.by.trial_unpaid.students + m.by.entered.students,
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -434,7 +473,14 @@ function Chart({
   monthName: (m: string) => string;
 }) {
   const { locale, number } = useI18n();
-  const top = Math.max(1, ...d.months.flatMap((m) => [m.families, m.students]));
+  const top = Math.max(
+    1,
+    ...d.months.flatMap((m) => [
+      m.by.trial.families,
+      m.by.trial.students,
+      m.by.transferred.students,
+    ]),
+  );
   const short = (m: string) =>
     new Intl.DateTimeFormat(LOCALE_TAG[locale], {
       month: "short",
@@ -450,11 +496,21 @@ function Chart({
       <div className="nss-legend" aria-hidden="true">
         <span>
           <i className="nss-dot nss-dot--f" />
-          {locale === "ar" ? ST.families.ar : ST.families.en}
+          {locale === "ar"
+            ? `${ST.mainTitle.ar}: ${ST.families.ar}`
+            : `${ST.mainTitle.en}: ${ST.families.en}`}
         </span>
         <span>
           <i className="nss-dot nss-dot--s" />
-          {locale === "ar" ? ST.students.ar : ST.students.en}
+          {locale === "ar"
+            ? `${ST.mainTitle.ar}: ${ST.students.ar}`
+            : `${ST.mainTitle.en}: ${ST.students.en}`}
+        </span>
+        <span>
+          <i className="nss-dot nss-dot--t" />
+          {locale === "ar"
+            ? `${ST.transferredTitle.ar}: ${ST.students.ar}`
+            : `${ST.transferredTitle.en}: ${ST.students.en}`}
         </span>
       </div>
       <div className="nss-bars" aria-hidden="true">
@@ -462,21 +518,24 @@ function Chart({
           <div
             key={m.month}
             className="nss-col"
-            title={`${monthName(m.month)}: ${m.families} / ${m.students}`}
+            title={`${monthName(m.month)}: ${m.by.trial.families} / ${m.by.trial.students} / ${m.by.transferred.students}`}
           >
             <div className="nss-pair">
-              <span
-                className="nss-bar nss-bar--f"
-                style={{ height: `${(m.families / top) * 100}%` }}
-              >
-                <b>{m.families > 0 ? number(m.families) : ""}</b>
-              </span>
-              <span
-                className="nss-bar nss-bar--s"
-                style={{ height: `${(m.students / top) * 100}%` }}
-              >
-                <b>{m.students > 0 ? number(m.students) : ""}</b>
-              </span>
+              {(
+                [
+                  ["f", m.by.trial.families],
+                  ["s", m.by.trial.students],
+                  ["t", m.by.transferred.students],
+                ] as const
+              ).map(([k, v]) => (
+                <span
+                  key={k}
+                  className={`nss-bar nss-bar--${k}`}
+                  style={{ height: `${(v / top) * 100}%` }}
+                >
+                  <b>{v > 0 ? number(v) : ""}</b>
+                </span>
+              ))}
             </div>
             <span className="nss-mlabel">{short(m.month)}</span>
           </div>

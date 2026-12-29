@@ -24,7 +24,7 @@ const enrolment = new NewStudentEnrolmentService(
 
 jest.setTimeout(120_000);
 
-const PERIOD = { from: '2026-12-01', to: '2026-12-31', compareFrom: '2026-11-01', compareTo: '2026-11-30' };
+const PERIOD = { source: 'all', from: '2026-12-01', to: '2026-12-31', compareFrom: '2026-11-01', compareTo: '2026-11-30' };
 let s: Scenario;
 
 /** An enrolment written as data (the triggers that check who entered what are not under test here). */
@@ -71,7 +71,7 @@ describe('stats', () => {
   it('counts a family and its two students in the month of the first enrolment; a later add is a student, not a family', async () => {
     await enrolAt('2026-11-20T10:00:00Z', [s.learnerId]);
     await enrolAt('2026-12-10T10:00:00Z', [s.secondLearnerId], 'added_children');
-    const nov = await enrolment.stats(s.managerId, { from: '2026-11-01', to: '2026-11-30' });
+    const nov = await enrolment.stats(s.managerId, { source: 'all', from: '2026-11-01', to: '2026-11-30' });
     expect(nov.period.current).toEqual({ families: 1, students: 1 });
     const dec = await enrolment.stats(s.managerId, PERIOD);
     expect(dec.period.current).toEqual({ families: 0, students: 1 });
@@ -117,12 +117,29 @@ describe('stats', () => {
         s.familyId, s.parentId, [s.secondLearnerId], s.ownerId,
       ),
     ]);
+    // The trial child has no payment yet: not paid, so apart from the headline.
+    const before = await enrolment.stats(s.managerId, PERIOD);
+    expect(before.period.current.by.trial.students).toBe(0);
+    expect(before.period.current.by.trial_unpaid.students).toBe(1);
+    // Money arrives (a payment of the child): now the headline.
+    await g.prisma.$executeRawUnsafe(
+      `insert into chat.payment (organization_id, family_id, learner_id, method, amount_minor, currency, paid_on)
+       values (chat.default_organization_id(), $1::uuid, $2::uuid, 'cash', 10000, 'EGP', '2026-12-13')`,
+      s.familyId, s.secondLearnerId,
+    );
     const r = await enrolment.stats(s.managerId, PERIOD);
     expect(r.period.current.by.transferred.students).toBe(1);
     expect(r.period.current.by.trial.students).toBe(1);
     expect(r.period.current.by.entered.students).toBe(0);
-    const only = await enrolment.stats(s.managerId, { ...PERIOD, source: 'trial' });
-    expect(only.period.current.students).toBe(1);
+    // Asked for nothing, the answer is the headline alone: trial and paid.
+    const { source: _all, ...noSource } = PERIOD;
+    const headline = await enrolment.stats(s.managerId, noSource);
+    expect(headline.scope.source).toBe('trial');
+    expect(headline.period.current.students).toBe(1);
+    // A voided payment is not money: the child goes back to "not paid yet".
+    await g.prisma.$executeRawUnsafe(`update chat.payment set voided_at = now(), void_reason = 'test' where learner_id = $1::uuid`, s.secondLearnerId);
+    const voided = await enrolment.stats(s.managerId, PERIOD);
+    expect(voided.period.current.by.trial_unpaid.students).toBe(1);
     expect(await refused(enrolment.stats(s.managerId, { source: 'bogus' }))).toBe(CommErrorCode.VALIDATION);
   });
 });

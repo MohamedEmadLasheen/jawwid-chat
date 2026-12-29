@@ -9,29 +9,31 @@ import type { NewStudentStatsDto } from './api'
 /** New-student statistics block. Synthetic people only; the clock is fixed to 29 Dec 2026 (Cairo). */
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-const by = (t: number, m: number, e: number, tf = t, mf = m, ef = e) => ({
+/** trial&paid, transferred, entered by hand, trial not paid yet -- students, then families (default: one family each). */
+const by = (t: number, m: number, e: number, tf = t, mf = m, ef = e, u = 0) => ({
   trial: { families: tf, students: t },
   transferred: { families: mf, students: m },
   entered: { families: ef, students: e },
+  trial_unpaid: { families: u, students: u },
 })
 const months = Array.from({ length: 12 }, (_, i) => ({
   month: `2026-${String(i + 1).padStart(2, '0')}`,
-  families: i === 11 ? 48 : i === 10 ? 3 : 0,
-  students: i === 11 ? 51 : i === 10 ? 4 : 0,
-  by: i === 11 ? by(2, 48, 1, 1, 46, 1) : i === 10 ? by(1, 3, 0) : by(0, 0, 0),
-  diff: { families: i === 11 ? 45 : i === 10 ? 3 : 0, students: i === 11 ? 47 : i === 10 ? 4 : 0 },
+  families: i === 11 ? 1 : i === 10 ? 1 : 0,
+  students: i === 11 ? 2 : i === 10 ? 1 : 0,
+  by: i === 11 ? by(2, 48, 1, 1, 46, 1, 3) : i === 10 ? by(1, 3, 0) : by(0, 0, 0),
+  diff: { families: i === 11 ? 0 : i === 10 ? 1 : 0, students: i === 11 ? 1 : i === 10 ? 1 : 0 },
 }))
 const BASE: NewStudentStatsDto = {
   zone: 'Africa/Cairo',
   today: '2026-12-29',
   scope: { supervisorId: null, source: null },
-  thisMonth: { month: '2026-12', families: 48, students: 51, by: by(2, 48, 1, 1, 46, 1) },
+  thisMonth: { month: '2026-12', families: 1, students: 2, by: by(2, 48, 1, 1, 46, 1, 3) },
   period: {
     from: '2026-12-01',
     to: '2026-12-29',
-    current: { families: 48, students: 51, by: by(2, 48, 1, 1, 46, 1) },
-    previous: { from: '2026-11-01', to: '2026-11-29', families: 3, students: 4, by: by(1, 3, 0) },
-    diff: { families: 45, students: 47 },
+    current: { families: 1, students: 2, by: by(2, 48, 1, 1, 46, 1, 3) },
+    previous: { from: '2026-11-01', to: '2026-11-29', families: 1, students: 1, by: by(1, 3, 0) },
+    diff: { families: 0, students: 1 },
   },
   months,
   people: [],
@@ -75,8 +77,13 @@ const render = (locale: 'en' | 'ar' = 'en') => renderWithProviders(<NewStudentSt
 describe('New-student statistics', () => {
   it('shows this month\'s families and students side by side, and asks for this month so far by default', async () => {
     render()
-    expect(await screen.findByTestId('nss-month-families')).toHaveTextContent('48')
-    expect(screen.getByTestId('nss-month-students')).toHaveTextContent('51')
+    // The main number is the trial-and-paid students; the transferred have their own number beside it.
+    expect(await screen.findByTestId('nss-month-families')).toHaveTextContent('1')
+    expect(screen.getByTestId('nss-month-students')).toHaveTextContent('2')
+    expect(screen.getByTestId('nss-month-transferred-families')).toHaveTextContent('46')
+    expect(screen.getByTestId('nss-month-transferred-students')).toHaveTextContent('48')
+    // Not paid yet and entered-by-hand students are shown apart, not added to either.
+    expect(screen.getByTestId('nss-apart')).toHaveTextContent(/3 trial lesson, not paid yet.*1 entered by hand/)
     expect(calls[0]).toContain('from=2026-12-01')
     expect(calls[0]).toContain('to=2026-12-29')
     expect(calls[0]).toContain('compareFrom=2026-11-01')
@@ -88,9 +95,9 @@ describe('New-student statistics', () => {
     render()
     const table = await screen.findByTestId('nss-compare')
     const rows = within(table).getAllByRole('row')
-    expect(rows[1]).toHaveTextContent(/This period.*48.*51/)
-    expect(rows[2]).toHaveTextContent(/Previous period.*3.*4/)
-    expect(rows[3]).toHaveTextContent(/Difference.*\+45.*\+47/)
+    expect(rows[1]).toHaveTextContent(/This period.*1.*2/)
+    expect(rows[2]).toHaveTextContent(/Previous period.*1.*1/)
+    expect(rows[3]).toHaveTextContent(/Difference.*0.*\+1/)
   })
 
   it('a quick choice asks for its own period and previous month', async () => {
@@ -110,7 +117,7 @@ describe('New-student statistics', () => {
         ? {
             ...BASE,
             scope: { supervisorId: 'sup-1', source: null },
-            thisMonth: { month: '2026-12', families: 1, students: 2, by: by(0, 2, 0) },
+            thisMonth: { month: '2026-12', families: 1, students: 2, by: by(2, 0, 0, 1, 0, 0) },
             people: [
               { learnerId: 'l1', name: 'Child Alpha', familyId: 'f1', familyName: 'Family Alpha', joinedOn: '2026-12-03', source: 'transferred' as const },
               { learnerId: 'l2', name: 'Child Beta', familyId: 'f1', familyName: 'Family Alpha', joinedOn: '2026-12-03', source: 'transferred' as const },
@@ -136,8 +143,9 @@ describe('New-student statistics', () => {
     const table = await screen.findByTestId('nss-months')
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(13)
-    expect(rows[1]).toHaveTextContent(/December 2026.*48.*51.*\+45.*\+47/)
-    expect(rows[2]).toHaveTextContent(/November 2026.*3.*4.*\+3.*\+4/)
+    // main families/students, their change, transferred (families / students), and the ones not counted (3 unpaid + 1 by hand)
+    expect(rows[1]).toHaveTextContent(/December 2026.*1.*2.*0.*\+1.*46 \/ 48.*4/)
+    expect(rows[2]).toHaveTextContent(/November 2026.*1.*1.*\+1.*\+1/)
     expect(screen.getByTestId('nss-chart')).toHaveAttribute('role', 'img')
     expect(document.querySelectorAll('.nss-col')).toHaveLength(12)
   })
@@ -155,7 +163,7 @@ describe('New-student statistics', () => {
   it('reads in Arabic, right to left, with the same numbers', async () => {
     render('ar')
     expect((await screen.findAllByText('الأسر')).length).toBeGreaterThan(0)
-    expect(screen.getByTestId('nss-month-families')).toHaveTextContent('48')
+    expect(screen.getByTestId('nss-month-transferred-students')).toHaveTextContent('48')
     expect(screen.getByRole('button', { name: 'الشهر الماضي' })).toBeInTheDocument()
     expect(document.documentElement.dir).toBe('rtl')
   })
@@ -166,24 +174,19 @@ describe('New-student statistics', () => {
     expect(await screen.findByText('The statistics could not be loaded.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
-  it('splits by where the student came from: trial lesson, transferred, entered by hand (source not recorded)', async () => {
+  it('splits by kind: trial and paid (the main number), transferred, trial not paid yet, entered by hand', async () => {
     render()
     const t = await screen.findByTestId('nss-by-source')
     const rows = within(t).getAllByRole('row')
-    expect(rows[1]).toHaveTextContent(/From a trial lesson.*1.*0.*2.*\+1/)
+    expect(rows[1]).toHaveTextContent(/From a trial lesson, paid.*1.*0.*2.*\+1/)
     expect(rows[2]).toHaveTextContent(/Transferred.*46.*48/)
-    expect(rows[3]).toHaveTextContent(/Entered by hand, source not recorded.*1.*1/)
-    // The month table carries the same split for every month.
-    expect(within(screen.getByTestId('nss-months')).getAllByRole('row')[1]).toHaveTextContent('2 / 48 / 1')
+    expect(rows[3]).toHaveTextContent(/From a trial lesson, not paid yet.*3.*3/)
+    expect(rows[4]).toHaveTextContent(/Entered by hand, source not recorded.*1.*1/)
   })
 
-  it('a source chip narrows everything to that source and asks the server for it', async () => {
+  it('never asks for a source: the server answers the main number by default', async () => {
     render()
     await screen.findByTestId('nss-by-source')
-    await userEvent.click(screen.getByRole('button', { name: 'Transferred' }))
-    await waitFor(() => expect(calls.at(-1)).toContain('source=transferred'))
-    expect(screen.getByRole('button', { name: 'Transferred' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'All sources' }))
-    await waitFor(() => expect(calls.at(-1)).not.toContain('source='))
+    expect(calls.every((c) => !c.includes('source='))).toBe(true)
   })
 });
