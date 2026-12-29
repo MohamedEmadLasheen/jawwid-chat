@@ -22,7 +22,7 @@ export function formatInterview(at: string, timeZone: string): { day: string; ti
   return {
     day: new Intl.DateTimeFormat('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz }).format(d),
     time: new Intl.DateTimeFormat('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(d),
-    zone: new Intl.DateTimeFormat('ar-u-nu-latn', { timeZone: tz, timeZoneName: 'long' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? tz,
+    zone: tz === 'Africa/Cairo' || tz === 'Egypt' ? 'بتوقيت القاهرة' : (new Intl.DateTimeFormat('ar-u-nu-latn', { timeZone: tz, timeZoneName: 'long' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? tz),
   }
 }
 

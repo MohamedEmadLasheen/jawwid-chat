@@ -153,6 +153,9 @@ export async function ensureHiringDefaults(prisma: PrismaService, org: string): 
     for (const r of HIRING_RENAMES_V3.departments) {
       await tx.$executeRaw`UPDATE chat.hiring_department SET label_ar = ${r.to} WHERE organization_id = ${org}::uuid AND key = ${r.key} AND label_ar = ${r.from}`;
     }
+    for (const r of HIRING_RENAMES_V3.questions) {
+      await tx.$executeRaw`UPDATE chat.teacher_application_question SET help_ar = ${r.to} WHERE organization_id = ${org}::uuid AND audience <> 'teacher' AND key = ${r.key} AND help_ar = ${r.from}`;
+    }
     for (const r of HIRING_RENAMES_V3.texts) {
       await tx.$executeRaw`UPDATE chat.teacher_application_text SET body_ar = ${r.to} WHERE organization_id = ${org}::uuid AND key = ${r.key} AND body_ar = ${r.from}`;
     }

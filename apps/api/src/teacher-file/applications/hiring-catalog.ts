@@ -93,7 +93,7 @@ export const HIRING_QUESTIONS: readonly HiringQuestionSeed[] = [
   q('staff', 3, 40, 'ai_example', 'files', 'مثال حقيقي استخدمت فيه الذكاء الاصطناعي', 'صورة أو ملف أو رابط', true, { condition: { key: 'ai_use', equals: true } }),
   q('staff', 3, 50, 'voice', 'audio', 'سجّل صوتك وأنت تعرّف بنفسك', 'تسجيل قصير من الموبايل، أو ارفع ملفًا صوتيًا', true),
   q('staff', 3, 60, 'video', 'video', 'فيديو قصير تعرّف فيه بنفسك (يفضّل)', 'اختياري، لكنه يساعدنا كثيرًا. ارفع الفيديو أو ضع رابطه', false),
-  q('staff', 4, 10, 'availability', 'textarea', 'الأوقات المتاحة لك', 'اذكر الأيام والساعات، وبتوقيت أي دولة', true),
+  q('staff', 4, 10, 'availability', 'textarea', 'الأوقات المتاحة لك', 'اذكر الأيام والساعات بتوقيت القاهرة', true),
   q('staff', 4, 20, 'salary', 'text', 'الراتب المتوقع', 'اكتب المبلغ والعملة', true),
   q('staff', 4, 30, 'start_date', 'text', 'متى تستطيع البدء؟', null, true),
 ];
@@ -159,7 +159,7 @@ export const HIRING_TEXT_SEEDS: Readonly<Record<string, string | null>> = {
 };
 
 /** Bump when a slot above is filled, so organizations seeded earlier pick the new text up (insert-if-missing, never overwrite). */
-export const HIRING_SEED_VERSION = 3;
+export const HIRING_SEED_VERSION = 4;
 
 /**
  * v3 (2026-12-29): the jobs and departments carry the names the system already uses. Applied once per organization and ONLY to a
@@ -186,6 +186,8 @@ export const HIRING_RENAMES_V3 = {
     { key: 'follow', from: 'المتابعة', to: 'التشغيل' },
     { key: 'marketing', from: 'الماركتينج', to: 'التسويق' },
   ],
+  /** v4: times in the forms are Cairo time (owner, 2026-12-29). Only a question that still has the old help line. */
+  questions: [{ key: 'availability', from: 'اذكر الأيام والساعات، وبتوقيت أي دولة', to: 'اذكر الأيام والساعات بتوقيت القاهرة' }],
   /** The first interview no longer carries the task (the practical-task stage does): its saved text, if still the old seed. */
   texts: [
     {

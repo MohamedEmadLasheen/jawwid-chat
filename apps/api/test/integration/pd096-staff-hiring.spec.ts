@@ -100,7 +100,7 @@ const oldToken = () => issueApplyToken(Date.now() - 60_000);
 let seq = 0;
 const mail = (l: string) => `${l}-${++seq}@${DOMAIN}`;
 const goodAnswers = (over: Record<string, unknown> = {}) => ({
-  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'quran',
+  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
   qualification: 'بكالوريوس تربية', experience_years: 4, taught_children: true, taught_online: false, dialect: 'khaliji',
   video: { uploadIds: [], links: ['https://youtu.be/example'] }, work_type: 'part_time', availability: 'مساءً بتوقيت القاهرة', ...over,
 });
@@ -483,5 +483,60 @@ describe('6. the teacher circle', () => {
     expect((await http(manager(), 'POST', `/teacher-applications/${id}/stage`, { to: 'probation' })).status).toBe(201);
     // hiring people never appear in the teachers list and the other way round
     expect(((await http(manager(), 'GET', '/teacher-applications')).json.items as any[]).every((x) => x.circle !== 'hiring')).toBe(true);
+  });
+});
+
+describe('7. the teachers’ form and Cairo time (2026-12-29)', () => {
+  it('the new questions are on the form; age, experience and video are required; the recitation is voice, required, Quran only', async () => {
+    const f = (await http(null, 'GET', '/apply/form')).json;
+    const by: Record<string, any> = Object.fromEntries((f.questions as any[]).map((q) => [q.key, q]));
+    expect(by.laptop).toMatchObject({ kind: 'yesno', required: true });
+    expect(by.gulf_experience_years).toMatchObject({ kind: 'number', required: true });
+    expect(by.interactive_tools.label).toBe('الأدوات التفاعلية الحديثة التي يستخدمها المعلم في السيشن أو في الحصة');
+    for (const k of ['age', 'experience_years', 'video']) expect([k, by[k].required]).toEqual([k, true]);
+    expect(by.quran_voice).toMatchObject({ kind: 'audio', required: true, condition: { key: 'subject', equals: 'quran' } });
+    expect(by.quran_voice.help).toBe('تسجيل صوتي لسورة هود من بداية قوله تعالى وقال اركبوا فيها بسم الله مجريها ومرساها إلى نهاية الوجه');
+    expect(by.availability.help).toContain('بتوقيت القاهرة');
+  });
+  it('a missing laptop answer, years with Gulf students, tools, age or video is refused; zero years is fine (no minimum yet)', async () => {
+    for (const k of ['laptop', 'gulf_experience_years', 'interactive_tools', 'age', 'video', 'experience_years']) {
+      const a: Record<string, unknown> = goodAnswers();
+      delete a[k];
+      expect([k, (await http(null, 'POST', '/apply', { formToken: oldToken(), website: '', answers: a })).status]).toEqual([k, 400]);
+    }
+    expect((await apply({ experience_years: 0, gulf_experience_years: 0 })).status).toBe(200);
+  });
+  it('a Quran teacher must record the recitation; another subject is not asked for it', async () => {
+    const token = oldToken();
+    const noVoice = await http(null, 'POST', '/apply', { formToken: token, website: '', answers: goodAnswers({ subject: 'quran' }) });
+    expect(noVoice.status).toBe(400);
+    const up = await http(null, 'POST', '/apply/uploads', { formToken: token, questionKey: 'quran_voice', mimeType: 'audio/mpeg', byteSize: MP3.length, fileName: 'hud.mp3' });
+    expect(up.status).toBe(200);
+    objects.set(new URL(up.json.uploadUrl).pathname.slice(1), { bytes: MP3, mime: 'audio/mpeg' });
+    expect((await http(null, 'POST', `/apply/uploads/${up.json.uploadId}/complete`, { formToken: token })).status).toBe(200);
+    const ok = await http(null, 'POST', '/apply', { formToken: token, website: '', answers: goodAnswers({ subject: 'quran', quran_voice: { uploadIds: [up.json.uploadId], links: [] } }) });
+    expect(ok.status).toBe(200);
+    expect((await apply({ subject: 'math' })).status).toBe(200);
+  });
+  it('an application already stored without these answers still opens', async () => {
+    const r = await apply({ subject: 'english' });
+    const id = await idOf(r.json.trackingToken);
+    await g.prisma.$executeRawUnsafe(`ALTER TABLE chat.teacher_application DISABLE TRIGGER USER`);
+    try {
+      await g.prisma.$executeRaw`UPDATE chat.teacher_application SET answers = '[]'::jsonb WHERE id = ${id}::uuid`;
+    } finally {
+      await g.prisma.$executeRawUnsafe(`ALTER TABLE chat.teacher_application ENABLE TRIGGER USER`);
+    }
+    expect((await http(manager(), 'GET', `/teacher-applications/${id}`)).status).toBe(200);
+    expect((await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).status).toBe(200);
+  });
+  it('the interview time is Cairo time: "بتوقيت القاهرة", never the system’s "شرق أوروبا"', async () => {
+    const r = await applyJob('follow-supervisor');
+    const sid = await idOf(r.json.trackingToken);
+    await http(owner(), 'POST', hire(`/${sid}/stage`), { to: 'first_interview', interviewAt: new Date(Date.now() + 48 * 3_600_000).toISOString(), timeZone: 'Africa/Cairo', taskDueAt: future() });
+    const page = (await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).json;
+    expect(page.message.body).toContain('بتوقيت القاهرة');
+    expect(page.message.body).not.toContain('شرق أوروبا');
+    expect(JSON.stringify(page)).not.toContain('شرق أوروبا');
   });
 });

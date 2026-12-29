@@ -146,7 +146,7 @@ export function QuestionField({ q, value, error, limits, onChange, onFiles, onRe
       ) : (
         <label className="ap-label" htmlFor={id} id={`${id}-l`}>{labelNode}</label>
       )}
-      {q.help && <p className="ap-help" id={helpId}>{q.help}</p>}
+      {q.help && <p className={q.kind === 'audio' ? 'ap-help ap-help--read' : 'ap-help'} id={helpId}>{q.help}</p>}
       {control}
       {error && <p className="ap-error" id={errId} role="alert">{error}</p>}
     </div>

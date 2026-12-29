@@ -30,6 +30,8 @@ describe('PD-96 hiring seeds', () => {
     expect(a).toContain('تسلمها قبل السبت 8 م');
     const fi = renderStageMessage({ stage: 'first_interview', name: 'كريم محمود', texts: t, prefix: 'hire.', interviewAt: new Date('2027-01-03T18:00:00Z'), timeZone: 'Africa/Cairo' });
     expect(fi).toContain('سعدنا بإجابتك على المهمة');
+    expect(fi).toContain('بتوقيت القاهرة');
+    expect(fi).not.toContain('شرق أوروبا');
     const r = renderStageMessage({ stage: 'rejected', name: 'كريم', texts: t, prefix: 'hire.', visibleReason: 'الخبرة' });
     expect(r.endsWith('ملاحظة قد تفيدك: الخبرة.')).toBe(true);
     expect(renderStageMessage({ stage: 'rejected', name: 'كريم', texts: t, prefix: 'hire.' }).includes('ملاحظة')).toBe(false);
