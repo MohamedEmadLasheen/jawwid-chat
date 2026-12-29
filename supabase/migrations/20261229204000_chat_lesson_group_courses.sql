@@ -410,3 +410,48 @@ begin
   return v_count;
 end;
 $$;
+
+-- 6. The group chat admits the teacher of any subject of the group (the guard of 20261228200002 named only the first).
+create or replace function chat.guard_class_group_member()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_conv  record;
+  v_group record;
+begin
+  if new.left_at is not null then
+    return new;
+  end if;
+  select id, type, organization_id, lesson_group_id into v_conv from chat.conversation where id = new.conversation_id;
+  -- Only a chat that belongs to a lesson group is guarded here; a class_group without one keeps its older rules (BR-1).
+  if v_conv.type is distinct from 'class_group' or v_conv.lesson_group_id is null then
+    return new;
+  end if;
+  select id, teacher_id into v_group from chat.lesson_group where id = v_conv.lesson_group_id;
+  if new.actor_kind = 'contact' then
+    if new.member_role <> 'parent' or not exists (
+         select 1
+           from chat.contact ct
+           join chat.learner l on l.family_id = ct.family_id and l.purged_at is null
+           join chat.lesson_group_member gm on gm.learner_id = l.id and gm.group_id = v_group.id and gm.left_on is null
+          where ct.id = new.actor_id and ct.organization_id = v_conv.organization_id) then
+      raise exception 'a group chat admits only a parent of a family with a live student in the group'
+        using errcode = 'check_violation';
+    end if;
+  elsif new.actor_kind = 'teacher' then
+    -- PD-94 (courses): the teacher of ANY live subject of the group (its first subject's, or an extra subject's) is a member.
+    if new.member_role <> 'teacher' or not (new.actor_id = v_group.teacher_id or exists (
+         select 1 from chat.lesson_group_subject x where x.group_id = v_group.id and x.removed_at is null and x.teacher_id = new.actor_id)) then
+      raise exception 'a group chat admits only the group''s own teacher' using errcode = 'check_violation';
+    end if;
+  elsif new.actor_kind = 'staff' then
+    if new.member_role not in ('admin', 'observer') or not exists (
+         select 1 from chat.staff s
+          where s.id = new.actor_id and s.organization_id = v_conv.organization_id and s.is_active and s.left_at is null) then
+      raise exception 'a group chat admits only active staff of its organization' using errcode = 'check_violation';
+    end if;
+  end if;
+  return new;
+end;
+$$;

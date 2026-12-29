@@ -336,3 +336,28 @@ describe('one teacher, several subjects; a fixed substitute per subject', () => 
     expect(d.subjects![0]!.substitute).toBeNull();
   });
 });
+
+describe('the group chat admits the teacher of every subject', () => {
+  async function member(teacherId: string): Promise<string> {
+    const [c] = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
+      `select id::text from chat.conversation where lesson_group_id = $1::uuid and archived_at is null`, groupId);
+    let convId = c?.id;
+    if (!convId) {
+      convId = (await prisma.$queryRawUnsafe<Array<{ id: string }>>(
+        `insert into chat.conversation (type, lesson_group_id) values ('class_group', $1::uuid) returning id::text`, groupId))[0]!.id;
+    }
+    try {
+      await prisma.$executeRawUnsafe(`insert into chat.conversation_member (conversation_id, actor_id, actor_kind, member_role) values ($1::uuid, $2::uuid, 'teacher', 'teacher')`, convId, teacherId);
+      return 'ok';
+    } catch (e) { return (e as Error).message.includes('admits only the group') ? 'refused' : `other:${(e as Error).message}`; }
+  }
+  it('the first subject\'s teacher and an extra subject\'s teacher are admitted; a teacher of no subject is refused', async () => {
+    expect(await member(t1)).toBe('ok');
+    expect(await member(t2)).toBe('ok');
+    expect(await member(s.unrelatedTeacherId)).toBe('refused');
+  });
+  it('once the subject is removed its teacher is refused again', async () => {
+    await prisma.$executeRawUnsafe(`update chat.lesson_group_subject set removed_at = now() where id = $1::uuid`, subjectId);
+    expect(await member(t2)).toBe('refused');
+  });
+});

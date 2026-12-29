@@ -332,6 +332,49 @@ begin
 end;
 $$;
 
+-- the original chat-member guard
+create or replace function chat.guard_class_group_member()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_conv  record;
+  v_group record;
+begin
+  if new.left_at is not null then
+    return new;
+  end if;
+  select id, type, organization_id, lesson_group_id into v_conv from chat.conversation where id = new.conversation_id;
+  -- Only a chat that belongs to a lesson group is guarded here; a class_group without one keeps its older rules (BR-1).
+  if v_conv.type is distinct from 'class_group' or v_conv.lesson_group_id is null then
+    return new;
+  end if;
+  select id, teacher_id into v_group from chat.lesson_group where id = v_conv.lesson_group_id;
+  if new.actor_kind = 'contact' then
+    if new.member_role <> 'parent' or not exists (
+         select 1
+           from chat.contact ct
+           join chat.learner l on l.family_id = ct.family_id and l.purged_at is null
+           join chat.lesson_group_member gm on gm.learner_id = l.id and gm.group_id = v_group.id and gm.left_on is null
+          where ct.id = new.actor_id and ct.organization_id = v_conv.organization_id) then
+      raise exception 'a group chat admits only a parent of a family with a live student in the group'
+        using errcode = 'check_violation';
+    end if;
+  elsif new.actor_kind = 'teacher' then
+    if new.member_role <> 'teacher' or new.actor_id <> v_group.teacher_id then
+      raise exception 'a group chat admits only the group''s own teacher' using errcode = 'check_violation';
+    end if;
+  elsif new.actor_kind = 'staff' then
+    if new.member_role not in ('admin', 'observer') or not exists (
+         select 1 from chat.staff s
+          where s.id = new.actor_id and s.organization_id = v_conv.organization_id and s.is_active and s.left_at is null) then
+      raise exception 'a group chat admits only active staff of its organization' using errcode = 'check_violation';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
 drop function if exists chat.group_lesson_teacher_ok(uuid, uuid, uuid);
 drop function if exists chat.lesson_group_supervisor_ids(uuid);
 alter table chat.lesson_group_pay drop column if exists teacher_id;
