@@ -247,6 +247,8 @@ model Conversation {
   departmentId   String? @map("department_id") @db.Uuid
   /// PD-94: the lesson group a class_group chat belongs to (20261228200002 owns the DDL).
   lessonGroupId  String? @map("lesson_group_id") @db.Uuid
+  /// PD-97: the added subject whose own student group this is (case A); null = the student's (primary) chat.
+  subjectId      String? @map("subject_id") @db.Uuid
 
   state String @default("open")
 
@@ -1571,6 +1573,8 @@ model Lesson {
   groupId              String?        @map("group_id") @db.Uuid
   group                LessonGroup?   @relation(fields: [groupId], references: [id])
   groupSlotId          String?        @map("group_slot_id") @db.Uuid
+  /// PD-97: the added subject this lesson belongs to; null = the student's primary subject. Never changes.
+  subjectId            String?        @map("subject_id") @db.Uuid
   attendance           LessonAttendance[]
   substitutes          LessonSubstitute[]
   /// PD-31: the lesson this one replaces after a move (that row is rescheduled). Insert only.
@@ -1925,6 +1929,8 @@ model LearnerScheduleSlot {
   validTo         DateTime? @map("valid_to") @db.Date
   createdBy       String    @map("created_by") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  /// PD-97: the added subject this weekly time is for; null = the primary subject.
+  subjectId       String?   @map("subject_id") @db.Uuid
 
   @@map("learner_schedule_slot")
   @@schema("chat")
@@ -2925,6 +2931,8 @@ model PaymentRequest {
   lessonsIncluded      Int?      @map("lessons_included")
   /// Store payments policy: the lesson package a balance request is owed for (20261106100000).
   lessonSubscriptionId String?   @map("lesson_subscription_id") @db.Uuid
+  /// PD-97: the added subject this request buys lessons for; null = the primary subject.
+  subjectId            String?   @map("subject_id") @db.Uuid
 
   @@map("payment_request")
   @@schema("chat")
@@ -3386,6 +3394,8 @@ model RenewalRequest {
   requestedBy    String   @map("requested_by") @db.Uuid
   requestedOn    DateTime @map("requested_on") @db.Date
   requestedAt    DateTime @default(now()) @map("requested_at") @db.Timestamptz
+  /// PD-97: the added subject the parent asked to renew; null = the primary subject.
+  subjectId      String?  @map("subject_id") @db.Uuid
 
   @@map("renewal_request")
   @@schema("chat")
@@ -3974,5 +3984,79 @@ model LessonSubstitute {
   undoneAt            DateTime? @map("undone_at") @db.Timestamptz
 
   @@map("lesson_substitute")
+  @@schema("chat")
+}
+
+// =====================================================================
+// PD-97 -- 20261229210000_chat_student_subjects.sql owns the DDL.
+// Several subjects per private student. An ADDED subject has its own teacher, packages, lock and extras;
+// the primary subject (no row here) stays on learner.teacher_id + learner_subscription + package_lock.
+// =====================================================================
+
+model LearnerSubject {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  learnerId      String    @map("learner_id") @db.Uuid
+  courseId       String    @map("course_id") @db.Uuid
+  teacherId      String    @map("teacher_id") @db.Uuid
+  /// Case A: the subject's own group chat. Case B: the student's existing chat.
+  conversationId String?   @map("conversation_id") @db.Uuid
+  /// Rule 2: null = the student's supervisor; set = the supervisor of this subject only.
+  supervisorId   String?   @map("supervisor_id") @db.Uuid
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz
+
+  @@map("learner_subject")
+  @@schema("chat")
+}
+
+/// PD-97: a package of an added subject. Earns no commission.
+model SubjectPackage {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  subjectId       String    @map("subject_id") @db.Uuid
+  learnerId       String    @map("learner_id") @db.Uuid
+  lessonsIncluded Int       @map("lessons_included")
+  planMonths      Int?      @map("plan_months") @db.SmallInt
+  startsOn        DateTime  @map("starts_on") @db.Date
+  source          String
+  requestId       String?   @map("request_id") @db.Uuid
+  note            String?
+  createdBy       String?   @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  voidedAt        DateTime? @map("voided_at") @db.Timestamptz
+  voidReason      String?   @map("void_reason")
+
+  @@map("subject_package")
+  @@schema("chat")
+}
+
+model SubjectLock {
+  subjectId      String    @id @map("subject_id") @db.Uuid
+  learnerId      String    @map("learner_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  state          String
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz
+  extraUntilUsed Int?      @map("extra_until_used")
+  changedAt      DateTime  @default(now()) @map("changed_at") @db.Timestamptz
+
+  @@map("subject_lock")
+  @@schema("chat")
+}
+
+model SubjectExtraGrant {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  subjectId      String   @map("subject_id") @db.Uuid
+  learnerId      String   @map("learner_id") @db.Uuid
+  lessons        Int
+  reason         String
+  grantedBy      String   @map("granted_by") @db.Uuid
+  grantedAt      DateTime @default(now()) @map("granted_at") @db.Timestamptz
+  usedBefore     Int      @map("used_before")
+  untilUsed      Int      @map("until_used")
+
+  @@map("subject_extra_grant")
   @@schema("chat")
 }
