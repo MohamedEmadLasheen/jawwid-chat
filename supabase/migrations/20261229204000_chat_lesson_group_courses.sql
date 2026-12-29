@@ -54,7 +54,7 @@ revoke all on chat.lesson_group_subject, chat.lesson_group_supervisor from publi
 -- 4. Who may teach a group lesson: the teacher of its subject.
 create or replace function chat.group_lesson_teacher_ok(p_group uuid, p_slot uuid, p_teacher uuid)
 returns boolean
-language sql stable security definer set search_path = chat, pg_temp
+language sql stable
 as $$
   select p_teacher is not distinct from coalesce(
     (select sub.teacher_id from chat.lesson_group_slot s join chat.lesson_group_subject sub on sub.id = s.subject_id where s.id = p_slot),
@@ -67,7 +67,7 @@ grant execute on function chat.group_lesson_teacher_ok(uuid, uuid, uuid) to chat
 -- 5. Every supervisor of a group: the first one (lesson_group.supervisor_id) and the live extras.
 create or replace function chat.lesson_group_supervisor_ids(p_group uuid)
 returns uuid[]
-language sql stable security definer set search_path = chat, pg_temp
+language sql stable
 as $$
   select coalesce(array_agg(x), '{}'::uuid[]) from (
     select g.supervisor_id as x from chat.lesson_group g where g.id = p_group
