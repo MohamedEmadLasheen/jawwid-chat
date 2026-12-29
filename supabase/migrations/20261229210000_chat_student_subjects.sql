@@ -519,6 +519,38 @@ create trigger subject_package_refreshes_lock
   after insert or update on chat.subject_package
   for each row execute function chat.subject_package_refreshes_lock();
 
+-- ---------------------------------------------------------------------------
+-- 5. (API layer) The schedule hides a CLOSED SUBJECT's lessons only, and a closed primary package no longer hides subject lessons.
+--    The current definition of chat.calendar_lessons is patched in place, like the guards above.
+-- ---------------------------------------------------------------------------
+select pg_temp.patch_fn('chat.calendar_lessons(uuid, uuid[], timestamptz, timestamptz)'::regprocedure,
+  'where p.learner_id = l.learner_id and p.state = ''locked''',
+  'where p.learner_id = l.learner_id and l.subject_id is null and p.state = ''locked''');
+select pg_temp.patch_fn('chat.calendar_lessons(uuid, uuid[], timestamptz, timestamptz)'::regprocedure,
+  'and l.outcome is null and l.kind <> ''trial'' and l.starts_at >= p.locked_at)',
+  'and l.outcome is null and l.kind <> ''trial'' and l.starts_at >= p.locked_at)
+               and not exists (select 1 from chat.subject_lock sk
+                                where sk.subject_id = l.subject_id and sk.state = ''locked''
+                                  and l.outcome is null and l.starts_at >= sk.locked_at)');
+
+-- ---------------------------------------------------------------------------
+-- 6. (API layer) Teacher pay: a student whose ADDED subject is taught by another teacher counts for that teacher too.
+--    The subject's teacher has the student from the day the subject was added until it ended. The same student with the same
+--    teacher through both the primary subject and an added one is still ONE student (distinct days are counted, not rows).
+--    A teacher change of an added subject credits the new teacher for the subject's whole life (no transfer history is kept).
+-- ---------------------------------------------------------------------------
+select pg_temp.patch_fn('chat.teacher_student_days(uuid[], date)'::regprocedure,
+  'from segs sg',
+  'from (select * from segs
+          union all
+          select j.learner_id, j.teacher_id, (j.created_at at time zone z.tz)::date,
+                 coalesce((j.ended_at at time zone z.tz)::date - 1, ''infinity''::date)
+            from chat.learner_subject j cross join z
+            join chat.learner n on n.id = j.learner_id and n.purged_at is null) sg');
+select pg_temp.patch_fn('chat.teacher_student_days(uuid[], date)'::regprocedure,
+  'count(*)::integer',
+  'count(distinct md.d)::integer');
+
 do $$
 declare f text;
 begin

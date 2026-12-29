@@ -17,3 +17,4 @@ drop table chat.subject_extra_grant, chat.subject_lock, chat.subject_package, ch
 -- The patched guards (guard_lesson, guard_learner_schedule_slot, materialize_lessons, pd030_request_credits_lessons),
 -- learner_lessons_used, pd030_lesson_refreshes_access and conversation_package_closed must be restored from the previous
 -- migrations (20261228200020, 20261018140000, 20261219100000, 20261026140000, 20261219100000, 20261224200000, 20261210150000).
+-- Also restore chat.calendar_lessons (20261228200001) and chat.teacher_student_days (20261228120000), patched by sections 5 and 6.
