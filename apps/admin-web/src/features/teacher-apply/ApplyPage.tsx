@@ -8,7 +8,7 @@ import {
 } from './api'
 import {
   asFile, buildPayload, checkFile, clearDraft, isFileKind, loadDone, loadDraft, mimeOf,
-  normaliseLink, saveDone, saveDraft, validateStep, type Answer, type Answers, type Errors, type UploadItem,
+  isVisible, normaliseLink, saveDone, saveDraft, setDraftScope, validateStep, type Answer, type Answers, type Errors, type UploadItem,
 } from './form'
 import { QuestionField } from './QuestionField'
 
@@ -17,18 +17,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 let seq = 0
 const localId = () => `u${Date.now().toString(36)}${(seq++).toString(36)}`
 
-export function Hero({ compact }: { compact?: boolean }) {
+export function Hero({ compact, jobTitle, text }: { compact?: boolean; jobTitle?: string | null; text?: { kicker: string; title: string; intro: string; pills: string[] } }) {
   return (
     <header className={`ap-hero${compact ? ' ap-hero--compact' : ''}`}>
       <div className="ap-hero__inner">
         <img className="ap-hero__logo" src={lockupOnDark} alt="جَوِّد" />
         {!compact && (
           <>
-            <p className="ap-hero__kicker">{COPY.hero.kicker}</p>
-            <h1 className="ap-hero__title">{COPY.hero.title}</h1>
-            <p className="ap-hero__intro">{COPY.hero.intro}</p>
+            <p className="ap-hero__kicker">{text ? text.kicker : jobTitle ? COPY.jobs.heroKicker(jobTitle) : COPY.hero.kicker}</p>
+            <h1 className="ap-hero__title">{text ? text.title : jobTitle ? COPY.jobs.heroTitle : COPY.hero.title}</h1>
+            <p className="ap-hero__intro">{text ? text.intro : jobTitle ? COPY.jobs.intro : COPY.hero.intro}</p>
             <ul className="ap-pills">
-              {COPY.hero.pills.map((p) => <li key={p}>{p}</li>)}
+              {(text ? text.pills : jobTitle ? COPY.jobs.pills : COPY.hero.pills).map((p) => <li key={p}>{p}</li>)}
             </ul>
           </>
         )}
@@ -37,7 +37,9 @@ export function Hero({ compact }: { compact?: boolean }) {
   )
 }
 
-export function ApplyPage() {
+/** `job` is the slug of a staff job (PD-96); without it this is the teachers' form, exactly as before. */
+export function ApplyPage({ job }: { job?: string } = {}) {
+  setDraftScope(job)
   const [form, setForm] = useState<FormDefinition | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [answers, setAnswers] = useState<Answers>({})
@@ -48,6 +50,7 @@ export function ApplyPage() {
   const [honeypot, setHoneypot] = useState('')
   const [donePath, setDonePath] = useState<string | null | undefined>(() => loadDone() ?? undefined)
   const [copied, setCopied] = useState(false)
+  const [closed, setClosed] = useState<string | null>(null)
 
   const tokenRef = useRef<string>('')
   const tokenAtRef = useRef(0)
@@ -62,7 +65,12 @@ export function ApplyPage() {
   const load = useCallback(async () => {
     setLoadError(false)
     try {
-      const f = await fetchForm()
+      const f = await fetchForm(job)
+      if (f.closed) {
+        setClosed(f.closedMessage || COPY.jobs.closedTitle)
+        setForm(f)
+        return
+      }
       const draft = loadDraft()
       const fresh = draft?.formToken && draft.tokenAt && Date.now() - draft.tokenAt < TOKEN_MAX_AGE_MS
       tokenRef.current = fresh ? (draft!.formToken as string) : f.formToken
@@ -78,7 +86,7 @@ export function ApplyPage() {
     } catch {
       setLoadError(true)
     }
-  }, [])
+  }, [job])
   useEffect(() => {
     if (donePath === undefined) void load()
   }, [load, donePath])
@@ -89,7 +97,8 @@ export function ApplyPage() {
     saveDraft({ step, answers, formToken: tokenRef.current, tokenAt: tokenAtRef.current })
   }, [answers, step, form, donePath])
 
-  const questions = form?.questions ?? []
+  const allQuestions = form?.questions ?? []
+  const questions = useMemo(() => allQuestions.filter((q) => isVisible(q, answers)), [allQuestions, answers])
   const steps = form?.steps ?? []
   const total = steps.length || 1
   const stepQuestions = useMemo(() => questions.filter((q) => q.step === step), [questions, step])
@@ -112,7 +121,7 @@ export function ApplyPage() {
   // ---- the form token ---------------------------------------------------------------------------------------
   const refreshToken = useCallback(async () => {
     if (!refreshing.current) {
-      refreshing.current = fetchForm()
+      refreshing.current = fetchForm(job)
         .then((f) => {
           tokenRef.current = f.formToken
           tokenAtRef.current = Date.now()
@@ -141,7 +150,7 @@ export function ApplyPage() {
     patchItem(q.key, id, { status: 'uploading', progress: 0, error: undefined })
     try {
       const grant = await withToken((token) =>
-        mintUpload({ formToken: token, questionKey: q.key, fileName: file.name, mimeType: mimeOf(file), byteSize: file.size }),
+        mintUpload({ formToken: token, job, questionKey: q.key, fileName: file.name, mimeType: mimeOf(file), byteSize: file.size }),
       )
       await putFile(grant, file, (fraction) => {
         const p = Math.round(fraction * 100)
@@ -149,7 +158,7 @@ export function ApplyPage() {
         pct.current.set(id, p)
         patchItem(q.key, id, { progress: fraction })
       })
-      await withToken((token) => completeUpload(grant.uploadId, token))
+      await withToken((token) => completeUpload(grant.uploadId, token, job))
       files.current.delete(id)
       patchItem(q.key, id, { status: 'done', progress: 1, uploadId: grant.uploadId })
     } catch (e) {
@@ -160,7 +169,7 @@ export function ApplyPage() {
 
   const addFiles = (q: Question, picked: File[]) => {
     if (!form) return
-    const max = q.kind === 'video' ? 1 : form.limits.maxFilesPerQuestion
+    const max = q.kind === 'video' || q.kind === 'audio' ? 1 : form.limits.maxFilesPerQuestion
     const current = asFile(answers[q.key])
     const room = Math.max(0, max - current.items.length)
     const accepted: UploadItem[] = []
@@ -274,7 +283,7 @@ export function ApplyPage() {
     }
     setSubmitting(true)
     const payload = buildPayload(questions, committed)
-    const attempt = () => submitApplication({ formToken: tokenRef.current, website: honeypot, answers: payload })
+    const attempt = () => submitApplication({ formToken: tokenRef.current, job, website: honeypot, answers: payload })
     try {
       let result
       try {
@@ -307,7 +316,7 @@ export function ApplyPage() {
     }
     if (e.status === 429) return setBanner(COPY.rateLimited)
     if (e.status === 400) {
-      const known = new Set(questions.map((q) => q.key))
+      const known = new Set(allQuestions.map((q) => q.key))
       const fields = e.fields.filter((f) => known.has(f.field))
       if (fields.length) {
         const errs: Errors = {}
@@ -385,11 +394,27 @@ export function ApplyPage() {
     )
   }
 
+  if (closed) {
+    return (
+      <div className="ap-page">
+        <Hero compact />
+        <main className="ap-main">
+          <section className="ap-card ap-center" aria-live="polite">
+            <h1 className="ap-h">{closed}</h1>
+            <p className="ap-lead">{COPY.jobs.closedBody}</p>
+            <Link className="ap-btn ap-btn--primary" to="/apply/jobs">{COPY.jobs.seeOpen}</Link>
+          </section>
+        </main>
+        <Footer />
+      </div>
+    )
+  }
+
   const current = steps.find((s) => s.step === step)
   const last = step >= total
   return (
     <div className="ap-page">
-      <Hero compact={step > 1} />
+      <Hero compact={step > 1} jobTitle={form.job?.title ?? null} />
       <main className="ap-main">
         <form
           className="ap-card"

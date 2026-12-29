@@ -4,6 +4,8 @@ import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { COPY } from './copy'
 import { ApplyPage } from './ApplyPage'
 import { StatusPage } from './StatusPage'
+import { JobsPage } from './JobsPage'
+import { JobApplyPage } from './JobApplyPage'
 import './apply.css'
 
 /** The public application pages are for people with no account: no sign-in, no session, no realtime, no calls. */
@@ -27,6 +29,8 @@ export function PublicApplyApp() {
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route path="/apply" element={<ApplyPage />} />
+          <Route path="/apply/jobs" element={<JobsPage />} />
+          <Route path="/apply/jobs/:slug" element={<JobApplyPage />} />
           <Route path="/apply/status/:token" element={<StatusPage />} />
           <Route path="*" element={<Navigate to="/apply" replace />} />
         </Routes>

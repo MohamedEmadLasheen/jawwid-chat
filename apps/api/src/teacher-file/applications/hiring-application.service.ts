@@ -536,7 +536,7 @@ export class HiringApplicationService {
         .map((j) => ({
           id: j.id, slug: j.slug, title: j.title_ar, level: j.level, departmentKey: j.department_key, departmentLabel: j.department_label, open: j.is_open,
           tasks: by.get(j.id)?.tasks ?? 0, openApplicants: by.get(j.id)?.applicants ?? 0,
-          path: `/jobs/${j.slug}`, url: baseUrl ? `${baseUrl}/jobs/${j.slug}` : null,
+          path: `/apply/jobs/${j.slug}`, url: baseUrl ? `${baseUrl}/apply/jobs/${j.slug}` : null,
         })),
     };
   }

@@ -4,7 +4,7 @@
  */
 const BASE_URL: string = (import.meta.env?.VITE_API_BASE_URL as string | undefined) ?? '/api/v1'
 
-export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video'
+export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video' | 'audio'
 
 export interface Question {
   id: string
@@ -16,12 +16,15 @@ export interface Question {
   options: Array<{ value: string; label: string }>
   required: boolean
   locked: boolean
+  /** PD-96: asked only when another answer equals a value. */
+  condition?: { key: string; equals: string | number | boolean } | null
 }
 
 export interface UploadLimits {
   image: { mimes: string[]; maxBytes: number }
   file: { mimes: string[]; maxBytes: number }
   video: { mimes: string[]; maxBytes: number }
+  audio?: { mimes: string[]; maxBytes: number }
   maxFilesPerQuestion: number
 }
 
@@ -31,6 +34,19 @@ export interface FormDefinition {
   steps: Array<{ step: number; title: string }>
   questions: Question[]
   limits: UploadLimits
+  /** PD-96: set for a staff job's form. A closed job answers `closed` with a message and no questions. */
+  job?: JobSummary | null
+  closed?: boolean
+  closedMessage?: string
+}
+
+export interface JobSummary {
+  slug: string
+  title: string
+  department: string
+  departmentLabel: string
+  level: 'employee' | 'manager'
+  open: boolean
 }
 
 export interface UploadGrant {
@@ -41,9 +57,31 @@ export interface UploadGrant {
   expiresAt: string
 }
 
+export interface TaskSubmission {
+  id: string
+  text: string | null
+  links: string[]
+  files: Array<{ id: string; kind: string; name: string | null; mimeType: string; byteSize: number }>
+  late: boolean
+  at: string
+}
+
+export interface StatusTask {
+  id: string
+  body: string
+  dueAt: string
+  overdue: boolean
+  canSubmit: boolean
+  submissions: TaskSubmission[]
+}
+
 export interface StatusView {
+  kind?: 'teacher' | 'hiring'
+  jobTitle?: string | null
+  tasks?: StatusTask[]
+  limits?: UploadLimits | null
   name: string
-  subject: string
+  subject: string | null
   submittedAt: string
   stage: string
   stageLabel: string
@@ -104,18 +142,20 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return payload as T
 }
 
-export const fetchForm = () => call<FormDefinition>('GET', '/apply/form')
+export const fetchForm = (job?: string) => call<FormDefinition>('GET', job ? `/apply/form?job=${encodeURIComponent(job)}` : '/apply/form')
 
-export const mintUpload = (input: { formToken: string; questionKey: string; fileName: string; mimeType: string; byteSize: number }) =>
+export const fetchJobs = () => call<{ jobs: JobSummary[] }>('GET', '/apply/jobs')
+
+export const mintUpload = (input: { formToken: string; job?: string; questionKey: string; fileName: string; mimeType: string; byteSize: number }) =>
   call<UploadGrant>('POST', '/apply/uploads', input)
 
-export const completeUpload = (uploadId: string, formToken: string) =>
-  call<{ ok: boolean }>('POST', `/apply/uploads/${encodeURIComponent(uploadId)}/complete`, { formToken })
+export const completeUpload = (uploadId: string, formToken: string, job?: string) =>
+  call<{ ok: boolean }>('POST', `/apply/uploads/${encodeURIComponent(uploadId)}/complete`, { formToken, ...(job ? { job } : {}) })
 
 export const deleteUpload = (uploadId: string, formToken: string) =>
   call<{ ok: boolean }>('DELETE', `/apply/uploads/${encodeURIComponent(uploadId)}?formToken=${encodeURIComponent(formToken)}`)
 
-export const submitApplication = (input: { formToken: string; website: string; answers: Record<string, unknown> }) =>
+export const submitApplication = (input: { formToken: string; job?: string; website: string; answers: Record<string, unknown> }) =>
   call<{ ok: boolean; trackingToken: string; trackingPath: string | null }>('POST', '/apply', input)
 
 export const fetchStatus = (token: string) => call<StatusView>('GET', `/apply/status/${encodeURIComponent(token)}`)
@@ -135,3 +175,13 @@ export function putFile(grant: UploadGrant, file: File, onProgress: (fraction: n
     xhr.send(file)
   })
 }
+
+// ---- PD-96: the practical task answers on the tracking page (the tracking token is the credential) -------------------------
+export const mintTaskUpload = (token: string, input: { fileName: string; mimeType: string; byteSize: number }) =>
+  call<UploadGrant>('POST', `/apply/status/${encodeURIComponent(token)}/uploads`, input)
+
+export const completeTaskUpload = (token: string, uploadId: string) =>
+  call<{ ok: boolean }>('POST', `/apply/status/${encodeURIComponent(token)}/uploads/${encodeURIComponent(uploadId)}/complete`, {})
+
+export const submitTask = (token: string, taskId: string, input: { text: string; links: string[]; uploadIds: string[] }) =>
+  call<StatusView>('POST', `/apply/status/${encodeURIComponent(token)}/tasks/${encodeURIComponent(taskId)}/submissions`, input)

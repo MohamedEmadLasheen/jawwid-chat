@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { COPY } from './copy'
 import { ApplyError, fetchStatus, type StatusView } from './api'
 import { Hero } from './ApplyPage'
+import { TaskSection } from './TaskSection'
 
 const REFRESH_MS = 60_000
 
@@ -107,10 +108,14 @@ export function StatusPage() {
       <Hero compact />
       <main className="ap-main ap-main--wide">
         <section className="ap-card ap-status-head">
-          <h1 className="ap-h">{COPY.status.welcome(first)}</h1>
+          <h1 className="ap-h">{view.kind === 'hiring' ? COPY.status.welcomeJob(first) : COPY.status.welcome(first)}</h1>
           <p className="ap-lead">{COPY.status.sub}</p>
           <dl className="ap-meta">
-            <div><dt>{COPY.status.subject}</dt><dd>{COPY.subjects[view.subject] ?? view.subject}</dd></div>
+            {view.kind === 'hiring' ? (
+              <div><dt>{COPY.status.job}</dt><dd>{view.jobTitle}</dd></div>
+            ) : (
+              <div><dt>{COPY.status.subject}</dt><dd>{COPY.subjects[view.subject ?? ''] ?? view.subject}</dd></div>
+            )}
             <div><dt>{COPY.status.submittedAt}</dt><dd>{dateOnly(view.submittedAt)}</dd></div>
           </dl>
         </section>
@@ -158,6 +163,8 @@ export function StatusPage() {
             )}
           </section>
         )}
+
+        {!view.rejected && <TaskSection view={view} token={token} onUpdated={(v) => setView(v)} />}
 
         {!view.rejected && view.trialInstructions && (
           <section className="ap-card ap-card--trial">
