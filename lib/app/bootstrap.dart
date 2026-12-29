@@ -60,7 +60,9 @@ import '../features/messages/application/chat_typing_channel.dart';
 import '../features/messages/application/drafts_controller.dart';
 import '../features/messages/data/chat_theme_repository.dart';
 import '../features/messages/data/draft_store.dart';
+import '../features/messages/data/fake_message_draft_repository.dart';
 import '../features/messages/data/mention_repository.dart';
+import '../features/messages/data/message_draft_repository.dart';
 import '../features/messages/data/message_marks_repository.dart';
 import '../features/messages/data/message_search_repository.dart';
 import '../features/messages/data/pending_message_store.dart';
@@ -294,6 +296,8 @@ List<Override> _httpOverrides() {
     ),
     // PD-36: the @ list and "seen".
     mentionRepositoryProvider.overrideWithValue(HttpMentionRepository(client: client)),
+    // PD-95: message drafts, kept by the server and shared across this account's devices.
+    messageDraftRepositoryProvider.overrideWithValue(HttpMessageDraftRepository(client: client)),
     // PD-81: "Send later" (staff and teachers; the server refuses everyone else).
     scheduledMessageRepositoryProvider.overrideWithValue(HttpScheduledMessageRepository(client: client)),
     trialRepositoryProvider.overrideWithValue(
@@ -512,6 +516,7 @@ List<Override> _fakeOverrides(UserRole developmentRole) {
     // A Sales seat can join a fixture trial group (PD-20).
     trialRepositoryProvider.overrideWithValue(FakeTrialRepository(backend)),
     draftStoreProvider.overrideWithValue(drafts),
+    messageDraftRepositoryProvider.overrideWithValue(FakeMessageDraftRepository()),
     authControllerProvider.overrideWith(
       () => AuthController(
         repository: authRepository,

@@ -21,7 +21,14 @@ export type Answer = string | boolean | string[] | FileAnswer | undefined
 export type Answers = Record<string, Answer>
 export type Errors = Record<string, string>
 
-export const isFileKind = (q: Question) => q.kind === 'files' || q.kind === 'video'
+export const isFileKind = (q: Question) => q.kind === 'files' || q.kind === 'video' || q.kind === 'audio'
+
+/** PD-96: a conditional question ("which tools?") exists only while its trigger answer matches. */
+export function isVisible(q: Question, answers: Answers): boolean {
+  if (!q.condition) return true
+  const a = answers[q.condition.key]
+  return a === q.condition.equals
+}
 export const emptyFileAnswer = (): FileAnswer => ({ items: [], links: [], draft: '' })
 export const asFile = (a: Answer): FileAnswer => (a && typeof a === 'object' && !Array.isArray(a) ? a : emptyFileAnswer())
 
@@ -61,7 +68,7 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/
 /** What a person can be told before the request leaves. The server checks everything again. */
 export function validateStep(questions: Question[], answers: Answers, step: number): Errors {
   const errors: Errors = {}
-  for (const q of questions.filter((x) => x.step === step)) {
+  for (const q of questions.filter((x) => x.step === step && isVisible(x, answers))) {
     const a = answers[q.key]
     if (isFileKind(q)) {
       const f = asFile(a)
@@ -89,6 +96,7 @@ export function validateStep(questions: Question[], answers: Answers, step: numb
 export function buildPayload(questions: Question[], answers: Answers): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const q of questions) {
+    if (!isVisible(q, answers)) continue
     const a = answers[q.key]
     if (isFileKind(q)) {
       const f = asFile(a)
@@ -113,6 +121,7 @@ export function buildPayload(questions: Question[], answers: Answers): Record<st
 const EXT_MIME: Record<string, string> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif',
   pdf: 'application/pdf', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+  m4a: 'audio/mp4', mp3: 'audio/mpeg', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav',
 }
 
 /** The browser leaves `type` empty for some files (HEIC on desktop); the extension fills the gap. */
@@ -124,11 +133,11 @@ export function mimeOf(file: File): string {
 
 export function checkFile(q: Question, file: File, limits: UploadLimits): string | null {
   const mime = mimeOf(file)
-  const kinds = q.kind === 'video' ? (['video'] as const) : (['image', 'file'] as const)
-  const kind = kinds.find((k) => limits[k].mimes.includes(mime))
+  const kinds = q.kind === 'video' ? (['video'] as const) : q.kind === 'audio' ? (['audio'] as const) : (['image', 'file'] as const)
+  const kind = kinds.find((k) => limits[k]?.mimes.includes(mime))
   if (!kind) return COPY.files.typeNotAllowed
   if (file.size <= 0) return COPY.files.typeNotAllowed
-  if (file.size > limits[kind].maxBytes) return COPY.files.tooBig(Math.round(limits[kind].maxBytes / 1048576))
+  if (file.size > (limits[kind]?.maxBytes ?? 0)) return COPY.files.tooBig(Math.round((limits[kind]?.maxBytes ?? 0) / 1048576))
   return null
 }
 
@@ -139,8 +148,11 @@ export function formatSize(bytes: number): string {
 
 // ---- the draft kept in this tab (never file contents) --------------------------------------------------------
 
-const DRAFT_KEY = 'jawwid.apply.draft.v1'
-const DONE_KEY = 'jawwid.apply.done.v1'
+/** One saved draft per job (the teachers' form has none): a half-written designer form never leaks into another job's. */
+let jobScope = ''
+export const setDraftScope = (job: string | undefined) => { jobScope = job ? `.${job}` : '' }
+const draftKey = () => `jawwid.apply.draft.v1${jobScope}`
+const doneKey = () => `jawwid.apply.done.v1${jobScope}`
 
 export interface Draft {
   step: number
@@ -157,7 +169,7 @@ export function saveDraft(d: Draft): void {
     } else answers[k] = a
   }
   try {
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, answers }))
+    sessionStorage.setItem(draftKey(), JSON.stringify({ ...d, answers }))
   } catch {
     // Storage blocked or full: the in-memory answers still stand.
   }
@@ -165,7 +177,7 @@ export function saveDraft(d: Draft): void {
 
 export function loadDraft(): Draft | null {
   try {
-    const raw = sessionStorage.getItem(DRAFT_KEY)
+    const raw = sessionStorage.getItem(draftKey())
     if (!raw) return null
     const d = JSON.parse(raw) as Draft
     if (!d || typeof d !== 'object' || typeof d.answers !== 'object' || d.answers === null) return null
@@ -177,7 +189,7 @@ export function loadDraft(): Draft | null {
 
 export function clearDraft(): void {
   try {
-    sessionStorage.removeItem(DRAFT_KEY)
+    sessionStorage.removeItem(draftKey())
   } catch {
     // nothing to clear
   }
@@ -185,14 +197,14 @@ export function clearDraft(): void {
 
 export const saveDone = (path: string) => {
   try {
-    sessionStorage.setItem(DONE_KEY, path)
+    sessionStorage.setItem(doneKey(), path)
   } catch {
     // ignore
   }
 }
 export const loadDone = (): string | null => {
   try {
-    return sessionStorage.getItem(DONE_KEY)
+    return sessionStorage.getItem(doneKey())
   } catch {
     return null
   }

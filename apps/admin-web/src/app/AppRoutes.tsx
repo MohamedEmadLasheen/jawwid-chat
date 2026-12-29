@@ -33,6 +33,8 @@ import { TeacherFilesPage } from '@/features/teacher-files/TeacherFilesPage'
 import { TeacherFilePage } from '@/features/teacher-files/TeacherFilePage'
 import { ApplicantsPage } from '@/features/teacher-applicants/ApplicantsPage'
 import { ApplicantPage } from '@/features/teacher-applicants/ApplicantPage'
+import { HiringPage } from '@/features/hiring/HiringPage'
+import { HiringApplicantPage } from '@/features/hiring/HiringApplicantPage'
 import { CertificatesPage } from '@/features/certificates/CertificatesPage'
 import type { Staff } from '@/shared/types/domain'
 import { TeacherSupervisionPage } from '@/features/teacher-supervision/TeacherSupervisionPage'
@@ -212,6 +214,9 @@ export function AppRoutes() {
         {/* PD-92: المعلمون الجدد -- the applications of new teachers; the server decides who may open them. */}
         <Route path="/teachers/applicants" element={<Area area="teachers"><ApplicantsPage basePath="/teachers/applicants" /></Area>} />
         <Route path="/teachers/applicants/:id" element={<Area area="teachers"><ApplicantPage basePath="/teachers/applicants" /></Area>} />
+        {/* PD-96: وظائف جَوِّد -- staff hiring; the server decides who may open it (GET /hiring-applications/access). */}
+        <Route path="/teachers/hiring" element={<Area area="teachers"><HiringPage basePath="/teachers/hiring" /></Area>} />
+        <Route path="/teachers/hiring/:id" element={<Area area="teachers"><HiringApplicantPage basePath="/teachers/hiring" /></Area>} />
         {/* PD-12: the department's queues, tabs of the same area. */}
         {/* PD-41: certificates have their own page; the PD-12 tab lands there. */}
         <Route path="/certificates" element={<Area area="certificates"><CertificatesPage /></Area>} />
@@ -365,6 +370,8 @@ export function AppRoutes() {
         <Route path="/admin/teachers/boards/:boardId" element={<HiddenUnlessUnfinished><SuperAdminOnly><BoardViewerPage basePath={adminSectionPath('teachers')} /></SuperAdminOnly></HiddenUnlessUnfinished>} />
         <Route path="/admin/teachers/applicants" element={<SuperAdminOnly><ApplicantsPage basePath="/admin/teachers/applicants" /></SuperAdminOnly>} />
         <Route path="/admin/teachers/applicants/:id" element={<SuperAdminOnly><ApplicantPage basePath="/admin/teachers/applicants" /></SuperAdminOnly>} />
+        <Route path="/admin/teachers/hiring" element={<SuperAdminOnly><HiringPage basePath="/admin/teachers/hiring" /></SuperAdminOnly>} />
+        <Route path="/admin/teachers/hiring/:id" element={<SuperAdminOnly><HiringApplicantPage basePath="/admin/teachers/hiring" /></SuperAdminOnly>} />
         <Route
           path="/admin/teachers/:teacherId"
           element={<SuperAdminOnly><TeacherFilePage basePath={adminSectionPath('teachers')} /></SuperAdminOnly>}

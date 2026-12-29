@@ -264,7 +264,7 @@ describe('3. permissions', () => {
       expect([to, r.status]).toEqual([to, to === 'contract' ? 409 : 403]);
     }
     expect((await http(member(), 'GET', `/teacher-applications/${id}`)).json.moves.map((x: any) => x.to)).toEqual(['second_interview']);
-    expect((await http(manager(), 'GET', `/teacher-applications/${id}`)).json.moves.map((x: any) => x.to)).toEqual(['second_interview', 'training', 'probation', 'rejected']);
+    expect((await http(manager(), 'GET', `/teacher-applications/${id}`)).json.moves.map((x: any) => x.to)).toEqual(['second_interview', 'training', 'management_meeting', 'probation', 'rejected']);
   });
 });
 

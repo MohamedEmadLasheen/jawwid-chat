@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { COPY } from './copy'
 import type { Question, UploadLimits } from './api'
+import { AudioRecorder } from './AudioRecorder'
 import { asFile, formatSize, normaliseLink, type FileAnswer, type UploadItem } from './form'
 
 interface Props {
@@ -20,10 +21,12 @@ export function FileQuestion({ q, value, limits, describedBy, invalid, onFiles, 
   const input = useRef<HTMLInputElement>(null)
   const v = asFile(value)
   const video = q.kind === 'video'
-  const maxFiles = video ? 1 : limits.maxFilesPerQuestion
-  const maxLinks = video ? 1 : limits.maxFilesPerQuestion
-  const accept = (video ? limits.video.mimes : [...limits.image.mimes, ...limits.file.mimes]).join(',')
-  const sizeHint = video ? limits.video.maxBytes : limits.image.maxBytes
+  const audio = q.kind === 'audio'
+  const single = video || audio
+  const maxFiles = single ? 1 : limits.maxFilesPerQuestion
+  const maxLinks = audio ? 0 : video ? 1 : limits.maxFilesPerQuestion
+  const accept = (audio ? (limits.audio?.mimes ?? []) : video ? limits.video.mimes : [...limits.image.mimes, ...limits.file.mimes]).join(',')
+  const sizeHint = audio ? (limits.audio?.maxBytes ?? 0) : video ? limits.video.maxBytes : limits.image.maxBytes
   const full = v.items.length >= maxFiles
   const linksFull = v.links.length >= maxLinks
 
@@ -84,7 +87,7 @@ export function FileQuestion({ q, value, limits, describedBy, invalid, onFiles, 
         type="file"
         tabIndex={-1}
         accept={accept}
-        multiple={!video}
+        multiple={!single}
         aria-label={q.label}
         data-testid={`file-${q.key}`}
         onChange={(e) => {
@@ -93,15 +96,16 @@ export function FileQuestion({ q, value, limits, describedBy, invalid, onFiles, 
           if (picked.length) onFiles(picked)
         }}
       />
+      {audio && !full && <AudioRecorder onRecorded={(f) => onFiles([f])} />}
       <button type="button" className="ap-drop" disabled={full} aria-invalid={invalid || undefined} onClick={() => input.current?.click()}>
-        <span className="ap-drop__icon" aria-hidden="true">{video ? '🎥' : '📎'}</span>
+        <span className="ap-drop__icon" aria-hidden="true">{audio ? '🎙️' : video ? '🎥' : '📎'}</span>
         <span className="ap-drop__text">
-          <strong>{video ? COPY.files.addVideo : COPY.files.add}</strong>
-          <small>{video ? COPY.files.hintVideo : COPY.files.hintFiles} · {COPY.files.limit(Math.round(sizeHint / 1048576))}</small>
+          <strong>{audio ? COPY.audio.add : video ? COPY.files.addVideo : COPY.files.add}</strong>
+          <small>{audio ? COPY.audio.hint : video ? COPY.files.hintVideo : COPY.files.hintFiles} · {COPY.files.limit(Math.round(sizeHint / 1048576))}</small>
         </span>
       </button>
 
-      <div className="ap-or"><span>{COPY.files.orLink}</span></div>
+      {maxLinks > 0 && <div className="ap-or"><span>{COPY.files.orLink}</span></div>}
       {v.links.length > 0 && (
         <ul className="ap-link-list">
           {v.links.map((l) => (
@@ -114,7 +118,7 @@ export function FileQuestion({ q, value, limits, describedBy, invalid, onFiles, 
           ))}
         </ul>
       )}
-      {!linksFull && (
+      {maxLinks > 0 && !linksFull && (
         <div className="ap-linkadd">
           <input
             className="ap-input"

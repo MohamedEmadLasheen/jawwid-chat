@@ -31,6 +31,8 @@ import { TeacherApplicationController } from './applications/teacher-application
 import { TeacherApplicationService } from './applications/teacher-application.service';
 import { TeacherApplicationPublicController } from './applications/teacher-application-public.controller';
 import { TeacherApplicationPublicService } from './applications/teacher-application-public.service';
+import { HiringApplicationController } from './applications/hiring-application.controller';
+import { HiringApplicationService } from './applications/hiring-application.service';
 
 /**
  * PD-10: the administration-only Teacher File. The only module that may read
@@ -51,7 +53,7 @@ import { TeacherApplicationPublicService } from './applications/teacher-applicat
   // module, so no cycle.
   // AccountDeletionModule (PD-56 O-3): the Teacher File's "Close and delete account".
   imports: [CommunicationModule, SupervisionModule, LessonModule, AuthModule, AccountDeletionModule],
-  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController, LessonGroupRateController],
+  controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController, HiringApplicationController, LessonGroupRateController],
   providers: [
     LessonGroupRateService,
     TeacherFileService,
@@ -70,6 +72,8 @@ import { TeacherApplicationPublicService } from './applications/teacher-applicat
     ApplicationMailer,
     TeacherApplicationService,
     TeacherApplicationPublicService,
+    // PD-95: staff hiring (وظائف جَوِّد) on the same tables, mail, storage and form editor.
+    HiringApplicationService,
     { provide: OBJECT_STORAGE, useFactory: () => selectObjectStorage().storage },
   ],
   // PD-35 B5: escalation cases ask who a piece of feedback is about (ids only).

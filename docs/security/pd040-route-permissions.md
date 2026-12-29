@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-845 routes.
+889 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -84,7 +84,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | PUT | `/api/v1/app-update/settings/:platform` | org.view | `app-update/app-update.controller.ts#AppUpdateController.save` |
 | POST | `/api/v1/apply` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.submit` |
 | GET | `/api/v1/apply/form` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.form` |
+| GET | `/api/v1/apply/jobs` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.jobs` |
 | GET | `/api/v1/apply/status/:token` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.status` |
+| POST | `/api/v1/apply/status/:token/tasks/:taskId/submissions` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.submitTask` |
+| POST | `/api/v1/apply/status/:token/uploads` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.mintTaskUpload` |
+| POST | `/api/v1/apply/status/:token/uploads/:id/complete` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.completeTaskUpload` |
 | POST | `/api/v1/apply/uploads` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.mintUpload` |
 | DELETE | `/api/v1/apply/uploads/:id` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.remove` |
 | POST | `/api/v1/apply/uploads/:id/complete` | public | `teacher-file/applications/teacher-application-public.controller.ts#TeacherApplicationPublicController.complete` |
@@ -279,6 +283,36 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/health` | public | `infra/health/health.controller.ts#HealthController.detail` |
 | GET | `/api/v1/health/live` | public | `infra/health/health.controller.ts#HealthController.live` |
 | GET | `/api/v1/health/ready` | public | `infra/health/health.controller.ts#HealthController.ready` |
+| GET | `/api/v1/hiring-applications` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.list` |
+| GET | `/api/v1/hiring-applications/:id` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.detail` |
+| PUT | `/api/v1/hiring-applications/:id/evaluation` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.saveEvaluation` |
+| GET | `/api/v1/hiring-applications/:id/files/:fileId/url` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.fileUrl` |
+| PATCH | `/api/v1/hiring-applications/:id/interview` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.updateInterview` |
+| PUT | `/api/v1/hiring-applications/:id/meeting/assignee` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.assignMeeting` |
+| PUT | `/api/v1/hiring-applications/:id/meeting/note` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.saveMeetingNote` |
+| PUT | `/api/v1/hiring-applications/:id/message` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.editMessage` |
+| POST | `/api/v1/hiring-applications/:id/message/send` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.resend` |
+| POST | `/api/v1/hiring-applications/:id/notes` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.addNote` |
+| POST | `/api/v1/hiring-applications/:id/stage` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.move` |
+| POST | `/api/v1/hiring-applications/:id/tasks` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.addTask` |
+| GET | `/api/v1/hiring-applications/access` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.access` |
+| GET | `/api/v1/hiring-applications/departments` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.departments` |
+| PUT | `/api/v1/hiring-applications/departments/:key` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.linkDepartment` |
+| GET | `/api/v1/hiring-applications/form/questions` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.form` |
+| POST | `/api/v1/hiring-applications/form/questions` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.createQuestion` |
+| DELETE | `/api/v1/hiring-applications/form/questions/:questionId` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.removeQuestion` |
+| PATCH | `/api/v1/hiring-applications/form/questions/:questionId` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.updateQuestion` |
+| POST | `/api/v1/hiring-applications/form/questions/reorder` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.reorder` |
+| GET | `/api/v1/hiring-applications/form/texts` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.texts` |
+| PUT | `/api/v1/hiring-applications/form/texts/:key` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.saveText` |
+| GET | `/api/v1/hiring-applications/jobs` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.jobs` |
+| PATCH | `/api/v1/hiring-applications/jobs/:jobId` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.setJob` |
+| GET | `/api/v1/hiring-applications/jobs/:jobId/tasks` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.tasks` |
+| POST | `/api/v1/hiring-applications/jobs/:jobId/tasks` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.createTask` |
+| GET | `/api/v1/hiring-applications/meeting/assignees` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.meetingAssignees` |
+| GET | `/api/v1/hiring-applications/meetings` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.meetings` |
+| DELETE | `/api/v1/hiring-applications/tasks/:taskId` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.removeTask` |
+| PATCH | `/api/v1/hiring-applications/tasks/:taskId` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.updateTask` |
 | POST | `/api/v1/improvement-goals/:id/status` | teacher_files.evaluate | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.goalStatus` |
 | POST | `/api/v1/improvement-plans/:id/share` | teacher_files.evaluate | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.sharePlan` |
 | GET | `/api/v1/instalments` | billing.view | `billing/billing.controller.ts#BillingController.list` |
@@ -470,6 +504,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/me/time-zone/device` | self-service | `communication/api/time-zone.controller.ts#TimeZoneController.report` |
 | GET | `/api/v1/media/attachments/:attachmentId` | public | `communication/api/media.controller.ts#MediaController.attachment` |
 | GET | `/api/v1/media/avatars/:id` | public | `communication/api/media.controller.ts#MediaController.avatar` |
+| GET | `/api/v1/media/drafts/:id` | public | `communication/api/media.controller.ts#MediaController.draft` |
 | GET | `/api/v1/media/invoices/:invoiceId` | public | `billing/billing-media.controller.ts#BillingMediaController.invoice` |
 | GET | `/api/v1/media/payment-receipts/:receiptId` | public | `billing/billing-media.controller.ts#BillingMediaController.receipt` |
 | GET | `/api/v1/media/report-evidence/:id` | public | `moderation/moderation-media.controller.ts#ModerationMediaController.evidence` |
@@ -479,6 +514,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/media/teacher-certificates/:certificateId` | public | `communication/api/teacher-media.controller.ts#TeacherMediaController.certificate` |
 | GET | `/api/v1/media/wallpapers/:id` | public | `communication/api/media.controller.ts#MediaController.wallpaper` |
 | POST | `/api/v1/mentions/:id/dismiss` | chat.use | `communication/api/mention.controller.ts#MentionController.dismiss` |
+| GET | `/api/v1/message-drafts` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.list` |
+| PUT | `/api/v1/message-drafts/conversation/:conversationId` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.saveOwn` |
+| DELETE | `/api/v1/message-drafts/item/:id` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.remove` |
+| PUT | `/api/v1/message-drafts/item/:id` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.saveItem` |
+| POST | `/api/v1/message-drafts/item/:id/send` | chat.use | `communication/api/message-draft.controller.ts#MessageDraftController.send` |
 | GET | `/api/v1/moderation/reports` | moderation.view | `moderation/moderation.controller.ts#ModerationController.list` |
 | GET | `/api/v1/moderation/reports/:id` | moderation.view | `moderation/moderation.controller.ts#ModerationController.detail` |
 | POST | `/api/v1/moderation/reports/:id/attachments/:index/url` | moderation.view | `moderation/moderation.controller.ts#ModerationController.attachmentUrl` |
@@ -727,8 +767,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/teacher-applications` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.list` |
 | GET | `/api/v1/teacher-applications/:id` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.detail` |
 | POST | `/api/v1/teacher-applications/:id/disable-account` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.confirmDisable` |
+| PUT | `/api/v1/teacher-applications/:id/evaluation` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.saveEvaluation` |
 | GET | `/api/v1/teacher-applications/:id/files/:fileId/url` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.fileUrl` |
 | PATCH | `/api/v1/teacher-applications/:id/interview` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.updateInterview` |
+| PUT | `/api/v1/teacher-applications/:id/meeting/assignee` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.assignMeeting` |
+| PUT | `/api/v1/teacher-applications/:id/meeting/note` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.saveMeetingNote` |
 | PUT | `/api/v1/teacher-applications/:id/message` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.editMessage` |
 | POST | `/api/v1/teacher-applications/:id/message/send` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.resend` |
 | POST | `/api/v1/teacher-applications/:id/notes` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.addNote` |
@@ -742,6 +785,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/teacher-applications/form/questions/reorder` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.reorder` |
 | GET | `/api/v1/teacher-applications/form/texts` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.texts` |
 | PUT | `/api/v1/teacher-applications/form/texts/:key` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.saveText` |
+| GET | `/api/v1/teacher-applications/meeting/assignees` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.meetingAssignees` |
 | GET | `/api/v1/teacher-boards` | whiteboards.view | whiteboards.retention | `whiteboards/whiteboard.controller.ts#TeacherBoardsController.list` |
 | GET | `/api/v1/teacher-boards/:id` | whiteboards.view | whiteboards.retention | `whiteboards/whiteboard.controller.ts#TeacherBoardsController.review` |
 | GET | `/api/v1/teacher-boards/:id/access-log` | whiteboards.retention | `whiteboards/whiteboard.controller.ts#TeacherBoardsController.accessLog` |

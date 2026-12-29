@@ -34,24 +34,36 @@ export function formatInterview(at: Date, timeZone: string): string {
   }).format(at);
 }
 
+/** PD-95: the staff-hiring circle keeps its own saved texts in the same table, under this prefix (`hire.stage.received`, ...). */
+export const HIRE_PREFIX = 'hire.';
+
 export interface RenderInput {
   stage: Stage;
   name: string;
   texts: Texts;
+  /** '' for the teacher circle, HIRE_PREFIX for staff hiring. */
+  prefix?: string;
   interviewAt?: Date | null;
   timeZone?: string | null;
   visibleReason?: string | null;
+  /** PD-96: {الوظيفة} (the job's title) and {التسليم} (the practical task's due date, formatted), staff hiring only. */
+  jobTitle?: string | null;
+  taskDue?: string | null;
 }
 
 export function renderStageMessage(input: RenderInput): string {
-  const template = input.texts[`stage.${input.stage}`] ?? '';
+  const prefix = input.prefix ?? '';
+  const template = input.texts[`${prefix}stage.${input.stage}`] ?? '';
   const when = input.interviewAt && input.timeZone ? formatInterview(input.interviewAt, input.timeZone) : '';
   const reason = (input.visibleReason ?? '').trim();
-  const note = reason ? (input.texts['stage.rejected.note'] ?? '').replaceAll('{السبب}', reason) : '';
+  const note = reason ? (input.texts[`${prefix}stage.rejected.note`] ?? '').replaceAll('{السبب}', reason) : '';
   return template
     .replaceAll('{الاسم}', firstName(input.name))
     .replaceAll('{الموعد}', when)
-    .replaceAll('{الملاحظة}', note);
+    .replaceAll('{الملاحظة}', note)
+    .replaceAll('{الوظيفة}', input.jobTitle ?? '')
+    .replaceAll('{التسليم}', input.taskDue ?? '')
+    .trim();
 }
 
 /** The trial lesson instructions sent with the first interview: the subject's, the all-subjects one, and the dialect rule (not English). */
@@ -64,15 +76,22 @@ export function trialInstructions(texts: Texts, subject: Subject): string {
 export function outgoingText(opts: {
   message: string;
   stage: Stage;
-  subject: Subject;
+  subject: Subject | null;
   texts: Texts;
   meetingLink?: string | null;
   trackingUrl?: string | null;
+  /** PD-95: the practical tasks sent with the first interview (staff hiring), with their due date already formatted. */
+  tasks?: Array<{ body: string }>;
+  taskDue?: string | null;
 }): string {
-  const out = [opts.message];
-  if (opts.stage === 'first_interview') {
+  const out = opts.message.trim() ? [opts.message] : [];
+  if (opts.stage === 'first_interview' && opts.subject) {
     const t = trialInstructions(opts.texts, opts.subject);
     if (t) out.push(`تفاصيل الحصة التجريبية:\n${t}`);
+  }
+  if (opts.tasks?.length) {
+    const due = opts.taskDue ? ` (آخر موعد للتسليم: ${opts.taskDue})` : '';
+    opts.tasks.forEach((t, i) => out.push(`${opts.tasks!.length > 1 ? `المهمة العملية ${i + 1}` : 'المهمة العملية'}${due}:\n${t.body}`));
   }
   if ((opts.stage === 'first_interview' || opts.stage === 'second_interview') && opts.meetingLink) out.push(`رابط اللقاء: ${opts.meetingLink}`);
   if (opts.trackingUrl) out.push(`تابع طلبك من هنا: ${opts.trackingUrl}`);

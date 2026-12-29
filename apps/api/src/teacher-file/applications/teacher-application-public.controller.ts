@@ -20,10 +20,17 @@ export class TeacherApplicationPublicController {
   }
 
   @Public()
+  @Get('jobs')
+  @Header('Cache-Control', 'no-store')
+  jobs() {
+    return this.service.jobs();
+  }
+
+  @Public()
   @Get('form')
   @Header('Cache-Control', 'no-store')
-  form() {
-    return this.service.form();
+  form(@Query('job') job?: string) {
+    return this.service.form(job);
   }
 
   @Public()
@@ -63,5 +70,30 @@ export class TeacherApplicationPublicController {
   @Header('X-Robots-Tag', 'noindex, nofollow')
   status(@Param('token') token: string) {
     return this.service.status(token);
+  }
+
+  // PD-95: a hiring applicant answers their practical task on their own tracking page (the token is the credential).
+  @Public()
+  @Post('status/:token/uploads')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  mintTaskUpload(@Param('token') token: string, @Body() body: Record<string, unknown>, @Ip() ip?: string) {
+    return this.service.mintTaskUpload(token, body ?? {}, sourceAddress(ip, this.addressPolicy));
+  }
+
+  @Public()
+  @Post('status/:token/uploads/:id/complete')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  completeTaskUpload(@Param('token') token: string, @Param('id') id: string) {
+    return this.service.completeTaskUpload(token, id);
+  }
+
+  @Public()
+  @Post('status/:token/tasks/:taskId/submissions')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  submitTask(@Param('token') token: string, @Param('taskId') taskId: string, @Body() body: Record<string, unknown>, @Ip() ip?: string) {
+    return this.service.submitTask(token, taskId, body ?? {}, sourceAddress(ip, this.addressPolicy));
   }
 }
