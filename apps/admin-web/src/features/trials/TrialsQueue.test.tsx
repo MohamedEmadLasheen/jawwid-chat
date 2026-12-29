@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { tokenStore } from '@/core/auth/tokens'
 import { makeStaff, renderWithProviders } from '@/test/utils'
+import { QUIET_STATS } from './newStudentStatsFixture'
 import type { NewStudentDto, TrialDto } from './api'
 
 /**
@@ -76,6 +77,7 @@ beforeEach(() => {
     }),
   )
   tokenStore.set({ accessToken: 'access-1', refreshToken: 'refresh-1' })
+  on('GET', /\/trials\/new-students\/stats/, () => json(QUIET_STATS))
   on('GET', /\/lessons\/access$/, () => json({ lessonManager: false, sales: true, operations: true }))
   on('GET', /\/trials(\?.*)?$/, () => json({ trials: TRIALS }))
 })

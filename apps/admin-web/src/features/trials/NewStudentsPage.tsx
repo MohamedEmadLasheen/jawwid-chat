@@ -44,6 +44,7 @@ import {
 import { useNewStudents, useTrialOp } from './hooks'
 import { SubscriptionForm, draftFrom, formErrors, toInput, type SubscriptionDraft } from './SubscriptionForm'
 import { NewStudentSetup, type SetupIntent } from './NewStudentSetup'
+import { NewStudentStats } from './NewStudentStats'
 import { EnteredFamilies } from '@/features/intake/EnteredFamilies'
 import '../teachers/teachers.css'
 import './trials.css'
@@ -238,6 +239,7 @@ export function NewStudentsPage() {
           subtitle={tx(NS.rule)}
           tabs={offered ? <TrialsAreaTabs /> : undefined}
         />
+        <NewStudentStats />
         <RequestQueue
           label={tx(NS.panelLabel)}
           reserve={wide && q.isLoading}

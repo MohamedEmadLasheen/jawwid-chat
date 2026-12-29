@@ -4,6 +4,7 @@ import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { TrialService } from './trial.service';
 import { NewStudentEnrolmentService } from '../new-students/enrolment.service';
 import { NewStudentsService } from '../new-students/new-students.service';
+import { NewStudentStatsService } from '../new-students/new-students-stats.service';
 import { PaymentsService } from '../billing/payments.service';
 import { Requires } from '../platform/permissions/route-access';
 
@@ -20,6 +21,7 @@ export class TrialController {
     private readonly enrolment: NewStudentEnrolmentService,
     private readonly payments: PaymentsService,
     private readonly forms: NewStudentsService,
+    private readonly stats: NewStudentStatsService,
   ) {}
 
   @Requires('trials.manage')
@@ -92,6 +94,19 @@ export class TrialController {
   @Get('new-students')
   newStudents(@ActorId() actorId: string) {
     return this.enrolment.page(actorId);
+  }
+
+  /** How many families and students joined, in a range against the one before, and month by month; one supervisor when asked. */
+  @Requires('new_students.view')
+  @Get('new-students/stats')
+  newStudentStats(
+    @ActorId() actorId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('supervisorId') supervisorId?: string,
+    @Query('months') months?: string,
+  ) {
+    return this.stats.stats(actorId, { from, to, supervisorId, months });
   }
 
   /** PD-16: the Operations manager assigns the supervisor; Chat creates the family. */

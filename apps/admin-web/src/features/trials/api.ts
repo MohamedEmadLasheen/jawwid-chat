@@ -205,6 +205,14 @@ export const trialsApi = {
   joinGroup: (conversationId: string) => api.post<TrialGroupContextDto>(`/trials/groups/${id(conversationId)}/join`),
   leaveGroup: (conversationId: string) => api.post<TrialGroupContextDto>(`/trials/groups/${id(conversationId)}/leave`),
   newStudents: () => api.get<{ students: NewStudentDto[]; canAssign?: boolean }>('/trials/new-students'),
+  /** How many families and students joined in a range (against the one before) and month by month; one supervisor when asked. */
+  newStudentStats: (query: { from?: string; to?: string; supervisorId?: string; months?: number }) =>
+    api.get<NewStudentStatsDto>('/trials/new-students/stats', {
+      ...(query.from ? { from: query.from } : {}),
+      ...(query.to ? { to: query.to } : {}),
+      ...(query.supervisorId ? { supervisorId: query.supervisorId } : {}),
+      ...(query.months ? { months: String(query.months) } : {}),
+    }),
   /** PD-16: the Operations manager assigns the supervisor; Chat creates the family. */
   assignNewStudent: (trialId: string, body: { supervisorId?: string; email?: string; familyId?: string }) =>
     api.post<AssignResult>(`/trials/new-students/${id(trialId)}/assign`, body),
@@ -219,6 +227,43 @@ export const trialsApi = {
   /** PD-32: clear the parent's wrong-code count (audited). */
   resetSignupAttempts: (trialId: string) =>
     api.post<{ cleared: number }>(`/trials/new-students/${id(trialId)}/signup-attempts/reset`),
+}
+
+/** Where a student's join day came from: typed by staff, the first PAID subscription, or nowhere (not counted in any month). */
+export type JoinSource = 'typed' | 'first_payment' | 'unknown'
+
+export interface NewStudentCounts {
+  families: number
+  students: number
+}
+
+export interface NewStudentRange {
+  from: string
+  to: string
+}
+
+/** GET /trials/new-students/stats: how many families and students joined (apps/api/src/new-students/new-students-stats.service.ts). */
+export interface NewStudentStatsDto {
+  today: string
+  range: NewStudentRange
+  previousRange: NewStudentRange
+  current: NewStudentCounts
+  previous: NewStudentCounts
+  thisMonth: NewStudentCounts
+  lastMonth: NewStudentCounts
+  months: Array<{ month: string } & NewStudentCounts>
+  families: Array<{
+    familyId: string
+    familyName: string
+    supervisorNames: string[]
+    joinedOn: string
+    students: Array<{ learnerId: string; name: string; joinedOn: string; source: JoinSource; supervisorId: string | null }>
+  }>
+  unknown: NewStudentCounts & {
+    list: Array<{ learnerId: string; name: string; familyId: string; familyName: string; supervisorName: string | null; canSetJoinDate: boolean }>
+    truncated: boolean
+  }
+  supervisors: Array<{ id: string; name: string }>
 }
 
 export interface TrialSlotsDto {
@@ -239,6 +284,7 @@ export const trialKeys = {
   teachers: ['trials', 'teachers'] as const,
   slots: (teacherId: string, duration: number, from: string) => ['trials', 'slots', teacherId, duration, from] as const,
   newStudents: ['trials', 'new-students'] as const,
+  newStudentStats: (from: string, to: string, supervisorId: string) => ['trials', 'new-students', 'stats', from, to, supervisorId] as const,
   prefill: (trialId: string) => ['trials', 'subscription-prefill', trialId] as const,
   group: (conversationId: string) => ['trials', 'group', conversationId] as const,
 }
