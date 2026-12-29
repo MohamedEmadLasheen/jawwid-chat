@@ -65,6 +65,7 @@ import { PayrollTabsModule } from '../../src/payroll-tabs/payroll-tabs.module';
 import { PayrollEngineModule } from '../../src/payroll-engine/payroll-engine.module';
 import { StudentArabMarkModule } from '../../src/student-arab-mark/student-arab-mark.module';
 import { AppUpdateModule } from '../../src/app-update/app-update.module';
+import { StudentSubjectsModule } from '../../src/student-subjects/student-subjects.module';
 import { PARENT_NOTICES } from '../../src/lesson-audio/parent-notices';
 import { FIRST_LOGIN_MAILER, type MailSender } from '../../src/account-recovery/recovery-delivery';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
@@ -234,7 +235,7 @@ beforeAll(async () => {
     imports: [
       PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule,
       WhiteboardModule, BillingModule, ScheduledCallModule, ScheduledMessageModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
-      ModerationModule, RewardModule, CertificateModule, StaffProfileModule, OccasionsModule, FinanceModule, MoneyInModule, MoneyOutModule, MonthResultModule, PayrollTabsModule, PayrollEngineModule, StudentArabMarkModule, AppUpdateModule,
+      ModerationModule, RewardModule, CertificateModule, StaffProfileModule, OccasionsModule, FinanceModule, MoneyInModule, MoneyOutModule, MonthResultModule, PayrollTabsModule, PayrollEngineModule, StudentArabMarkModule, AppUpdateModule, StudentSubjectsModule,
     ],
   })
     .overrideProvider(FIRST_LOGIN_MAILER)

@@ -208,7 +208,7 @@ create table chat.subject_package (
   plan_months      smallint,
   starts_on        date not null,
   source           text not null check (source in ('manual', 'payment_request')),
-  request_id       uuid references chat.payment_request (id),
+  request_id       uuid,  -- the payment request (no foreign key: it is truncated by older specs and never deleted)
   note             text,
   created_by       uuid references chat.staff (id),
   created_at       timestamptz not null default now(),
@@ -711,7 +711,6 @@ begin
 end;
 $$;
 revoke all on function chat.refresh_subject_events(uuid) from public;
-grant execute on function chat.refresh_subject_events(uuid) to chat_app;
 
 create or replace function chat.subject_lock_writes_events()
 returns trigger
@@ -733,10 +732,22 @@ declare f text;
 begin
   foreach f in array array[
     'chat.lesson_teacher_ok(uuid, uuid, uuid)', 'chat.subject_supervisor(uuid)', 'chat.subject_lessons_used(uuid, date)',
-    'chat.subject_balance(uuid)', 'chat.can_grant_subject_extra_lessons(uuid, uuid)', 'chat.refresh_subject_lock(uuid, boolean)',
+    'chat.subject_balance(uuid)', 'chat.can_grant_subject_extra_lessons(uuid, uuid)',
     'chat.grant_subject_extra_lessons(uuid, uuid, integer, text)', 'chat.subject_extras_left(uuid)', 'chat.subject_package_closed(uuid)']
   loop
     execute format('revoke all on function %s from public', f);
     execute format('grant execute on function %s to chat_app', f);
   end loop;
 end $$;
+
+-- Definer functions only the database itself calls (triggers and other definer functions): not executable by a request role.
+revoke all on function chat.refresh_subject_lock(uuid, boolean) from public, chat_app;
+revoke all on function chat.subject_lock_writes_events() from public, chat_app;
+revoke all on function chat.subject_package_refreshes_lock() from public, chat_app;
+revoke all on function chat.subject_request_credits_lessons() from public, chat_app;
+revoke all on function chat.refresh_subject_events(uuid) from chat_app;
+
+-- Account purge (PD-73): these uuid columns are not personal data of an account and have no foreign key.
+select pg_temp.patch_fn('chat._purge_polymorphic_ignored()'::regprocedure,
+  '(''learner_access'', ''overdue_instalment_id''),',
+  '(''learner_access'', ''overdue_instalment_id''), (''learner_subject'', ''course_id''), (''subject_package'', ''request_id''),');
