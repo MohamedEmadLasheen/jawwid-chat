@@ -46,6 +46,7 @@ export const P = {
   total: { en: 'Lessons in the package', ar: 'حصص الباقة' },
   used: { en: 'Used', ar: 'المستهلكة' },
   remaining: { en: 'Remaining', ar: 'المتبقية' },
+  subjectLabel: { en: 'Subject', ar: 'المادة' },
   window: { en: 'Package window', ar: 'مدة الباقة' },
   windowRange: { en: 'from {from} to {to}', ar: 'من {from} إلى {to}' },
   windowOpen: { en: 'from {from}', ar: 'من {from}' },

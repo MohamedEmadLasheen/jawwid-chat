@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { withSubject } from '@/features/subjects/copy'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAnyReasonLookup } from '@/features/lesson-panel/reasons'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
@@ -120,7 +121,7 @@ function RecordView({ l, onClose, onMode }: { l: LessonRecord; onClose: () => vo
   ]
   return (
     <Dialog
-      title={`${tx(J.recordTitle)} — ${l.learner.name}`}
+      title={`${tx(J.recordTitle)} — ${withSubject(l.learner.name, l.subject)}`}
       onClose={onClose}
       footer={
         <>
