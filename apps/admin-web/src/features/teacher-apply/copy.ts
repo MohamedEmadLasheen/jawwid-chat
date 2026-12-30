@@ -1,6 +1,7 @@
 /** PD-92: every word the public application pages show. Arabic only; the academy's name is always written جَوِّد. */
 const AR = {
   docTitle: 'انضم إلى جَوِّد | التقديم للمعلمين',
+  subjectLine: (subject: string) => `التقديم لتدريس مادة: ${subject}`,
   hero: {
     kicker: 'باب التقديم للمعلمين',
     title: 'انضم إلى أسرة جَوِّد',
@@ -142,6 +143,7 @@ type Dict = typeof AR
 /** English. Same shape as the Arabic; a missing line is a type error, so nothing is ever blank. */
 const EN: Dict = {
   docTitle: 'Join Jawwid | Teacher application',
+  subjectLine: (subject: string) => `Applying to teach: ${subject}`,
   hero: {
     kicker: 'Teacher applications',
     title: 'Join the Jawwid family',

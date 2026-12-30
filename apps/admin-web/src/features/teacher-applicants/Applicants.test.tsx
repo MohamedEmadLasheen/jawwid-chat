@@ -334,6 +334,39 @@ describe('the settings', () => {
   })
 })
 
+describe('the subject links and forms (PD-98)', () => {
+  const SUBJECTS = ['quran', 'arabic', 'math', 'english', 'science'].map((subject) => ({ subject, path: `/apply/subjects/${subject}`, url: `https://apply.test/apply/subjects/${subject}`, questionCount: 6 }))
+  beforeEach(() => {
+    on('GET', /\/teacher-applications\/form\/subjects$/, () => json({ subjects: SUBJECTS, general: { path: '/apply', url: 'https://apply.test/apply' } }))
+    on('GET', /\/teacher-applications\/form\/questions\?subject=math$/, () => json({ subject: 'math', questions: QUESTIONS.filter((x) => x.key !== 'subject') }))
+  })
+  it('lists the five subjects and the general form, each with a copy-link button', async () => {
+    const user = userEvent.setup()
+    const write = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+    render('/teachers/applicants?view=settings')
+    await user.click(await screen.findByRole('button', { name: 'روابط المواد ونماذجها' }))
+    for (const s of ['quran', 'arabic', 'math', 'english', 'science', 'general']) expect(await screen.findByTestId(`subject-${s}`)).toBeInTheDocument()
+    await user.click(within(screen.getByTestId('subject-math')).getByRole('button', { name: /نسخ الرابط/ }))
+    expect(write).toHaveBeenCalledWith('https://apply.test/apply/subjects/math')
+    await user.click(within(screen.getByTestId('subject-general')).getByRole('button', { name: /نسخ الرابط/ }))
+    expect(write).toHaveBeenLastCalledWith('https://apply.test/apply')
+    expect(within(screen.getByTestId('subject-general')).queryByRole('button', { name: /تعديل النموذج/ })).toBeNull()
+  })
+  it('edits one subject\'s form with the subject in every call, never the general one', async () => {
+    const user = userEvent.setup()
+    on('POST', /\/form\/questions\/reorder\?subject=math$/, () => json({ subject: 'math', questions: QUESTIONS }))
+    render('/teachers/applicants?view=settings')
+    await user.click(await screen.findByRole('button', { name: 'روابط المواد ونماذجها' }))
+    await user.click(within(await screen.findByTestId('subject-math')).getByRole('button', { name: /تعديل النموذج/ }))
+    await screen.findByTestId('question-age')
+    expect(screen.queryByTestId('question-subject')).toBeNull()
+    await user.click(within(screen.getByTestId('question-age')).getByRole('button', { name: /^تحريك لأعلى/ }))
+    await waitFor(() => expect(calls('POST', /reorder\?subject=math$/)).toHaveLength(1))
+    expect(calls('POST', /reorder$/)).toHaveLength(0)
+  })
+})
+
 describe('the Teacher File card', () => {
   const TF = { access: { canEditPersonal: false, canWriteSupervision: true }, teacher: { id: 't-1', name: 'Teacher One', isActive: true, leftAt: null }, personal: { fullName: 'Teacher One', phone: null, email: null, joinedOn: '2025-09-01', updatedAt: '2026-10-18T09:00:00Z', updatedBy: null }, assignedStudents: [], supervision: { complaints: [], monthlyComments: [], daysOff: [] }, employment: { teachingMarket: null, studentCount: 0 }, history: { bonuses: [], deductions: [] } }
   it('links to the application only when one exists', async () => {

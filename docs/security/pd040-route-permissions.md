@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-893 routes.
+894 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -787,6 +787,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | DELETE | `/api/v1/teacher-applications/form/questions/:questionId` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.removeQuestion` |
 | PATCH | `/api/v1/teacher-applications/form/questions/:questionId` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.updateQuestion` |
 | POST | `/api/v1/teacher-applications/form/questions/reorder` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.reorder` |
+| GET | `/api/v1/teacher-applications/form/subjects` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.subjectForms` |
 | GET | `/api/v1/teacher-applications/form/texts` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.texts` |
 | PUT | `/api/v1/teacher-applications/form/texts/:key` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.saveText` |
 | GET | `/api/v1/teacher-applications/meeting/assignees` | self-service | `teacher-file/applications/teacher-application.controller.ts#TeacherApplicationController.meetingAssignees` |
