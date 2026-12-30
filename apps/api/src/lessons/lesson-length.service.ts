@@ -75,7 +75,7 @@ export class LessonLengthService {
       return { ...base, active: active ? this.activeDto(active) : null, merge: { available: false, refusal }, extend: { available: false, refusal } };
     }
     const next = await this.nextLesson(this.prisma, lesson);
-    const place = await positionAt(this.prisma, lesson.learnerId, lesson.startsAt);
+    const place = await positionAt(this.prisma, lesson.learnerId, lesson.startsAt, lesson.subjectId ?? null);
     const mergeRefusal = !next
       ? 'no_next_lesson'
       : place && place.n + 1 > place.m
@@ -210,7 +210,7 @@ export class LessonLengthService {
   ) {
     const next = await this.nextLesson(tx, lesson);
     if (!next) throw stateError(REFUSALS.no_next_lesson!);
-    const place = await positionAt(tx, lesson.learnerId, lesson.startsAt);
+    const place = await positionAt(tx, lesson.learnerId, lesson.startsAt, lesson.subjectId ?? null);
     if (place && place.n + 1 > place.m) throw stateError(REFUSALS.next_outside_package!);
     const waiting = await tx.apologyRequest.count({ where: { lessonId: next.id, status: 'pending' } });
     if (waiting > 0) throw stateError(REFUSALS.next_has_request!);
@@ -264,7 +264,7 @@ export class LessonLengthService {
     const current = minutesOf(fresh.startsAt, fresh.endsAt);
     let targets: Array<{ id: string; startsAt: Date; endsAt: Date; weight: number; originalMinutes: number | null }> = [{ id: lesson.id, ...fresh }];
     if (scope === 'rest') {
-      const place = await positionAt(tx, lesson.learnerId, lesson.startsAt);
+      const place = await positionAt(tx, lesson.learnerId, lesson.startsAt, lesson.subjectId ?? null);
       if (!place) throw stateError(REFUSALS.no_package!);
       targets = [...targets, ...(await this.remainingInPackage(tx, lesson, place))];
     }
@@ -319,7 +319,7 @@ export class LessonLengthService {
   private async keepForFutureLessons(
     tx: Tx, actor: Actor, lesson: LessonWithRelations, targets: Array<{ startsAt: Date }>, batchId: string, minutes: number,
   ) {
-    const place = await positionAt(tx, lesson.learnerId, lesson.startsAt);
+    const place = await positionAt(tx, lesson.learnerId, lesson.startsAt, lesson.subjectId ?? null);
     if (!place) return;
     const left = Math.max(0, place.m - place.n) - (targets.length - 1);
     if (left <= 0) return;

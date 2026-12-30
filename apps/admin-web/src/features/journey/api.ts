@@ -32,6 +32,8 @@ export interface ReportInput {
 
 export interface LessonRecord {
   id: string
+  /** PD-97: only for a student who has added subjects. */
+  subject?: { id: string | null; name: string } | null
   learner: { id: string; name: string }
   teacher: { id: string; name: string }
   kind: string

@@ -131,19 +131,21 @@ class _MyPaymentsScreenState extends ConsumerState<MyPaymentsScreen> {
   /// PD-30: "Request renewal" -- once per child per academy day. A second request the
   /// same day (409 `COMM.SUBSCRIPTION_STATE`) means it is already asked for: said as
   /// such, not as an error.
-  Future<void> _requestRenewal(ChildSubscription s) async {
+  Future<void> _requestRenewal(ChildSubscription s, {String? subjectId}) async {
     if (_requesting != null) return;
-    setState(() => _requesting = s.childId);
+    // PD-97: a renewal for one subject is remembered under its own key.
+    final key = subjectId == null ? s.childId : '${s.childId}:$subjectId';
+    setState(() => _requesting = key);
     try {
-      await ref.read(billingRepositoryProvider).requestRenewal(s.childId);
+      await ref.read(billingRepositoryProvider).requestRenewal(s.childId, subjectId: subjectId);
       if (!mounted) return;
-      setState(() => _renewalRequested.add(s.childId));
+      setState(() => _renewalRequested.add(key));
       unawaited(_refresh());
     } catch (error) {
       if (!mounted) return;
       final appError = asAppErrorOf(error);
       if (appError.code == BillingErrors.subscriptionState) {
-        setState(() => _renewalRequested.add(s.childId));
+        setState(() => _renewalRequested.add(key));
       } else {
         _snack(billingFailureText(appError, L10n.of(context)));
       }
@@ -261,8 +263,11 @@ class _MyPaymentsScreenState extends ConsumerState<MyPaymentsScreen> {
                   focused: s.childId == widget.focusChildId,
                   renewalRequested: _renewalRequested.contains(s.childId),
                   requesting: _requesting == s.childId,
+                  requestedSubjectKeys: _renewalRequested,
+                  requestingKey: _requesting,
                   onPay: () => unawaited(_jumpToDue()),
                   onRequestRenewal: () => unawaited(_requestRenewal(s)),
+                  onRequestSubjectRenewal: (subjectId) => unawaited(_requestRenewal(s, subjectId: subjectId)),
                 ),
             ],
             confirming: _confirming,

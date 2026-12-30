@@ -34,6 +34,13 @@ enum LessonTicketKind {
 }
 
 /// One ticket the server offers: for one lesson, or -- a regular-time change -- for a child.
+/// PD-97: `subject: {id, name}` on a lesson, ticket, calendar entry or slot -> the name, or null.
+String? subjectNameOf(Object? raw) {
+  if (raw is! Map) return null;
+  final name = raw['name'];
+  return name is String && name.trim().isNotEmpty ? name : null;
+}
+
 class LessonTicket {
   const LessonTicket({
     required this.kind,
@@ -47,7 +54,11 @@ class LessonTicket {
     this.lengthLabelAr,
     this.lengthLabelEn,
     this.isGroup = false,
+    this.subjectName,
   });
+
+  /// PD-97: the subject this lesson is for; null for a student without added subjects (and from an older server).
+  final String? subjectName;
 
   /// PD-94: the lesson is a group lesson -- its report is the group's one report and attendance list.
   final bool isGroup;
@@ -275,7 +286,11 @@ class ScheduledLesson {
     this.movedFromStartsAt,
     this.groupName,
     this.studentCount,
+    this.subjectName,
   });
+
+  /// PD-97: the subject this lesson is for; null when the server names none.
+  final String? subjectName;
 
   /// PD-94: a group lesson -- ONE lesson for the whole group. A family reads only the group's name and the number of students.
   final String? groupName;

@@ -205,6 +205,8 @@ export const trialsApi = {
   joinGroup: (conversationId: string) => api.post<TrialGroupContextDto>(`/trials/groups/${id(conversationId)}/join`),
   leaveGroup: (conversationId: string) => api.post<TrialGroupContextDto>(`/trials/groups/${id(conversationId)}/leave`),
   newStudents: () => api.get<{ students: NewStudentDto[]; canAssign?: boolean }>('/trials/new-students'),
+  /** New families and students per period, per month and per supervisor, within what the viewer may see. */
+  newStudentStats: (query: NewStudentStatsQuery) => api.get<NewStudentStatsDto>('/trials/new-students/stats', { ...query }),
   /** PD-16: the Operations manager assigns the supervisor; Chat creates the family. */
   assignNewStudent: (trialId: string, body: { supervisorId?: string; email?: string; familyId?: string }) =>
     api.post<AssignResult>(`/trials/new-students/${id(trialId)}/assign`, body),
@@ -219,6 +221,48 @@ export const trialsApi = {
   /** PD-32: clear the parent's wrong-code count (audited). */
   resetSignupAttempts: (trialId: string) =>
     api.post<{ cleared: number }>(`/trials/new-students/${id(trialId)}/signup-attempts/reset`),
+}
+
+/** Families and students, the two numbers every statistic shows side by side. */
+export interface NewCount {
+  families: number
+  students: number
+}
+
+/** The two numbers, and the same two for each source (trial lesson / transferred / entered by hand, source not recorded). */
+export interface NewCountBySource extends NewCount {
+  by: Record<'trial' | 'transferred' | 'trial_unpaid' | 'entered', NewCount>
+}
+
+/** GET /trials/new-students/stats -- mirrored from apps/api/src/new-students/new-student-stats.ts. All days are the academy's. */
+export interface NewStudentStatsDto {
+  zone: string
+  today: string
+  scope: { supervisorId: string | null; source: 'trial' | 'transferred' | 'trial_unpaid' | 'entered' | null }
+  thisMonth: NewCountBySource & { month: string }
+  period: {
+    from: string
+    to: string
+    current: NewCountBySource
+    previous: NewCountBySource & { from: string; to: string }
+    diff: NewCount
+  }
+  months: Array<NewCountBySource & { month: string; diff: NewCount }>
+  /** Students who joined in the period; only when a supervisor is chosen. */
+  people: Array<{ learnerId: string; name: string; familyId: string; familyName: string; joinedOn: string; source: 'trial' | 'transferred' | 'trial_unpaid' | 'entered' | null }>
+  /** Loaded before the system had joining dates: never counted in a month. */
+  noJoinDate: NewCount
+  supervisors: Array<{ id: string; name: string; students: number }>
+}
+
+export interface NewStudentStatsQuery {
+  from: string
+  to: string
+  compareFrom?: string
+  compareTo?: string
+  supervisorId?: string
+  /** Absent = the headline (a trial lesson and paid). 'all' = every kind. */
+  source?: 'all' | 'trial' | 'transferred' | 'trial_unpaid' | 'entered'
 }
 
 export interface TrialSlotsDto {
@@ -239,6 +283,7 @@ export const trialKeys = {
   teachers: ['trials', 'teachers'] as const,
   slots: (teacherId: string, duration: number, from: string) => ['trials', 'slots', teacherId, duration, from] as const,
   newStudents: ['trials', 'new-students'] as const,
+  newStudentStats: (q: object) => ['trials', 'new-students', 'stats', q] as const,
   prefill: (trialId: string) => ['trials', 'subscription-prefill', trialId] as const,
   group: (conversationId: string) => ['trials', 'group', conversationId] as const,
 }

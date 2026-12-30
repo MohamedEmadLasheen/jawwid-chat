@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-894 routes.
+900 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -323,6 +323,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/invoices/:id/link` | billing.view | `billing/payments.controller.ts#PaymentsController.invoiceLink` |
 | GET | `/api/v1/learner-certificates` | not for staff | `certificates/certificate.controller.ts#CertificateController.list` |
 | POST | `/api/v1/learner-certificates` | not for staff | `certificates/certificate.controller.ts#CertificateController.request` |
+| PATCH | `/api/v1/learner-subjects/:id` | subscriptions.manage | `student-subjects/student-subjects.controller.ts#StudentSubjectsController.patch` |
+| POST | `/api/v1/learner-subjects/:id/extra-lessons` | chat.use | `student-subjects/student-subjects.controller.ts#StudentSubjectsController.extraLessons` |
+| POST | `/api/v1/learner-subjects/:id/packages` | subscriptions.manage | `student-subjects/student-subjects.controller.ts#StudentSubjectsController.addPackage` |
 | GET | `/api/v1/learners` | students.view | `lessons/journey.controller.ts#JourneyController.students` |
 | POST | `/api/v1/learners/:id/enrollment` | students.manage | `lessons/journey.controller.ts#JourneyController.setEnrollment` |
 | POST | `/api/v1/learners/:id/extra-lessons` | chat.use | `billing/subscriptions.controller.ts#SubscriptionsController.extraLessons` |
@@ -339,6 +342,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/learners/:id/schedule` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.setSchedule` |
 | POST | `/api/v1/learners/:id/schedule-change-requests` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.requestChange` |
 | GET | `/api/v1/learners/:id/schedule-options` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.scheduleOptions` |
+| GET | `/api/v1/learners/:id/subjects` | subscriptions.view | `student-subjects/student-subjects.controller.ts#StudentSubjectsController.list` |
+| POST | `/api/v1/learners/:id/subjects` | subscriptions.manage | `student-subjects/student-subjects.controller.ts#StudentSubjectsController.add` |
 | GET | `/api/v1/learners/:id/subscription` | subscriptions.view | `billing/subscriptions.controller.ts#SubscriptionsController.view` |
 | POST | `/api/v1/learners/:id/subscription-exceptions` | subscriptions.manage | `billing/subscriptions.controller.ts#SubscriptionsController.grant` |
 | POST | `/api/v1/learners/:id/subscriptions` | subscriptions.manage | `billing/subscriptions.controller.ts#SubscriptionsController.add` |
@@ -884,6 +889,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/trials/new-students/:trialId/signup-attempts/reset` | new_students.manage | `lessons/trial.controller.ts#TrialController.resetSignupAttempts` |
 | POST | `/api/v1/trials/new-students/:trialId/signup-code/invalidate` | new_students.manage | `lessons/trial.controller.ts#TrialController.invalidateSignupCode` |
 | POST | `/api/v1/trials/new-students/:trialId/supervisor` | new_students.manage | `lessons/trial.controller.ts#TrialController.changeNewStudentSupervisor` |
+| GET | `/api/v1/trials/new-students/stats` | new_students.view | `lessons/trial.controller.ts#TrialController.newStudentStats` |
 | GET | `/api/v1/trials/prospects` | trials.view | `lessons/trial.controller.ts#TrialController.prospects` |
 | POST | `/api/v1/trials/prospects` | trials.manage | `lessons/trial.controller.ts#TrialController.createProspect` |
 | GET | `/api/v1/trials/slots` | trials.view | `lessons/trial.controller.ts#TrialController.slots` |

@@ -1,4 +1,5 @@
 import { ShieldService } from '../../contact-shield/shield.service';
+import { chatFollowsStudentSupervisor } from '../../student-subjects/subject-rules';
 import { displayedAsPrimary } from './display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from './responsible-supervisor';
@@ -946,6 +947,7 @@ export class ConversationService {
     const existing = await this.prisma.conversation.findFirst({
       where: {
         learnerId,
+        subjectId: null, // PD-97: an added subject's own chat is not "the student's group"
         type: ConversationType.STUDENT_GROUP,
         archivedAt: null,
       },
@@ -1028,6 +1030,55 @@ export class ConversationService {
   }
 
   /**
+   * PD-97 case A: the own student group chat of an ADDED subject, created in the caller's transaction (with the subject).
+   * Members as for the student's group: the family's messaging contacts, the subject's supervisor, and the SUBJECT's teacher.
+   * The caller has already checked who may add a subject; this only builds the chat.
+   */
+  async createSubjectGroupTx(
+    tx: Prisma.TransactionClient,
+    learner: { id: string; name: string; organizationId: string; familyId: string },
+    subject: { id: string; teacherId: string; courseName: string },
+    supervisorId: string,
+    actorId: string,
+  ): Promise<Conversation> {
+    const contacts = await tx.contact.findMany({ where: { familyId: learner.familyId, isActive: true, canMessage: true }, select: { id: true } });
+    const members: MemberSpec[] = [
+      ...contacts.map((c) => ({ actorId: c.id, actorKind: ActorKind.CONTACT, memberRole: MemberRole.PARENT })),
+      { actorId: supervisorId, actorKind: ActorKind.STAFF, memberRole: MemberRole.ADMIN },
+      { actorId: subject.teacherId, actorKind: ActorKind.TEACHER, memberRole: MemberRole.TEACHER },
+    ];
+    const conv = await tx.conversation.create({
+      data: {
+        organizationId: learner.organizationId,
+        type: ConversationType.STUDENT_GROUP,
+        familyId: learner.familyId,
+        learnerId: learner.id,
+        subjectId: subject.id,
+        title: `${learner.name} · ${subject.courseName} · Jawwid`,
+      },
+    });
+    await tx.conversationMember.createMany({
+      data: members.map((m) => ({
+        conversationId: conv.id, actorId: m.actorId, actorKind: m.actorKind, memberRole: m.memberRole, isSilent: m.isSilent ?? false, addedBy: actorId,
+      })),
+    });
+    await this.systemMessage(tx, conv.id, 'group.created', { learner: learner.name });
+    await this.audit.event(tx, {
+      familyId: learner.familyId,
+      actorKind: ActorKind.SYSTEM,
+      actorId: null,
+      type: 'student_group_created',
+      payload: { conversationId: conv.id, learnerId: learner.id, subjectId: subject.id },
+    });
+    await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, {
+      conversationId: conv.id,
+      added: members.map((m) => m.actorId),
+      removed: [],
+    });
+    return conv;
+  }
+
+  /**
    * Reconcile a group's membership with current Core relationships.
    *
    * Called when the assigned teacher changes, a contact is added or
@@ -1054,7 +1105,7 @@ export class ConversationService {
     }
 
     const conv = await this.prisma.conversation.findFirst({
-      where: { learnerId, type: ConversationType.STUDENT_GROUP, archivedAt: null },
+      where: { learnerId, subjectId: null, type: ConversationType.STUDENT_GROUP, archivedAt: null },
     });
     if (!conv) return null;
 
@@ -1163,7 +1214,7 @@ export class ConversationService {
    */
   async archiveStudentGroup(learnerId: string, reason: string, actorId?: string): Promise<void> {
     const conv = await this.prisma.conversation.findFirst({
-      where: { learnerId, type: ConversationType.STUDENT_GROUP, archivedAt: null },
+      where: { learnerId, subjectId: null, type: ConversationType.STUDENT_GROUP, archivedAt: null },
     });
     if (!conv) return;
 
@@ -1597,43 +1648,24 @@ export class ConversationService {
     const swapAdmin = async (conversationId: string) => {
       if (done.has(conversationId)) return;
       done.add(conversationId);
-      const removed: string[] = [];
-      for (const oldId of oldIds) {
-        const ended = await tx.conversationMember.updateMany({
-          where: { conversationId, actorId: oldId, actorKind: ActorKind.STAFF, leftAt: null },
-          data: { leftAt: new Date() },
-        });
-        if (ended.count > 0) removed.push(oldId);
-      }
-      // PD-35: the new supervisor may already sit here by choice; the row is
-      // theirs now as supervisor, and the seat ends as absorbed. Read under the
-      // seat's lock, so a leave of that seat is never half-seen.
-      const present = await this.absorbSeat(tx, conversationId, newSupervisorId);
-      if (!present) {
-        await tx.conversationMember.create({
-          data: {
-            conversationId,
-            actorId: newSupervisorId,
-            actorKind: ActorKind.STAFF,
-            memberRole: MemberRole.ADMIN,
-            addedBy: actorId,
-          },
-        });
-      }
-      await this.systemMessage(tx, conversationId, 'group.supervisor_changed', { supervisor: newcomer?.name ?? null });
-      await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, {
-        conversationId,
-        added: present ? [] : [newSupervisorId],
-        removed,
-      });
-      evictions.push({ conversationId, removed });
+      evictions.push(await this.swapSupervisorSeat(tx, conversationId, oldIds, newSupervisorId, newcomer?.name ?? null, actorId));
     };
 
-    const studentGroups = await tx.conversation.findMany({
+    const found = await tx.conversation.findMany({
       where: { learnerId: { in: learnerIds }, type: ConversationType.STUDENT_GROUP, archivedAt: null },
-      select: { id: true },
+      select: { id: true, subjectId: true },
     });
-    for (const g of studentGroups) await swapAdmin(g.id);
+    // PD-97 rule 2: an added subject with its OWN supervisor keeps its chat's supervisor; only the student's own chat and the
+    // chats of subjects that follow the student's supervisor move with the child.
+    const own = new Set(
+      found.some((g) => g.subjectId)
+        ? (await tx.learnerSubject.findMany({
+            where: { id: { in: found.map((g) => g.subjectId).filter((x): x is string => !!x) }, supervisorId: { not: null } },
+            select: { id: true },
+          })).map((x) => x.id)
+        : [],
+    );
+    for (const g of found) if (chatFollowsStudentSupervisor(g.subjectId, own)) await swapAdmin(g.id);
 
     const anchored = await tx.conversationLearner.findMany({
       where: { learnerId: { in: learnerIds } },
@@ -1669,6 +1701,63 @@ export class ConversationService {
       evictions.push({ conversationId, removed });
     }
     return evictions;
+  }
+
+  /** The admin seat of one student group passes from the old supervisors to the new one (the shared body of a supervision change). */
+  private async swapSupervisorSeat(
+    tx: Prisma.TransactionClient,
+    conversationId: string,
+    oldIds: string[],
+    newSupervisorId: string,
+    newcomerName: string | null,
+    actorId: string | null,
+  ): Promise<{ conversationId: string; removed: string[] }> {
+    const removed: string[] = [];
+    for (const oldId of oldIds) {
+      const ended = await tx.conversationMember.updateMany({
+        where: { conversationId, actorId: oldId, actorKind: ActorKind.STAFF, leftAt: null },
+        data: { leftAt: new Date() },
+      });
+      if (ended.count > 0) removed.push(oldId);
+    }
+    // PD-35: the new supervisor may already sit here by choice; the row is
+    // theirs now as supervisor, and the seat ends as absorbed. Read under the
+    // seat's lock, so a leave of that seat is never half-seen.
+    const present = await this.absorbSeat(tx, conversationId, newSupervisorId);
+    if (!present) {
+      await tx.conversationMember.create({
+        data: {
+          conversationId,
+          actorId: newSupervisorId,
+          actorKind: ActorKind.STAFF,
+          memberRole: MemberRole.ADMIN,
+          addedBy: actorId,
+        },
+      });
+    }
+    await this.systemMessage(tx, conversationId, 'group.supervisor_changed', { supervisor: newcomerName });
+    await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, {
+      conversationId,
+      added: present ? [] : [newSupervisorId],
+      removed,
+    });
+    return { conversationId, removed };
+  }
+
+  /**
+   * PD-97 rule 2: the supervisor of ONE added subject changed (its own, or back to the student's): the admin seat of the
+   * subject's own student group (case A) passes the same way. Returns the eviction for the caller to send after commit.
+   */
+  async swapSubjectChatSupervisor(
+    tx: Prisma.TransactionClient,
+    conversationId: string,
+    oldSupervisorId: string | null,
+    newSupervisorId: string,
+    actorId: string | null,
+  ): Promise<{ conversationId: string; removed: string[] } | null> {
+    if (oldSupervisorId === newSupervisorId) return null;
+    const newcomer = await tx.staff.findUnique({ where: { id: newSupervisorId }, select: { name: true } });
+    return this.swapSupervisorSeat(tx, conversationId, oldSupervisorId ? [oldSupervisorId] : [], newSupervisorId, newcomer?.name ?? null, actorId);
   }
 
   /**

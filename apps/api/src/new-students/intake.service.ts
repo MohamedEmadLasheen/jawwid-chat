@@ -434,6 +434,15 @@ export class FamilyIntakeService {
       ? await this.prisma.learner.findMany({ where: { id: { in: learnerIds } }, select: { id: true, name: true } })
       : [];
     const nameOf = new Map(children.map((c) => [c.id, c.name]));
+    // Where each child came from, as recorded: a live carried-over package means moved from the old system with lessons
+    // already taken; without one the record cannot say (entered by hand, source not recorded).
+    const carried = new Set(
+      learnerIds.length
+        ? (await this.prisma.$queryRaw<Array<{ learner_id: string }>>`
+            SELECT DISTINCT learner_id::text AS learner_id FROM chat.learner_subscription
+             WHERE learner_id = ANY(${learnerIds}::uuid[]) AND source = 'carried_over' AND voided_at IS NULL`).map((r) => r.learner_id)
+        : [],
+    );
     const signup = await this.signupStates(rows.map((r) => r.account_id).filter((a): a is string => a !== null));
     return {
       viewer: s.standing,
@@ -452,7 +461,9 @@ export class FamilyIntakeService {
           familyId: r.family_id,
           contactId: r.contact_id,
           parentName: r.parent_name,
-          children: r.learner_ids.map((id) => ({ id, name: nameOf.get(id) ?? null })),
+          children: r.learner_ids.map((id) => ({ id, name: nameOf.get(id) ?? null, source: carried.has(id) ? ('transferred' as const) : ('entered' as const) })),
+          // The family's own word: transferred only when every child has the carried-over package.
+          source: r.learner_ids.length > 0 && r.learner_ids.every((id) => carried.has(id)) ? ('transferred' as const) : r.learner_ids.some((id) => carried.has(id)) ? ('mixed' as const) : ('entered' as const),
           enteredBy: { id: r.entered_by, name: r.entered_by_name },
           enteredAt: r.entered_at.toISOString(),
           supervisor: o.supervisor,

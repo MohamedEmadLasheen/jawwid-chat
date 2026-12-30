@@ -60,6 +60,7 @@ class HttpLessonRepository implements LessonRepository {
         endsAt: endsAt == null ? null : AppClock.view(endsAt),
         learnerId: learnerId,
         learnerName: learner['name'] as String? ?? '',
+        subjectName: subjectNameOf(row['subject']),
         suggestedLessonNumber: (row['suggestedLessonNumber'] as num?)?.toInt(),
         suggestedLessonTotal: (row['suggestedLessonTotal'] as num?)?.toInt(),
         lengthLabelAr: row['lengthMarker'] is Map ? (row['lengthMarker'] as Map)['labelAr'] as String? : null,
@@ -198,6 +199,7 @@ class HttpLessonRepository implements LessonRepository {
       avatarUrl: text(d['avatarUrl']),
       age: (d['age'] as num?)?.toInt(),
       courseName: text(course?['name']),
+      subjectName: subjectNameOf(d['subject']),
       teacherName: text(teacher?['name']),
       schedule: [
         for (final s in (d['schedule'] as List?) ?? const [])
@@ -207,6 +209,7 @@ class HttpLessonRepository implements LessonRepository {
               start: s['start'] as String,
               durationMinutes: (s['durationMinutes'] as num?)?.toInt() ?? 0,
               timezone: text(s['timezone']),
+              subjectName: subjectNameOf(s['subject']),
               nextStartsAt: AppClock.parse(s['nextStartsAt']),
             ),
       ],
@@ -314,6 +317,7 @@ class HttpLessonRepository implements LessonRepository {
       // PD-30: staff and the family read why a lesson is suspended ("payment").
       suspendedFor: raw['suspendedFor'] is String ? raw['suspendedFor'] as String : null,
       packageStopped: raw['packageStopped'] == true,
+      subjectName: subjectNameOf(raw['subject']),
       acts: [
         for (final a in (raw['acts'] as List?) ?? const []) ?LessonTicketKind.parse(a as String?),
       ],
@@ -339,6 +343,7 @@ class HttpLessonRepository implements LessonRepository {
             endsAt: ends == null ? null : AppClock.view(ends),
             learnerId: learner['id'] as String? ?? '',
             learnerName: learner['name'] as String? ?? '',
+            subjectName: subjectNameOf(d['subject']),
             suggestedLessonNumber: kind == LessonTicketKind.report ? (d['suggestedLessonNumber'] as num?)?.toInt() : null,
             suggestedLessonTotal: kind == LessonTicketKind.report ? (d['suggestedLessonTotal'] as num?)?.toInt() : null,
             lengthLabelAr: d['lengthMarker'] is Map ? (d['lengthMarker'] as Map)['labelAr'] as String? : null,

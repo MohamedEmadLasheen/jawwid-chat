@@ -73,9 +73,10 @@ export class TeacherSupervisorService implements OnModuleInit {
            AND chat.staff_teacher_scope(${actor.actorId}::uuid, t.id, now()) IN ('super_admin', 'manager')
            AND (${query.teacherId ?? null}::uuid IS NULL OR t.id = ${query.teacherId ?? null}::uuid)
       ), groups AS (
-        SELECT c.id, c.type, c.title, l.teacher_id, c.last_activity_at
+        SELECT c.id, c.type, c.title, coalesce(sj.teacher_id, l.teacher_id) AS teacher_id, c.last_activity_at
           FROM chat.conversation c JOIN chat.learner l ON l.id = c.learner_id
-         WHERE c.type = 'student_group' AND c.archived_at IS NULL AND l.teacher_id IN (SELECT teacher_id FROM mine)
+          LEFT JOIN chat.learner_subject sj ON sj.id = c.subject_id
+         WHERE c.type = 'student_group' AND c.archived_at IS NULL AND coalesce(sj.teacher_id, l.teacher_id) IN (SELECT teacher_id FROM mine)
         UNION
         SELECT c.id, c.type, c.title, l.teacher_id, c.last_activity_at
           FROM chat.conversation c

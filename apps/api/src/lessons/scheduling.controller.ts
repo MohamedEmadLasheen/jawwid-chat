@@ -55,8 +55,8 @@ export class SchedulingController {
   /** PD-31: `teacherId` -- another teacher's options, for staff changing the teacher. */
   @Requires('schedule.view')
   @Get('learners/:id/schedule-options')
-  scheduleOptions(@ActorId() actorId: string, @Param('id') id: string, @Query('teacherId') teacherId?: string) {
-    return this.scheduling.scheduleOptions(actorId, id, teacherId);
+  scheduleOptions(@ActorId() actorId: string, @Param('id') id: string, @Query('teacherId') teacherId?: string, @Query('subjectId') subjectId?: string) {
+    return this.scheduling.scheduleOptions(actorId, id, teacherId, subjectId);
   }
 
   /** PD-31: the child's teacher's free one-off starts, for staff adding a lesson. */

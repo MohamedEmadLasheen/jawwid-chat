@@ -10393,6 +10393,36 @@ abstract class L10n {
   /// **'Couldn\'t save your birth date. Try again.'**
   String get myBirthDateSaveFailed;
 
+  /// PD-97: one subject's lessons left, in a child's subscription card that has several subjects.
+  ///
+  /// In en, this message translates to:
+  /// **'{subject}: {count, plural, =0{no lessons left} =1{1 lesson left} other{{count} lessons left}}'**
+  String subscriptionSubjectLessonsLeft(String subject, int count);
+
+  /// PD-97: a subject whose package ended; its lessons are stopped until renewal.
+  ///
+  /// In en, this message translates to:
+  /// **'{subject}: stopped, waiting for the next package'**
+  String subscriptionSubjectStopped(String subject);
+
+  /// PD-97: a subject with no package on record.
+  ///
+  /// In en, this message translates to:
+  /// **'{subject}: no package yet'**
+  String subscriptionSubjectNone(String subject);
+
+  /// PD-97: a lesson's status when its subject's package ended; names the subject.
+  ///
+  /// In en, this message translates to:
+  /// **'{subject}: stopped until renewal'**
+  String lessonStoppedSubject(String subject);
+
+  /// PD-97: the subject a student's page is about, for a student with several.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get studentProfileSubject;
+
   /// Group package lock: the status of a lesson still to come when the child's package has ended. Shown to the teacher.
   ///
   /// In en, this message translates to:

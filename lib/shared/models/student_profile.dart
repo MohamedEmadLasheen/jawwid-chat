@@ -12,6 +12,7 @@ class StudentProfile {
     this.avatarUrl,
     this.age,
     this.courseName,
+    this.subjectName,
     this.teacherName,
     this.schedule = const [],
   });
@@ -23,6 +24,9 @@ class StudentProfile {
   /// Whole years, worked out by the server; null when it holds no date of birth.
   final int? age;
   final String? courseName;
+
+  /// PD-97: the subject this page is about, for a student with several; null otherwise.
+  final String? subjectName;
 
   /// The teacher the child is assigned to -- the viewer themselves, today.
   final String? teacherName;
@@ -37,7 +41,11 @@ class StudentProfileSlot {
     required this.durationMinutes,
     this.timezone,
     this.nextStartsAt,
+    this.subjectName,
   });
+
+  /// PD-97: which subject this weekly lesson is for; null for a student without added subjects.
+  final String? subjectName;
 
   final int weekday;
   final String start;

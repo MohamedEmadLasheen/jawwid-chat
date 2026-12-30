@@ -119,6 +119,7 @@ export const O = {
   stopped: { en: 'Stopped', ar: 'متوقف نهائيًا' },
   noAvailabilityYet: { en: 'No working hours recorded yet: lessons cannot be given regular times.', ar: 'لم تُسجّل ساعات عمل بعد: لا يمكن تحديد مواعيد ثابتة.' },
   transferDone: { en: 'Transferred. {moved} lessons moved, {moved2} could not follow.', ar: 'تم النقل. انتقلت {moved} حصة، وتعذّر نقل {moved2}.' },
+  clashOtherSubject: { en: "This time overlaps one of the student's other subjects. Choose another time.", ar: 'هذا الوقت يتداخل مع إحدى المواد الأخرى للطالب. اختر وقتًا آخر.' },
   transferTimesLost: { en: 'The new teacher is not free at the old times: set new regular times.', ar: 'المعلم الجديد غير متاح في المواعيد السابقة: حدّد مواعيد جديدة.' },
 
   // Students
@@ -351,6 +352,8 @@ export function describeOpsError(error: unknown, locale: 'ar' | 'en'): string {
         // PD-31 / PD-30: two refusals carry a code word, not a sentence.
         if (error.messageEn === 'locked') return pick(O.lockedRefusal)
         if (error.messageEn === 'times_not_free') return pick(O.timesNotFree)
+        // PD-97: the time is free for the teacher but overlaps the student's other subject.
+        if (error.messageEn?.includes('clashes with another subject')) return pick(O.clashOtherSubject)
         // LESSON_STATE and validation carry the server's own precise reason.
         return error.localized(locale)
     }

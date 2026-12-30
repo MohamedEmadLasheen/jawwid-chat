@@ -39,7 +39,7 @@ Future<bool> showLessonReportEntry(BuildContext context, LessonTicket ticket) as
             Text(l10n.ticketReport, style: Theme.of(sheet).textTheme.titleLarge),
             if (ticket.startsAt != null)
               Text(
-                [if (ticket.learnerName.isNotEmpty) ticket.learnerName, lessonWhen(sheet, ticket.startsAt!)].join(' · '),
+                [if (ticket.learnerName.isNotEmpty) ticket.learnerName, ?ticket.subjectName, lessonWhen(sheet, ticket.startsAt!)].join(' · '),
                 style: Theme.of(sheet).textTheme.bodyMedium?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant),
               ),
             const SizedBox(height: Spacing.spacing3),
@@ -252,6 +252,7 @@ class _QuickReportFormState extends ConsumerState<QuickReportForm> {
                 Text(
                   [
                     if (widget.ticket!.learnerName.isNotEmpty) widget.ticket!.learnerName,
+                    ?widget.ticket!.subjectName,
                     lessonWhen(context, widget.ticket!.startsAt!),
                   ].join(' · '),
                   style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),

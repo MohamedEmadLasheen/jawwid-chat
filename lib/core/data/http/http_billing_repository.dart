@@ -84,8 +84,12 @@ class HttpBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<void> requestRenewal(String learnerId) async {
-    await _client.post<Object?>('/me/subscriptions/${Uri.encodeComponent(learnerId)}/renewal-request');
+  Future<void> requestRenewal(String learnerId, {String? subjectId}) async {
+    await _client.post<Object?>(
+      '/me/subscriptions/${Uri.encodeComponent(learnerId)}/renewal-request',
+      // PD-97: a renewal for one subject only; without it the old meaning.
+      data: subjectId == null ? null : {'subjectId': subjectId},
+    );
   }
 
   @override
@@ -288,6 +292,20 @@ ParentBilling parseParentBilling(Map<String, Object?> d) {
             ),
       hasOpenPayment: raw['hasOpenPayment'] == true,
       renewalRequestedToday: raw['renewalRequestedToday'] == true,
+      // PD-97: per-subject packages; an older server sends none.
+      packages: [
+        if (raw['packages'] is List)
+          for (final p in raw['packages'] as List)
+            if (p is Map)
+              SubjectPackage(
+                subjectId: text(p['subjectId']),
+                subjectName: text(p['subjectName']) ?? '',
+                lessonsIncluded: whole(p['lessonsIncluded']),
+                lessonsUsed: whole(p['lessonsUsed']),
+                lessonsLeft: whole(p['lessonsLeft']),
+                state: SubjectPackageState.tryParse(p['state']),
+              ),
+      ],
     ));
   }
 
