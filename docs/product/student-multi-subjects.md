@@ -66,3 +66,24 @@ Subject id `null` = the primary subject. Permissions: Operations, Sales, super a
 - A clash with the student's other subject says `... clashes with another subject of the same student ...` (Admin shows Arabic/English copy), not "not a free time for this teacher".
 - `GET /learners/:id/profile` `schedule[]` carries `subject` per weekly time for a student with added subjects.
 - `packageClosure.children[]` carries `subject: {id|null, name}` for a student with added subjects, and the parent/teacher notices and the chat closing card name the subject(s). Unchanged for a student without added subjects.
+
+## Registering a new student in several subjects (2026-12-30)
+
+No migration: it reuses the #877 tables (`learner_subject`, `subject_package`, `payment_request.subject_id`).
+
+**Where.** "Add a subject" sits under the first subject in the trial subscription form (sales), and in the manual "Add family / Add child" intake dialog. Up to 5 added subjects per child. One subject = today's page, unchanged.
+
+**API.**
+- `subjects: [{course, teacherId, supervisorId?, lessons, packagePrice, schedule}]` on the form child and on the intake child (`priced:false` in intake).
+- `subjectSupervisors: [{child, subject, supervisorId}]` on trial Assign. The default is the first subject's supervisor.
+- `GET`/`POST /learners/:id/registration-payment` (`billing.record`): one payment split across the packages in order, or an explicit split; a partial payment is allowed; or one subject at a time.
+
+**Defaults chosen.**
+- All of it is created in the same transaction as the enrolment/intake. A time the teacher cannot take, or a clash between subjects, refuses the whole save. The first subject's own times stay best-effort, as today.
+- A subject taught by the student's own teacher shares the student's chat (one group, a package each). Other teachers get their own group (#877).
+- A supervisor equal to the student's is stored as "follows the student".
+- Each added subject has its own supervisor in both routes (trial Assign dialog, and the manual Add family / Add child screen); the default is the student's own. The manual screen offers the academy's Operations supervisors (`supervisors` in the intake options) and the server refuses any other id.
+- The added subjects' package is a `subject_package`, so no commission and never a renewal. A trial-path package opens when it is paid in full; an intake package opens at once.
+- Payment is a separate step after Assign. A subject whose package is already paid in full refuses a second registration payment.
+- Counting: one enrolment per student, so one new student in the #879 statistics.
+- The mobile app has no student-registration screen; it is unchanged.

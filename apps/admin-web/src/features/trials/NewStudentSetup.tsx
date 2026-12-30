@@ -19,6 +19,8 @@ import { ApiError } from '@/core/api/errors'
 import { OP } from '@/features/intake/opsCopy'
 import { groupNotice } from '@/features/intake/OpsDialogs'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
+import { RS, useRs } from '@/features/registration-subjects/copy'
+import { RegistrationPaymentDialog } from '@/features/registration-subjects/RegistrationPaymentDialog'
 
 const S: Record<string, Pair> = {
   setup: { en: 'Setup', ar: 'التجهيز' },
@@ -105,6 +107,8 @@ export function NewStudentSetup({
   const [assigning, setAssigning] = useState(false)
   const [changing, setChanging] = useState(false)
   const [done, setDone] = useState<string | null>(null)
+  const rs = useRs()
+  const [paying, setPaying] = useState<number | null>(null)
   const orgTx = useCopy()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -292,6 +296,23 @@ export function NewStudentSetup({
       <DetailSection title={tx(NS.setup)}>
         <FlowSteps steps={steps} label={tx(S.setup)} />
       </DetailSection>
+      {/* PD-97: a student registered in several subjects: one payment split across the packages, or each on its own. */}
+      {e && s.children.some((c) => (c.subjects ?? []).length > 0) && (
+        <DetailSection title={rs(RS.payTitle)}>
+          {s.children.map((c, i) =>
+            (c.subjects ?? []).length > 0 && e.learnerIds[i] ? (
+              <p key={i}>
+                <button type="button" className="btn btn--sm" onClick={() => setPaying(i)}>
+                  {rs(RS.payButton)} — <bdi>{c.name}</bdi>
+                </button>
+              </p>
+            ) : null,
+          )}
+        </DetailSection>
+      )}
+      {paying !== null && e?.learnerIds[paying] && (
+        <RegistrationPaymentDialog s={s} childIndex={paying} learnerId={e.learnerIds[paying]!} onClose={() => setPaying(null)} />
+      )}
       {changing && e && (
         <ChangeSupervisorDialog
           name={s.parent.name}
@@ -341,7 +362,11 @@ function AssignDialog({ s, onClose, onAssigned }: { s: NewStudentDto; onClose: (
   const supervisors = (structure.data?.departments ?? [])
     .find((d) => d.kind === 'operations')
     ?.members.filter((m) => m.position === 'supervisor' && m.isActive) ?? []
+  const rs = useRs()
   const [supervisorId, setSupervisorId] = useState('')
+  // PD-97: each extra subject has its own supervisor, prefilled from the first subject's and changeable ('' = the same one).
+  const [subjectSupervisors, setSubjectSupervisors] = useState<Record<string, string>>({})
+  const subjectsOfForm = s.children.flatMap((c, ci) => (c.subjects ?? []).map((x, si) => ({ ci, si, child: c.name, course: x.course, key: `${ci}:${si}` })))
   const [email, setEmail] = useState(s.parent.email ?? '')
   const [touched, setTouched] = useState(false)
   const [pending, setPending] = useState(false)
@@ -356,7 +381,10 @@ function AssignDialog({ s, onClose, onAssigned }: { s: NewStudentDto; onClose: (
     setPending(true)
     setError(null)
     try {
-      onAssigned(await trialsApi.assignNewStudent(s.trialId, { familyId: family.familyId }), familyName)
+      const chosen = subjectsOfForm
+        .map((x) => ({ child: x.ci, subject: x.si, supervisorId: subjectSupervisors[x.key] ?? '' }))
+        .filter((x) => x.supervisorId)
+      onAssigned(await trialsApi.assignNewStudent(s.trialId, { familyId: family.familyId, ...(chosen.length > 0 ? { subjectSupervisors: chosen } : {}) }), familyName)
     } catch (err) {
       setError(err)
       setPending(false)
@@ -369,7 +397,10 @@ function AssignDialog({ s, onClose, onAssigned }: { s: NewStudentDto; onClose: (
     setPending(true)
     setError(null)
     try {
-      onAssigned(await trialsApi.assignNewStudent(s.trialId, { supervisorId, email: email.trim() }))
+      const chosen = subjectsOfForm
+        .map((x) => ({ child: x.ci, subject: x.si, supervisorId: subjectSupervisors[x.key] ?? '' }))
+        .filter((x) => x.supervisorId && x.supervisorId !== supervisorId)
+      onAssigned(await trialsApi.assignNewStudent(s.trialId, { supervisorId, email: email.trim(), ...(chosen.length > 0 ? { subjectSupervisors: chosen } : {}) }))
     } catch (err) {
       setError(err)
       setPending(false)
@@ -400,6 +431,17 @@ function AssignDialog({ s, onClose, onAssigned }: { s: NewStudentDto; onClose: (
         </SearchableSelect>
         {touched && !supervisorId && <span className="field__error">{tx(S.required)}</span>}
       </div>
+      {subjectsOfForm.map((x) => (
+        <div className="field" key={x.key}>
+          <label className="field__label" htmlFor={`${id}-sub-${x.key}`}>{rs(RS.supervisor)} — <bdi>{x.child} · {x.course}</bdi></label>
+          <SearchableSelect id={`${id}-sub-${x.key}`} className="select" value={subjectSupervisors[x.key] ?? ''} onValueChange={(v) => setSubjectSupervisors((m) => ({ ...m, [x.key]: v }))}>
+            <option value="">{rs(RS.sameSupervisor)}</option>
+            {supervisors.map((m) => (
+              <option key={m.id} value={m.id}>{m.name} ({m.learnerCount})</option>
+            ))}
+          </SearchableSelect>
+        </div>
+      ))}
       <div className="field">
         <label className="field__label" htmlFor={`${id}-email`}>{tx(S.email)}</label>
         <input id={`${id}-email`} className="input" type="email" dir="ltr" value={email} onChange={(ev) => setEmail(ev.target.value)} aria-invalid={touched && !email.trim()} />

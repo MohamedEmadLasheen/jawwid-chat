@@ -4,6 +4,7 @@ import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { Requires } from '../platform/permissions/route-access';
 import { RequiresLegal } from '../legal/requires-legal.decorator';
 import { StudentSubjectsService } from './student-subjects.service';
+import { RegistrationPaymentService } from './registration-payment.service';
 
 /**
  * PD-97: several subjects per private student. Reading: as a child's subscription. Writing: the three roles that add a package
@@ -13,7 +14,10 @@ import { StudentSubjectsService } from './student-subjects.service';
 @Controller()
 @UseFilters(CommErrorFilter)
 export class StudentSubjectsController {
-  constructor(private readonly subjects: StudentSubjectsService) {}
+  constructor(
+    private readonly subjects: StudentSubjectsService,
+    private readonly registrationPayments: RegistrationPaymentService,
+  ) {}
 
   @Requires('subscriptions.view')
   @Get('learners/:id/subjects')
@@ -51,5 +55,20 @@ export class StudentSubjectsController {
   @Post('learner-subjects/:id/extra-lessons')
   extraLessons(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.subjects.grantExtraLessons(actorId, id, body ?? {});
+  }
+
+  /** The student's packages with what each costs and has paid (the registration payment dialog). */
+  @Requires('billing.record')
+  @Get('learners/:id/registration-payment')
+  registrationPayment(@ActorId() actorId: string, @Param('id') id: string) {
+    return this.registrationPayments.standing(actorId, id);
+  }
+
+  /** { method, paidOn, reference?, currency, totalMinor, lines: [{ subjectId|null, priceMinor, lessons? }], allocations? } */
+  @Requires('billing.record')
+  @RequiresLegal()
+  @Post('learners/:id/registration-payment')
+  recordRegistrationPayment(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.registrationPayments.record(actorId, id, body ?? {});
   }
 }
