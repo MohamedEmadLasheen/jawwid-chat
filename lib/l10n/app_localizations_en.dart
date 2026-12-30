@@ -6064,6 +6064,36 @@ class L10nEn extends L10n {
       'Couldn\'t save your birth date. Try again.';
 
   @override
+  String subscriptionSubjectLessonsLeft(String subject, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lessons left',
+      one: '1 lesson left',
+      zero: 'no lessons left',
+    );
+    return '$subject: $_temp0';
+  }
+
+  @override
+  String subscriptionSubjectStopped(String subject) {
+    return '$subject: stopped, waiting for the next package';
+  }
+
+  @override
+  String subscriptionSubjectNone(String subject) {
+    return '$subject: no package yet';
+  }
+
+  @override
+  String lessonStoppedSubject(String subject) {
+    return '$subject: stopped until renewal';
+  }
+
+  @override
+  String get studentProfileSubject => 'Subject';
+
+  @override
   String get lessonStoppedUntilRenewal => 'Stopped until renewal';
 
   @override

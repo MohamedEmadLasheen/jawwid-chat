@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { withSubject } from '@/features/subjects/copy'
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { ACADEMY_ZONE, DISPLAY_ZONES, clock12In, isoToAcademyWallClock } from '@/core/time/academyTime'
@@ -316,7 +317,7 @@ function PrivateLessonDetails({
   if (lesson.outsideShift) notes.push({ text: tx(S.outsideShift), urgent: false })
   if (!lesson.anonymous && lesson.returning) notes.push({ text: tx(S.returningNote), urgent: false })
   if (!lesson.anonymous && lesson.movedFrom) notes.push({ text: tx(S.movedHere), urgent: false })
-  const title = lesson.anonymous ? tx(S.anonymousLesson) : lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle)
+  const title = lesson.anonymous ? tx(S.anonymousLesson) : withSubject(lesson.learner?.name ?? lesson.prospect?.name ?? tx(S.lessonTitle), lesson.subject)
   const student = !lesson.anonymous && lesson.learner
   const [editing, setEditing] = useState<'move' | 'weekly' | 'pause' | 'return' | 'moveTrial' | 'cancelTrial' | null>(null)
   // Edits are offered for a named child's lesson. The server decides who may and what is refused (the Teachers

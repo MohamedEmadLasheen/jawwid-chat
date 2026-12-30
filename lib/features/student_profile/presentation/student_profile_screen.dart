@@ -93,13 +93,15 @@ class _Body extends StatelessWidget {
           value: profile.age == null ? null : l10n.groupChildAge(profile.age!),
         ),
         _Field(key: const ValueKey('student-profile-course'), label: l10n.groupChildCourse, value: profile.courseName),
+        if (profile.subjectName != null)
+          _Field(key: const ValueKey('student-profile-subject'), label: l10n.studentProfileSubject, value: profile.subjectName),
         _Field(key: const ValueKey('student-profile-teacher'), label: l10n.studentProfileTeacher, value: profile.teacherName),
         _Field(
           key: const ValueKey('student-profile-schedule'),
           label: l10n.studentProfileSchedule,
           lines: [
             for (final s in profile.schedule)
-              '${when(s)} · ${l10n.groupChildMinutes(s.durationMinutes)}',
+              [when(s), if (s.subjectName != null) s.subjectName!, l10n.groupChildMinutes(s.durationMinutes)].join(' · '),
           ],
           missing: l10n.groupChildNoSchedule,
           note: zones.length == 1 ? l10n.studentProfileTimeZone(zones.single) : null,

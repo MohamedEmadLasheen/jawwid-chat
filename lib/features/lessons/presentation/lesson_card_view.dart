@@ -218,7 +218,9 @@ class _LessonCard extends ConsumerWidget {
     final tasks = [for (final c in codes('nextTasks')) taskLabel(l10n, c)];
     final level = performanceLabel(l10n, card.integer('rating'));
     final corrected = card.kind == 'lesson_corrected' ? _outcomeLabel(l10n, card.text('outcome'), card.text('apologyTiming')) : null;
-    final learner = card.text('learnerName');
+    final subject = card.text('subjectName') ?? subjectNameOf(card.payload['subject']);
+    final learnerBase = card.text('learnerName');
+    final learner = learnerBase == null ? null : (subject == null ? learnerBase : '$learnerBase · $subject');
     final makeupCard = card.kind == 'lesson_makeup_booked';
     // A make-up card's own time is its main line ("Make-up lesson"), with the lesson it
     // replaces beneath; the header then names the child only.

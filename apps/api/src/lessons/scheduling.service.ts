@@ -11,6 +11,7 @@ import type { AuditService } from '../platform/audit.service';
 import type { Actor } from '../platform/types';
 import { scopeCovers } from '../platform/teacher-scope';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
+import { loadSubjectTags, subjectPart } from '../student-subjects/subject-tags';
 import { OutboxService } from '../communication/outbox/outbox.service';
 import { ReminderService } from '../communication/notifications/reminder.service';
 import { CommEvent } from '../communication/contracts/events';
@@ -334,6 +335,7 @@ export class SchedulingService {
     // away, cancelled or paused is skipped), so a reader in any zone sees it in
     // their own clock.
     const next = await this.slotNextStarts(slots.map((x) => x.id));
+    const tags = await loadSubjectTags(this.prisma, [learner.id]);
     return {
       learnerId: learner.id,
       timezone: slots[0]?.timezone ?? null,
@@ -345,6 +347,9 @@ export class SchedulingService {
         durationMinutes: s.durationMinutes,
         validFrom: s.validFrom.toISOString().slice(0, 10),
         nextStartsAt: next.get(s.id)?.toISOString() ?? null,
+        // PD-97: only for a student with added subjects (which subject, and its teacher when it is not the student's own).
+        ...subjectPart(tags, learner.id, s.subjectId),
+        ...(s.subjectId ? { teacherId: s.teacherId } : {}),
       })),
       // The weekly times typed at registration that are waiting for the teacher's hours (or a free time).
       requestedTimes: (
@@ -373,7 +378,16 @@ export class SchedulingService {
     const { learner } = await this.learnerFor(actor, learnerId, 'read_schedule', 'manage_enrollment', true);
     const slots = slotsField(body.slots, true);
     const effectiveFrom = body.effectiveFrom === undefined ? null : dateOnlyField(body.effectiveFrom, 'effectiveFrom');
-    await this.applySchedule(actor, learner, slots, effectiveFrom, null);
+    // PD-97: `subjectId` sets the weekly times of ONE added subject (with its own teacher); absent = the primary subject's, and
+    // only those are replaced.
+    let subject: { id: string; teacherId: string } | null = null;
+    if (body.subjectId !== undefined && body.subjectId !== null) {
+      if (!isUuid(body.subjectId)) throw invalid('subjectId: must be a uuid');
+      const row = await this.prisma.learnerSubject.findFirst({ where: { id: (body.subjectId as string).toLowerCase(), learnerId: learner.id, endedAt: null }, select: { id: true, teacherId: true } });
+      if (!row) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'subject not found');
+      subject = row;
+    }
+    await this.applySchedule(actor, learner, slots, effectiveFrom, null, subject);
     return this.schedule(actorId, learnerId);
   }
 
@@ -389,21 +403,29 @@ export class SchedulingService {
    * shown before anyone chooses it. Staff who may change the teacher ask for
    * another teacher's options with `teacherId`.
    */
-  async scheduleOptions(actorId: string, learnerId: string, teacherId?: string) {
+  async scheduleOptions(actorId: string, learnerId: string, teacherId?: string, subjectId?: string) {
     const actor = await this.conversations.requireActor(actorId);
     const { learner, standing } = await this.learnerFor(actor, learnerId, 'read_schedule', undefined, true);
     let forTeacher = learner.teacherId;
-    if (teacherId !== undefined && teacherId !== learner.teacherId) {
+    // PD-97: an added subject's picker (its own teacher, its own times replaced); the others' times are never offered.
+    let subject: { id: string; teacherId: string } | null = null;
+    if (subjectId !== undefined) {
+      if (!isUuid(subjectId)) throw invalid('subjectId: must be a uuid');
+      subject = await this.prisma.learnerSubject.findFirst({ where: { id: subjectId.toLowerCase(), learnerId: learner.id, endedAt: null }, select: { id: true, teacherId: true } });
+      if (!subject) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'subject not found');
+      forTeacher = subject.teacherId;
+    }
+    if (!subject && teacherId !== undefined && teacherId !== learner.teacherId) {
       this.requireAct(actor, standing, 'transfer');
       forTeacher = (await this.orgTeacher(actor, teacherId)).id;
     }
     const locked = await this.lockOf(learner.id);
     const duration = await this.currentDuration(learner.id);
-    const current = await this.currentSlots(learner.id);
+    const current = await this.currentSlots(learner.id, subject?.id ?? null);
     const familyTimeZone = await this.familyZoneOfLearner(learner.id);
     if (!forTeacher) return { timezone: null, familyTimeZone, durationMinutes: duration, locked, current, options: [], reason: 'no_teacher' as const };
     const step = Number(await this.config.get('lesson.slot_step_minutes'));
-    const rows = await this.weeklyOptions(forTeacher, duration, step, learner.id);
+    const rows = await this.weeklyOptions(forTeacher, duration, step, learner.id, subject?.id ?? null);
     const except = await this.weeklyExceptions(forTeacher, duration, step, learner.id);
     const reason = rows.length > 0 ? null : locked ? ('locked' as const) : (await this.explainNoFreeTime(forTeacher, duration)).reason;
     return {
@@ -1343,18 +1365,19 @@ export class SchedulingService {
     slots: WeeklySlot[],
     effectiveFrom: string | null,
     then: ((tx: Tx) => Promise<void>) | null,
+    subject: { id: string; teacherId: string } | null = null,
   ) {
-    if (!learner.teacherId) throw stateError('this learner has no teacher yet');
-    const teacherId = learner.teacherId;
+    const teacherId = subject?.teacherId ?? learner.teacherId;
+    if (!teacherId) throw stateError('this learner has no teacher yet');
     const timezone = await this.teacherZone(teacherId);
-    await this.assertFree(teacherId, learner.id, slots);
+    await this.assertFree(teacherId, learner.id, slots, this.prisma, subject?.id ?? null);
     const today = await this.teacherToday(teacherId);
     const from = effectiveFrom ?? today;
     if (from < today) throw invalid('effectiveFrom: today or later');
 
     await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
-        await this.applyScheduleTx(tx, actor, learner, teacherId, timezone, slots, from, []);
+        await this.applyScheduleTx(tx, actor, learner, teacherId, timezone, slots, from, [], subject?.id ?? null);
         if (then) await then(tx);
       }),
     );
@@ -1378,12 +1401,14 @@ export class SchedulingService {
     slots: WeeklySlot[],
     from: string,
     endedSlotIds: string[],
+    /** PD-97: the added subject whose times these are; null = the primary subject. Only that subject's slots end. */
+    subjectId: string | null = null,
   ) {
-    await this.assertFree(teacherId, learner.id, slots, tx);
+    await this.assertFree(teacherId, learner.id, slots, tx, subjectId);
     const ended = await tx.$queryRaw<Array<{ id: string }>>`
       UPDATE chat.learner_schedule_slot
          SET valid_to = greatest(valid_from, ${from}::date)
-       WHERE learner_id = ${learner.id}::uuid AND valid_to IS NULL
+       WHERE learner_id = ${learner.id}::uuid AND valid_to IS NULL AND subject_id IS NOT DISTINCT FROM ${subjectId}::uuid
       RETURNING id::text AS id`;
     // EVERY slot this learner ever had, not only the ones ended just now: a lesson kept open
     // across an earlier change (same weekday and time) still points at that older, already
@@ -1391,7 +1416,7 @@ export class SchedulingService {
     // weekly time was dropped later (production, 2026-12-17: the old times stayed in the
     // calendars). Past, held and reported lessons are filtered out below (outcome IS NULL).
     const everySlot = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT id::text AS id FROM chat.learner_schedule_slot WHERE learner_id = ${learner.id}::uuid`;
+      SELECT id::text AS id FROM chat.learner_schedule_slot WHERE learner_id = ${learner.id}::uuid AND subject_id IS NOT DISTINCT FROM ${subjectId}::uuid`;
     const slotIds = [...new Set([...ended.map((e) => e.id), ...everySlot.map((e) => e.id), ...endedSlotIds])];
     if (slotIds.length > 0) {
       // CHATSCHED-009: a lesson whose exact instant a new weekly time keeps (same
@@ -1435,6 +1460,7 @@ export class SchedulingService {
           timezone,
           validFrom: new Date(`${from}T00:00:00Z`),
           createdBy: actor.actorId,
+          ...(subjectId ? { subjectId } : {}),
         })),
       });
     }
@@ -1443,13 +1469,20 @@ export class SchedulingService {
       action: 'learner.schedule_set',
       entity: 'learner',
       entityId: learner.id,
-      after: { effectiveFrom: from, teacherId, slots: slots.map((s) => ({ weekday: s.weekday, start: hhmm(s.startMinute), durationMinutes: s.durationMinutes })) },
+      after: { effectiveFrom: from, teacherId, ...(subjectId ? { subjectId } : {}), slots: slots.map((s) => ({ weekday: s.weekday, start: hhmm(s.startMinute), durationMinutes: s.durationMinutes })) },
       reason: 'regular lesson times replaced',
     });
   }
 
   /** Every wanted weekly time must be free for the teacher (this learner's own current times excepted). */
-  async assertFree(teacherId: string, learnerId: string, slots: WeeklySlot[], db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma) {
+  async assertFree(
+    teacherId: string,
+    learnerId: string,
+    slots: WeeklySlot[],
+    db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma,
+    /** PD-97: the added subject these times belong to; null = the primary subject. Its own current times are replaced, every other subject's are obstacles. */
+    subjectId: string | null = null,
+  ) {
     for (const a of slots) {
       for (const b of slots) {
         if (a !== b && a.weekday === b.weekday && a.startMinute < b.startMinute + b.durationMinutes && b.startMinute < a.startMinute + a.durationMinutes) {
@@ -1458,7 +1491,10 @@ export class SchedulingService {
       }
     }
     for (const s of slots) {
-      if (!(await this.isFree(teacherId, learnerId, s, db))) {
+      if (await this.clashesWithOtherSubject(learnerId, subjectId, s, db)) {
+        throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} clashes with another subject of the same student (a different subject's weekly time overlaps it)`);
+      }
+      if (!(await this.isFree(teacherId, learnerId, s, db, subjectId))) {
         const why = await this.whyNotFree(teacherId, learnerId, s, db);
         throw stateError(`${weekdayName(s.weekday)} ${hhmm(s.startMinute)} is not a free time for this teacher: ${why}`);
       }
@@ -1481,8 +1517,25 @@ export class SchedulingService {
     return 'it is not a time she can start a lesson at';
   }
 
+  /**
+   * PD-97: one weekly time overlaps a current weekly time of the SAME student's other subjects (any teacher, the same one
+   * included). The student's own times of this subject are being replaced and never count. A student without added subjects
+   * has no other subject's times, so nothing changes for them.
+   */
+  async clashesWithOtherSubject(learnerId: string, subjectId: string | null, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma): Promise<boolean> {
+    const [r] = await db.$queryRaw<Array<{ clash: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1 FROM chat.learner_schedule_slot x
+         WHERE x.learner_id = ${learnerId}::uuid AND x.valid_to IS NULL
+           AND x.subject_id IS DISTINCT FROM ${subjectId}::uuid AND x.weekday = ${s.weekday}
+           AND int4range(x.start_minute, x.start_minute + x.duration_minutes)
+               && int4range(${s.startMinute}::int, ${s.startMinute + s.durationMinutes}::int)) AS clash`;
+    return r?.clash === true;
+  }
+
   /** One weekly time is free for the teacher (this learner's own times excepted). */
-  async isFree(teacherId: string, learnerId: string, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma): Promise<boolean> {
+  async isFree(teacherId: string, learnerId: string, s: WeeklySlot, db: Pick<Prisma.TransactionClient, '$queryRaw'> = this.prisma, subjectId: string | null = null): Promise<boolean> {
+    if (await this.clashesWithOtherSubject(learnerId, subjectId, s, db)) return false;
     const rows = await db.$queryRaw<Array<{ ok: boolean }>>`
       SELECT EXISTS (
         SELECT 1 FROM chat.teacher_free_weekly_slots(${teacherId}::uuid, ${s.durationMinutes}::int, 5, ${learnerId}::uuid) f
@@ -1572,9 +1625,10 @@ export class SchedulingService {
   }
 
   /** The learner's current weekly times, each with its next real start. */
-  async currentSlots(learnerId: string) {
+  async currentSlots(learnerId: string, subjectId?: string | null) {
+    // PD-97: undefined = every subject's times (legacy callers); null = the primary subject's only; an id = that subject's only.
     const slots = await this.prisma.learnerScheduleSlot.findMany({
-      where: { learnerId, validTo: null },
+      where: { learnerId, validTo: null, ...(subjectId === undefined ? {} : { subjectId }) },
       orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
     });
     const next = await this.slotNextStarts(slots.map((x) => x.id));
@@ -1676,13 +1730,19 @@ export class SchedulingService {
     return out;
   }
 
-  private async weeklyOptions(teacherId: string, duration: number, step: number, learnerId: string) {
+  private async weeklyOptions(teacherId: string, duration: number, step: number, learnerId: string, subjectId: string | null = null) {
     return this.prisma.$queryRaw<Array<{ weekday: number; start_minute: number; timezone: string; next_at: Date }>>`
       WITH f AS (
         SELECT * FROM chat.teacher_free_weekly_slots(${teacherId}::uuid, ${duration}::int, ${step}::int, ${learnerId}::uuid)
       ), d AS (
         SELECT f.*, (now() AT TIME ZONE f.timezone)::date AS today
           FROM f
+         WHERE NOT EXISTS (
+           SELECT 1 FROM chat.learner_schedule_slot x
+            WHERE x.learner_id = ${learnerId}::uuid AND x.valid_to IS NULL
+              AND x.subject_id IS DISTINCT FROM ${subjectId}::uuid AND x.weekday = f.weekday
+              AND int4range(x.start_minute, x.start_minute + x.duration_minutes)
+                  && int4range(f.start_minute, f.start_minute + ${duration}::int))
       )
       SELECT d.weekday::int AS weekday, d.start_minute, d.timezone,
              (SELECT min(x) FROM (VALUES

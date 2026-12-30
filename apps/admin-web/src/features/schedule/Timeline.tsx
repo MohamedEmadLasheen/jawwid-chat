@@ -1,4 +1,5 @@
 import { useI18n } from '@/core/i18n/I18nProvider'
+import { withSubject } from '@/features/subjects/copy'
 import { ACADEMY_ZONE, clock12In } from '@/core/time/academyTime'
 import { Badge } from '@/shared/components/Badge'
 import { Icon } from '@/shared/components/Icon'
@@ -61,7 +62,7 @@ export function lessonName(l: CalendarLesson, tx: Tx, locale: 'ar' | 'en' = tx({
   if (l.anonymous) return tx(S.booked)
   const g = groupOf(l)
   if (g) return groupLabel(g.name, g.count, locale)
-  return l.learner?.name ?? l.prospect?.name ?? tx(S.booked)
+  return withSubject(l.learner?.name ?? l.prospect?.name ?? tx(S.booked), l.subject)
 }
 
 /** The name a narrow block has room for: the first name ("Abd al-", "Abu" keep the word after them). */

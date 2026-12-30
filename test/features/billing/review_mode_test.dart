@@ -266,7 +266,7 @@ class _Repo implements BillingRepository {
   Future<String> invoiceLink(String invoiceId) async => 'https://api.example/invoices/$invoiceId.pdf';
 
   @override
-  Future<void> requestRenewal(String learnerId) async {}
+  Future<void> requestRenewal(String learnerId, {String? subjectId}) async {}
 }
 
 class _Opener implements AttachmentOpener {

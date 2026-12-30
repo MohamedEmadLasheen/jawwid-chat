@@ -342,6 +342,7 @@ String _lessonLabel(BuildContext context, MyCalendarLesson l) {
   };
   return [
     _titleOf(context, l),
+    if (l.subjectName != null) l.subjectName!,
     '${formatClockTime(context, TimeOfDay.fromDateTime(l.startsAt))} – ${formatClockTime(context, TimeOfDay.fromDateTime(l.endsAt))}',
     status,
     if (l.outsideShift) l10n.calendarOutsideShift,
@@ -356,7 +357,7 @@ void _openLesson(BuildContext context, WidgetRef ref, MyCalendarLesson l) {
     lessonId: l.id,
     title: _titleOf(context, l),
     isGroup: l.isGroup,
-    subtitle: '${m.formatMediumDate(l.startsAt)} · ${formatClockTime(context, TimeOfDay.fromDateTime(l.startsAt))}',
+    subtitle: [m.formatMediumDate(l.startsAt), if (l.subjectName != null) l.subjectName!, formatClockTime(context, TimeOfDay.fromDateTime(l.startsAt))].join(' · '),
   );
 }
 

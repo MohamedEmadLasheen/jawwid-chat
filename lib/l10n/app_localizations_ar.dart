@@ -6163,6 +6163,39 @@ class L10nAr extends L10n {
   String get myBirthDateSaveFailed => 'تعذّر حفظ تاريخ الميلاد. حاول مرة أخرى.';
 
   @override
+  String subscriptionSubjectLessonsLeft(String subject, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بقيت $count حصة',
+      many: 'بقيت $count حصة',
+      few: 'بقيت $count حصص',
+      two: 'بقيت حصتان',
+      one: 'بقيت حصة واحدة',
+      zero: 'لم تبقَ حصص',
+    );
+    return '$subject: $_temp0';
+  }
+
+  @override
+  String subscriptionSubjectStopped(String subject) {
+    return '$subject: متوقفة بانتظار الباقة التالية';
+  }
+
+  @override
+  String subscriptionSubjectNone(String subject) {
+    return '$subject: لا توجد باقة بعد';
+  }
+
+  @override
+  String lessonStoppedSubject(String subject) {
+    return '$subject: متوقفة لحين التجديد';
+  }
+
+  @override
+  String get studentProfileSubject => 'المادة';
+
+  @override
   String get lessonStoppedUntilRenewal => 'متوقف لحين التجديد';
 
   @override

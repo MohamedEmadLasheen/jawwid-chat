@@ -1,4 +1,5 @@
 import '../utils/app_clock.dart';
+import 'lesson.dart' show subjectNameOf;
 
 /// PD-38 P2: a teacher's own schedule (`GET /me/calendar`) -- their shift or
 /// working hours, leave, the shift time no lesson holds, and their lessons, with
@@ -71,7 +72,11 @@ class MyCalendarLesson {
     this.moved = false,
     this.groupName,
     this.studentCount,
+    this.subjectName,
   });
+
+  /// PD-97: the lesson's subject; null when the server names none.
+  final String? subjectName;
 
   final String id;
   final DateTime startsAt;
@@ -228,6 +233,7 @@ class MyCalendar {
       status: CalendarLessonStatus.parse(raw['status']),
       outcome: raw['outcome'] as String?,
       learnerName: learner?['name'] as String?,
+      subjectName: subjectNameOf(raw['subject']),
       prospectName: prospect?['name'] as String?,
       outsideShift: raw['outsideShift'] == true,
       moved: raw['movedFrom'] is String,

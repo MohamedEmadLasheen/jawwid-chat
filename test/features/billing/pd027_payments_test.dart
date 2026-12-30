@@ -770,7 +770,7 @@ class _Repo implements BillingRepository {
   }
 
   @override
-  Future<void> requestRenewal(String learnerId) async {}
+  Future<void> requestRenewal(String learnerId, {String? subjectId}) async {}
 }
 
 class _Opener implements AttachmentOpener {

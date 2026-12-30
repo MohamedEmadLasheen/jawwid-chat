@@ -660,10 +660,10 @@ export class DisciplineService {
   /** What a card says about the violation: what, whose lesson, which day (in the academy's calendar). */
   private async cardContext(v: TeacherViolation) {
     const lesson = v.lessonId
-      ? await this.prisma.lesson.findUnique({ where: { id: v.lessonId }, select: { learnerId: true, learner: { select: { name: true } } } })
+      ? await this.prisma.lesson.findUnique({ where: { id: v.lessonId }, select: { learnerId: true, subjectId: true, learner: { select: { name: true } } } })
       : null;
     // "Lesson 3 of 10": the lesson's place in the child's subscription, as the other lesson cards show it. Absent without one.
-    const position = lesson?.learnerId ? await lessonPosition(this.prisma, lesson.learnerId) : null;
+    const position = lesson?.learnerId ? await lessonPosition(this.prisma, lesson.learnerId, lesson.subjectId) : null;
     return {
       ...(position ? { lessonNumber: position.n, lessonTotal: position.m } : {}),
       violationKind: v.kind,

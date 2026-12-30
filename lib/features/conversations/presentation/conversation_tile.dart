@@ -140,6 +140,19 @@ class ConversationTile extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            // PD-97: a student with several group chats: the subject beside the name.
+                            if (conversation.subjectName != null) ...[
+                              const SizedBox(width: Spacing.spacing2),
+                              Flexible(
+                                child: ContentText(
+                                  conversation.subjectName!,
+                                  key: ValueKey('conversation-subject-${conversation.id}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                            ],
                             if (conversation.counterpartVerified) ...[
                               const SizedBox(width: Spacing.spacing1),
                               const VerifiedBadge(),

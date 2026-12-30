@@ -68,6 +68,8 @@ export type CalendarLesson =
   | (LessonBase & {
       anonymous?: undefined
       learner: { id: string; name: string } | null
+      /** PD-97: only for a student who has added subjects. */
+      subject?: { id: string | null; name: string } | null
       prospect: { name: string } | null
       outcome: string | null
       suspendedFor: 'payment' | null

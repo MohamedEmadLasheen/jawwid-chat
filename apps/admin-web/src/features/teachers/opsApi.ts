@@ -11,6 +11,8 @@ import { api } from '@/core/api/client'
 
 export interface LessonDto {
   id: string
+  /** PD-97: only for a student who has added subjects. */
+  subject?: { id: string | null; name: string } | null
   learner: { id: string; name: string }
   teacher: { id: string; name: string }
   kind: 'regular' | 'makeup'
@@ -257,14 +259,14 @@ export const opsApi = {
 
   // Scheduling
   /** CHATSCHED-007: a retry with the same key answers the lesson the first request created. */
-  schedule: (body: { learnerId: string; startsAt: string; endsAt: string }, idempotencyKey?: string) =>
+  schedule: (body: { learnerId: string; startsAt: string; endsAt: string; subjectId?: string }, idempotencyKey?: string) =>
     api.post<LessonDto>('/lessons', body, idempotencyKey),
   availability: (teacherId: string) => api.get<Availability>(`/teachers/${id(teacherId)}/availability`),
   addDayOff: (teacherId: string, body: { date: string; reason?: string }) =>
     api.post<Availability>(`/teachers/${id(teacherId)}/days-off`, body),
   removeDayOff: (teacherId: string, date: string) =>
     api.post<Availability>(`/teachers/${id(teacherId)}/days-off/${id(date)}/remove`),
-  setSchedule: (learnerId: string, body: { slots: WeeklySlot[]; effectiveFrom?: string }) =>
+  setSchedule: (learnerId: string, body: { slots: WeeklySlot[]; effectiveFrom?: string; subjectId?: string }) =>
     api.post(`/learners/${id(learnerId)}/schedule`, body),
 
   // Learners
@@ -289,10 +291,10 @@ export const opsApi = {
   teacherCandidates: () => api.get<{ teachers: TeacherCandidate[] }>('/teachers/candidates'),
 
   // PD-31: picking times from what is free
-  scheduleOptions: (learnerId: string, teacherId?: string) =>
-    api.get<ScheduleOptions>(`/learners/${id(learnerId)}/schedule-options`, { teacherId }),
-  freeSlots: (learnerId: string, durationMinutes: number) =>
-    api.get<FreeSlots>(`/learners/${id(learnerId)}/free-slots`, { durationMinutes }),
+  scheduleOptions: (learnerId: string, teacherId?: string, subjectId?: string) =>
+    api.get<ScheduleOptions>(`/learners/${id(learnerId)}/schedule-options`, { teacherId, subjectId }),
+  freeSlots: (learnerId: string, durationMinutes: number, subjectId?: string) =>
+    api.get<FreeSlots>(`/learners/${id(learnerId)}/free-slots`, { durationMinutes, subjectId }),
   moveSlots: (lessonId: string) => api.get<MoveSlots>(`/lessons/${id(lessonId)}/move-slots`),
   move: (lessonId: string, startsAt: string) => api.post<LessonDto>(`/lessons/${id(lessonId)}/move`, { startsAt }),
   blockedSlots: (blockedId: string) => api.get<FreeSlots>(`/lessons/blocked/${id(blockedId)}/slots`),
@@ -317,7 +319,7 @@ export const opsKeys = {
   learnerLessons: (learnerId: string) => ['lessons-ops', 'lessons', learnerId] as const,
   suspensions: (kind: string, status: string) => ['lessons-ops', 'suspensions', kind, status] as const,
   upcoming: (learnerId: string) => ['lessons-ops', 'upcoming', learnerId] as const,
-  scheduleOptions: (learnerId: string, teacherId: string) => ['lessons-ops', 'schedule-options', learnerId, teacherId] as const,
+  scheduleOptions: (learnerId: string, teacherId: string, subjectId = '') => ['lessons-ops', 'schedule-options', learnerId, teacherId, subjectId] as const,
   freeSlots: (learnerId: string, minutes: number) => ['lessons-ops', 'free-slots', learnerId, minutes] as const,
   moveSlots: (lessonId: string) => ['lessons-ops', 'move-slots', lessonId] as const,
   blockedSlots: (blockedId: string) => ['lessons-ops', 'blocked-slots', blockedId] as const,

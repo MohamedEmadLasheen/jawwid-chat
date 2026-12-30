@@ -1,3 +1,4 @@
+import type { SubjectRef } from '@/features/subjects/api'
 import { api } from '@/core/api/client'
 import type { Invoice, Payment, PaymentMethod as AnyPaymentMethod, PaymentRequest, PlanMonths, Receipt, RequestPurpose } from '@/features/payments/api'
 
@@ -203,7 +204,7 @@ export interface StudentProfile {
   course: { id: string; name: string } | null
   teacher: { id: string; name: string } | null
   /** `start` is the teacher's wall clock in `timezone`; `nextStartsAt` the next real start (PD-22). */
-  schedule: Array<{ weekday: number; start: string; durationMinutes: number; timezone: string; nextStartsAt?: string }>
+  schedule: Array<{ weekday: number; start: string; durationMinutes: number; timezone: string; nextStartsAt?: string; subject?: SubjectRef | null }>
   /** Times asked for at registration that could not be set (not yet regular): `reason` says why. */
   requestedTimes?: Array<{ weekday: number; start: string; durationMinutes: number; reason?: string | null }>
   /** Staff only: the parents, to open their Parent Profile (whose own rule then decides). */

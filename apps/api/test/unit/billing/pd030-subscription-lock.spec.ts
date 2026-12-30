@@ -59,6 +59,15 @@ class FakeLock implements SubscriptionLockReader {
   async closedChildren() {
     return [];
   }
+  async subjectClosed() {
+    return false;
+  }
+  async subjectExtrasLeft() {
+    return 0;
+  }
+  async canGrantSubjectExtraLessons() {
+    return false;
+  }
 }
 
 const ADAM: LockedChild = { learnerId: 'l-1', learnerName: 'Adam', reasons: ['balance'], instalmentLabel: null, overdueDueOn: null };
