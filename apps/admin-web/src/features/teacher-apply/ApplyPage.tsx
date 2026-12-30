@@ -435,7 +435,6 @@ export function ApplyPage({ job, subject }: { job?: string; subject?: string } =
   return (
     <div className="ap-page">
       <Hero compact={step > 1} jobTitle={form.job?.title ?? null} />
-      {form.subject && <p className="ap-subject" data-testid="apply-subject">{COPY.subjectLine(form.subject.label)}</p>}
       <main className="ap-main">
         <form
           className="ap-card"
@@ -446,6 +445,7 @@ export function ApplyPage({ job, subject }: { job?: string; subject?: string } =
             else goNext()
           }}
         >
+          {form.subject && <p className="ap-subject" data-testid="apply-subject">{COPY.subjectLine(form.subject.label)}</p>}
           <div className="ap-progress">
             <div className="ap-progress__top">
               <span>{COPY.progress(step, total)}</span>

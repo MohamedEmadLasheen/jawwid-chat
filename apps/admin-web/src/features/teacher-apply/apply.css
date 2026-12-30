@@ -279,4 +279,4 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .ap-page { --ap-on-brand: #06262d; } }
 :root[data-theme='dark'] .ap-page { --ap-on-brand: #06262d; }
 .ap-file__audio { inline-size: 100%; margin-block: 8px 4px; min-block-size: 44px; }
-.ap-subject { margin: 0 auto; max-width: 720px; padding: 12px 20px 0; font-weight: 700; color: var(--ap-ink, inherit); }
+.ap-subject { margin: 0 0 14px; padding: 8px 14px; border-radius: 999px; background: #f6efd9; color: #5a4310; font-weight: 700; font-size: 0.95rem; text-align: center; }

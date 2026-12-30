@@ -9,7 +9,7 @@ alter table chat.teacher_application_question add constraint teacher_application
   check (audience in ('teacher', 'staff', 'marketing', 'manager',
                       'teacher_quran', 'teacher_arabic', 'teacher_math', 'teacher_english', 'teacher_science'));
 
--- Copies the active questions of the general form into each subject that has no rows yet. Insert-if-missing, so it is safe to
+-- Copies the active questions of the general form into each subject that has no rows yet (minus the ones meant for another subject). Insert-if-missing, so it is safe to
 -- run twice and never overwrites what was edited.
 create or replace function chat.seed_teacher_subject_forms(p_org uuid) returns void language plpgsql as $fn$
 declare
@@ -22,6 +22,8 @@ begin
       select organization_id, 'teacher_' || s, key, step, kind, label_ar, help_ar, label_en, help_en, options, required, locked, sort_order, condition
         from chat.teacher_application_question
        where organization_id = p_org and audience = 'teacher' and archived_at is null
+         -- a question that is only asked for another subject (the Quran recitation) is not copied into this one
+         and not (condition is not null and condition->>'key' = 'subject' and condition->>'equals' <> s)
       on conflict (organization_id, audience, key) do nothing;
     end if;
   end loop;
