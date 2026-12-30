@@ -6,7 +6,6 @@ import { showUnfinishedAdminPages } from '@/core/featureFlags'
 import { BOARD_KEYS } from '@/features/teacher-boards/api'
 import { S, useCopy } from './copy'
 import { useApplicantAccess } from '@/features/teacher-applicants/hooks'
-import { useHiringAccess } from '@/features/hiring/hooks'
 import { T as AP, useCopy as useApCopy } from '@/features/teacher-applicants/copy'
 import './supervision.css'
 
@@ -24,7 +23,6 @@ export function TeachersTabs({ basePath }: { basePath: string }) {
   const { staff } = useSession()
   const apx = useApCopy()
   const applicants = useApplicantAccess()
-  const hiring = useHiringAccess()
   if (!basePath.startsWith('/admin')) return <TeachersAreaTabs />
   const tabs = [
     { to: basePath, label: tx(S.tabTeachers), end: true },
@@ -35,8 +33,6 @@ export function TeachersTabs({ basePath }: { basePath: string }) {
     ...(showUnfinishedAdminPages() && holdsAny(staff, BOARD_KEYS) ? [{ to: `${basePath}/boards`, label: tx(S.tabBoards), end: false }] : []),
     // PD-92: new teachers' applications, offered by the server's answer.
     ...(applicants.data?.canView === true ? [{ to: `${basePath}/applicants`, label: apx(AP.tab), end: false }] : []),
-    // PD-96: staff hiring, offered by the server's answer.
-    ...(hiring.data?.canView === true ? [{ to: `${basePath}/hiring`, label: 'وظائف جَوِّد', end: false }] : []),
   ]
   return (
     <nav className="sv-tabs" aria-label={tx(S.sections)}>

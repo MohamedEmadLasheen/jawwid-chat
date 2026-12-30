@@ -270,7 +270,8 @@ export class TeacherApplicationPublicService {
     const hiring = a.circle === 'hiring';
     const labels = hiring ? HIRING_STAGE_LABEL_AR : STAGE_LABEL_AR;
     const rejected = a.stage === 'rejected';
-    const track = trackFor(a.circle, a.level, reached.has('management_meeting') || a.stage === 'management_meeting' || a.rejected_from_stage === 'management_meeting');
+    const track = trackFor(a.circle, a.level, reached.has('management_meeting') || a.stage === 'management_meeting' || a.rejected_from_stage === 'management_meeting',
+      reached.has('second_interview') || a.stage === 'second_interview' || a.rejected_from_stage === 'second_interview');
     const at = rejected ? ((a.rejected_from_stage as Stage) ?? 'received') : a.stage;
     // A stage that is skipped (no second interview, no training) is "done" once a later one is reached; the index decides.
     const currentIndex = Math.max(0, track.indexOf(at));

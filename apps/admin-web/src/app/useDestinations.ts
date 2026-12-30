@@ -5,6 +5,7 @@ import { useLessonAccess } from '@/features/teachers/hooks'
 import { useInstalmentAccess } from '@/features/instalments/hooks'
 import { useMaterialsAccess } from '@/features/materials/hooks'
 import { useCertificateAccess } from '@/features/certificates/hooks'
+import { useHiringAccess } from '@/features/hiring/hooks'
 import { useTeacherRecordsAccess } from '@/features/teacher-records/hooks'
 import { useMoneyInAccess } from '@/features/money-in/hooks'
 import { useMoneyOutAccess } from '@/features/money-out/hooks'
@@ -36,6 +37,9 @@ export function useDestinations(): Destination[] {
   // PD-41: the Certificates page, for whoever holds a certificates key (the Designer included).
   const certificateAccess = useCertificateAccess(operator)
   const certificates = certificateAccess.data?.canOpen === true
+  // PD-96: new staff (الموظفين الجدد), on GET /hiring-applications/access (the super admin, a department's manager, the meeting's holder).
+  const hiringAccess = useHiringAccess()
+  const hiring = hiringAccess.data?.canView === true
   // PD-57: the moderation queue, on GET /me's permission keys (the super admin holds all). It is the Reports tab of Attendance & complaints, so it also opens that page.
   const moderation = holdsAny(staff, ['moderation.view'])
   // PD-52: the teacher-records pages, on the server's basis-and-key answer.
@@ -63,9 +67,9 @@ export function useDestinations(): Destination[] {
   return useMemo(
     () =>
       staff
-        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs, settings })
+        ? destinationsFor(staff.role, { moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, hiring, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs, settings })
         : [],
-    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs, settings],
+    [staff, moderation, lessonManager, sales, operations, billingReader, materialsWorkspace, calendar, supervisionPage, teacherFiles, certificates, hiring, teacherAttendance, teacherGrants, announcements, moneyIn, moneyOut, monthResult, payrollTabs, settings],
   )
 }
 

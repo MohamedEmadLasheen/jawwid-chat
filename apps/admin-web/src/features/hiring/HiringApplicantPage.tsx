@@ -5,7 +5,6 @@ import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { QueryBoundary } from '@/shared/components/States'
-import { TeachersTabs } from '@/features/supervision/TeachersTabs'
 import { zonedLocalToIso } from '@/features/teacher-applicants/time'
 import { hiringApi, H_STAGE_LABEL, type HiringDetail, type HiringMove, type StoredAnswer } from './api'
 import { useAssignees, useHiringDetail, useHiringMutations } from './hooks'
@@ -18,15 +17,13 @@ const ZONES: Array<[string, string]> = [['Africa/Cairo', 'القاهرة'], ['As
 export function HiringApplicantPage({ basePath }: { basePath: string }) {
   const { id = '' } = useParams()
   const q = useHiringDetail(id)
-  const tabsBase = basePath.replace(/\/hiring$/, '')
   return (
     <div className="page hr-page">
       <div className="page__inner">
         <PageHeader
           title={q.data?.name ?? 'طلب توظيف'}
-          eyebrow="وظائف جَوِّد"
+          eyebrow="الموظفين الجدد"
           back={{ to: basePath, label: 'المتقدمون' }}
-          tabs={<TeachersTabs basePath={tabsBase} />}
         />
         <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
           {q.data && <Detail d={q.data} />}
@@ -47,7 +44,7 @@ function Detail({ d }: { d: HiringDetail }) {
           <div>
             <h2 className="hr-h">{d.name}</h2>
             <p className="rw-sub">{d.job.title}{d.job.level === 'manager' ? ' (مدير)' : ''} · {d.job.departmentLabel}</p>
-            <p className="rw-sub" dir="ltr" style={{ overflowWrap: "anywhere" }}>{d.email} · {d.whatsapp}{d.country ? ` · ${d.country}` : ''}</p>
+            <p className="rw-sub hr-contact" dir="ltr">{d.email} · {d.whatsapp}{d.country ? ` · ${d.country}` : ''}</p>
           </div>
           <Badge tone={d.stage === 'rejected' ? 'danger' : d.stage === 'contract' ? 'ok' : 'info'} dot>{H_STAGE_LABEL[d.stage]}</Badge>
         </div>

@@ -103,10 +103,10 @@ describe('navigation lists what a role may open', () => {
     for (const role of ROLES) {
       // PD-41: Certificates waits for GET /certificates/access.
       // PD-52: Attendance & complaints waits for GET /teacher-records/access.
-      const certs = (a: string) => a === 'certificates' || a === 'teacher-attendance' || a === 'teacher-grants' || a === 'moderation'
+      const certs = (a: string) => a === 'certificates' || a === 'teacher-attendance' || a === 'teacher-grants' || a === 'moderation' || a === 'hiring'
       expect(navAreas(role)).toEqual(
         withoutPipeline(role).filter(
-          (a) => a !== 'teachers' && a !== 'trials' && a !== 'new-students' && a !== 'needs-action' && a !== 'teacher-schedules' && a !== 'student-schedules' && a !== 'students' && a !== 'teacher-profiles' && a !== 'payroll' && a !== 'materials' && a !== 'schedule' && !money(a) && !certs(a),
+          (a) => a !== 'hiring' && a !== 'teachers' && a !== 'trials' && a !== 'new-students' && a !== 'needs-action' && a !== 'teacher-schedules' && a !== 'student-schedules' && a !== 'students' && a !== 'teacher-profiles' && a !== 'payroll' && a !== 'materials' && a !== 'schedule' && !money(a) && !certs(a),
         ),
       )
       expect(navAreas(role, { lessonManager: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'new-students' && a !== 'materials' && a !== 'schedule' && !money(a) && !certs(a)))
@@ -114,11 +114,11 @@ describe('navigation lists what a role may open', () => {
       expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'new-students' && a !== 'schedule' && !certs(a)))
       // PD-38: the Schedule on GET /lessons/access's `calendar`.
       expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true })).toEqual(withoutPipeline(role).filter((a) => a !== 'new-students' && !certs(a)))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, teacherAttendance: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'teacher-grants' && a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, teacherAttendance: true, teacherGrants: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'moderation'))
-      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, teacherAttendance: true, teacherGrants: true, moderation: true, sales: true, announcements: true, moneyIn: true, moneyOut: true, monthResult: true })).toEqual(visibleAreas(role))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, hiring: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, hiring: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'teacher-attendance' && a !== 'teacher-grants' && a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, hiring: true, teacherAttendance: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'teacher-grants' && a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, hiring: true, teacherAttendance: true, teacherGrants: true })).toEqual(withoutPipeline(role, true).filter((a) => a !== 'moderation'))
+      expect(navAreas(role, { lessonManager: true, billingReader: true, materialsWorkspace: true, calendar: true, operations: true, certificates: true, hiring: true, teacherAttendance: true, teacherGrants: true, moderation: true, sales: true, announcements: true, moneyIn: true, moneyOut: true, monthResult: true })).toEqual(visibleAreas(role))
     }
   })
 

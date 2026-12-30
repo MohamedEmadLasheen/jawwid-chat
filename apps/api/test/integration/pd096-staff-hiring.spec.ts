@@ -190,7 +190,7 @@ describe('1. the jobs page', () => {
   it('lists the open jobs only: the three supervisions, nothing closed', async () => {
     const r = await http(null, 'GET', '/apply/jobs');
     expect(r.status).toBe(200);
-    expect(r.json.jobs.map((j: any) => j.title).sort()).toEqual(['إشراف المبيعات', 'إشراف المتابعة', 'إشراف المعلمين'].sort());
+    expect(r.json.jobs.map((j: any) => j.title).sort()).toEqual(['مشرف/مشرفة المبيعات', 'مشرف/مشرفة التشغيل', 'مشرف/مشرفة المعلمين'].sort());
     expect(r.text).not.toMatch(/ديزاينر|مدير قسم|البرمجة/);
   });
   it('a closed job has a link that says it is closed, and takes no application', async () => {
@@ -238,8 +238,8 @@ describe('2. applying', () => {
     const r = await applyJob('follow-supervisor', { email: e, ai_use: true, ai_tools: 'ChatGPT', ai_purpose: 'كتابة الردود', ai_example: { uploadIds: [], links: ['https://example.com/prompt'] } });
     expect(r.status).toBe(200);
     const page = await http(null, 'GET', `/apply/status/${r.json.trackingToken}`);
-    expect(page.json.stages.map((s: any) => s.key)).toEqual(['received', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract']);
-    expect(page.json.message.body).toContain('وصلنا طلبك لوظيفة إشراف المتابعة في جَوِّد');
+    expect(page.json.stages.map((s: any) => s.key)).toEqual(['received', 'practical_task', 'first_interview', 'training', 'management_meeting', 'probation', 'contract']);
+    expect(page.json.message.body).toContain('وصلنا طلبك لوظيفة مشرف/مشرفة التشغيل في جَوِّد');
     expect(page.json.stages.find((s: any) => s.key === 'first_interview').label).toBe('الانترفيو الأول');
     expect(mailer.sent.some((x) => x.to === e && x.text.includes('/apply/status/'))).toBe(true);
   });
@@ -334,7 +334,7 @@ describe('4. the whole circle (an employee)', () => {
     expect(page.json.tasks[0].body.endsWith('استخدام الـ AI مسموح ومرحب به. اكتب لنا أين استخدمته، وماذا عدّلت بنفسك.')).toBe(true);
     const mail1 = mailer.sent.find((x) => x.text.includes('المهمة العملية'));
     expect(mail1).toBeTruthy();
-    expect(mail1!.text).toContain('أعجبنا طلبك ويسعدنا أن نتعرف عليك');
+    expect(mail1!.text).toContain('سعدنا بإجابتك على المهمة ويسعدنا أن نتعرف عليك');
   });
   it('management adds another task beside it, edited for this applicant only', async () => {
     const r = await http(teachersMgr(), 'POST', hire(`/${id}/tasks`), { body: 'مهمة إضافية: اكتب خطة متابعة أسبوعية لمعلم متأخر.', dueAt: future(120) });
@@ -388,6 +388,58 @@ describe('4. the whole circle (an employee)', () => {
     const page = await http(null, 'GET', `/apply/status/${token}`);
     expect(page.json.stage).toBe('contract');
     expect(page.json.message.body).toContain('مبارك يا كريم، أصبحت رسميًا من عائلة جَوِّد');
+  });
+});
+
+describe('4b. the practical task is a stage of its own, before the first interview (2026-12-29)', () => {
+  let id: string; let token: string;
+  beforeAll(async () => {
+    const r = await applyJob('sales-supervisor');
+    token = r.json.trackingToken; id = await idOf(token);
+  });
+  it('received -> practical task sends the saved task with a due date; no interview time is needed yet', async () => {
+    mailer.sent.length = 0;
+    const noDue = await http(owner(), 'POST', hire(`/${id}/stage`), { to: 'practical_task' });
+    expect(noDue.status).toBe(400);
+    const r = await http(owner(), 'POST', hire(`/${id}/stage`), { to: 'practical_task', taskDueAt: future(72) });
+    expect(r.status).toBe(201);
+    const page = await http(null, 'GET', `/apply/status/${token}`);
+    expect(page.json.stage).toBe('practical_task');
+    expect(page.json.stageLabel).toBe('المهمة العملية');
+    expect(page.json.tasks).toHaveLength(1);
+    expect(page.json.stages.map((x: any) => x.key)).not.toContain('second_interview');
+    expect(mailer.sent.some((x) => x.text.includes('المهمة العملية'))).toBe(true);
+  });
+  it('approving the answer sets the first interview directly; the task is not sent again and the message does not repeat it', async () => {
+    const detail = (await http(owner(), 'GET', hire(`/${id}`))).json;
+    expect(detail.moves.map((m: any) => m.to)).toEqual(expect.arrayContaining(['first_interview', 'rejected']));
+    expect(detail.moves.find((m: any) => m.to === 'first_interview').sendsTasks).toBe(false);
+    expect((await http(owner(), 'POST', hire(`/${id}/stage`), { to: 'first_interview' })).status).toBe(400); // an interview time is required
+    mailer.sent.length = 0;
+    expect((await http(owner(), 'POST', hire(`/${id}/stage`), { to: 'first_interview', ...interview() })).status).toBe(201);
+    const page = await http(null, 'GET', `/apply/status/${token}`);
+    expect(page.json.stage).toBe('first_interview');
+    expect(page.json.tasks).toHaveLength(1);
+    expect(mailer.sent.some((x) => x.text.includes('سعدنا بإجابتك على المهمة'))).toBe(true);
+  });
+  it('the second interview is an addition the manager or owner makes, and then it is on the applicant’s line', async () => {
+    const detail = (await http(owner(), 'GET', hire(`/${id}`))).json;
+    expect(detail.moves.find((m: any) => m.to === 'second_interview').label).toBe('إضافة انترفيو ثانٍ');
+    expect((await http(owner(), 'POST', hire(`/${id}/stage`), { to: 'second_interview', ...interview(100) })).status).toBe(201);
+    const page = await http(null, 'GET', `/apply/status/${token}`);
+    expect(page.json.stages.map((x: any) => x.key)).toContain('second_interview');
+  });
+  it('an applicant who skips the task stage (received -> first interview) still gets the task, as before', async () => {
+    const r = await applyJob('follow-supervisor');
+    const sid = await idOf(r.json.trackingToken);
+    expect((await http(owner(), 'POST', hire(`/${sid}/stage`), { to: 'first_interview', ...interview(), taskDueAt: future() })).status).toBe(201);
+    expect((await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).json.tasks).toHaveLength(1);
+  });
+  it('the department manager moves their own applicant into the task stage; another department’s is refused', async () => {
+    const r = await applyJob('follow-supervisor');
+    const fid2 = await idOf(r.json.trackingToken);
+    expect((await http(follow(), 'POST', hire(`/${fid2}/stage`), { to: 'practical_task', taskDueAt: future() })).status).toBe(201);
+    expect((await http(follow(), 'POST', hire(`/${id}/stage`), { to: 'rejected' })).status).toBe(403);
   });
 });
 

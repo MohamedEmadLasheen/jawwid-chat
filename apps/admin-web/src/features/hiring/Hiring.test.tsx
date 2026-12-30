@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { makeStaff, renderWithProviders } from '@/test/utils'
@@ -68,18 +68,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 const render = (route: string, staff = owner) => renderWithProviders(<AppRoutes />, { staff, route, locale: 'ar' })
 
-describe('the tab and the list', () => {
-  it('the tab is offered when /access says canView, and the list shows stages including لقاء الإدارة', async () => {
-    render('/admin/teachers/hiring')
+describe('the page and the list', () => {
+  it('the page is its own (الموظفين الجدد) when /access says canView, and the list shows stages including لقاء الإدارة', async () => {
+    render('/hiring')
     expect(await screen.findByText('كريم محمود')).toBeInTheDocument()
     expect(screen.getByText('منى علي')).toBeInTheDocument()
     const chips = screen.getByRole('group', { name: 'المرحلة' })
     expect(within(chips).getByRole('button', { name: /^لقاء الإدارة\s*1$/ })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'وظائف جَوِّد' })[0]).toHaveAttribute('href', '/admin/teachers/hiring')
+    expect(screen.getByRole('heading', { name: 'الموظفين الجدد' })).toBeInTheDocument()
   })
   it('a refused person gets the refusal, not the list', async () => {
     access = { canView: false, canManage: false, role: null, departments: [] }
-    render('/teachers/hiring', manager)
+    render('/hiring', manager)
     expect(await screen.findByText('هذه الصفحة للمالك ولمديري الأقسام')).toBeInTheDocument()
     expect(screen.queryByText('كريم محمود')).toBeNull()
   })
@@ -88,7 +88,7 @@ describe('the tab and the list', () => {
 describe('jobs and settings', () => {
   it('the owner opens a closed job with one switch (PATCH open:true)', async () => {
     on('PATCH', /\/hiring-applications\/jobs\/j-1$/, () => json({ canManage: true, items: [job({ open: true }), jobs[1]!] }))
-    render('/admin/teachers/hiring?view=settings')
+    render('/hiring?view=settings')
     const li = (await screen.findByText('ديزاينر')).closest('li')!
     expect(within(li).getByText('مقفولة')).toBeInTheDocument()
     await userEvent.click(within(li).getByRole('button', { name: 'فتح الوظيفة' }))
@@ -97,15 +97,17 @@ describe('jobs and settings', () => {
   })
   it('a department manager sees the jobs but no open/close switch', async () => {
     access = { canView: true, canManage: false, role: 'dept_manager', departments: ['follow'] }
-    render('/teachers/hiring?view=settings', manager)
+    render('/hiring?view=settings', manager)
     await screen.findByText('إشراف المتابعة')
+    expect(screen.queryByText(/https?:\/\//)).toBeNull() // no raw link on a job row: a copy button instead
+    expect(screen.getAllByRole('button', { name: 'نسخ الرابط' }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /فتح الوظيفة|قفل الوظيفة/ })).toBeNull()
   })
 })
 
 describe('one applicant', () => {
   it('shows the answers, the voice to play, and only the moves the server lists', async () => {
-    render('/admin/teachers/hiring/h-1')
+    render('/hiring/h-1')
     expect(await screen.findByText('إجابات المتقدم')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'نقل إلى: الانترفيو الأول' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'رفض الطلب' })).toBeInTheDocument()
@@ -114,7 +116,7 @@ describe('one applicant', () => {
   })
   it('the first interview sends the date, the due date and the task text (each editable)', async () => {
     on('POST', /\/hiring-applications\/h-1\/stage$/, () => json({ ...detail({ stage: 'first_interview' }), emailed: true }))
-    render('/admin/teachers/hiring/h-1')
+    render('/hiring/h-1')
     await userEvent.click(await screen.findByRole('button', { name: 'نقل إلى: الانترفيو الأول' }))
     const dlg = await screen.findByRole('dialog')
     const [when, due] = Array.from(dlg.querySelectorAll('input[type="datetime-local"]')) as HTMLInputElement[]
@@ -130,7 +132,7 @@ describe('one applicant', () => {
   })
   it('a rejection sends the visible and the internal reason in separate fields', async () => {
     on('POST', /\/hiring-applications\/h-1\/stage$/, () => json({ ...detail({ stage: 'rejected' }), emailed: null }))
-    render('/admin/teachers/hiring/h-1')
+    render('/hiring/h-1')
     await userEvent.click(await screen.findByRole('button', { name: 'رفض الطلب' }))
     const dlg = await screen.findByRole('dialog')
     fireEvent.change(within(dlg).getByLabelText(/سبب يظهر للمتقدم/), { target: { value: 'الخبرة' } })
@@ -148,11 +150,21 @@ describe('one applicant', () => {
     on('GET', /\/hiring-applications\/h-1$/, () => json(d))
     on('GET', /\/hiring-applications\/meeting\/assignees$/, () => json({ items: [{ id: 's-9', name: 'Sara Staff', role: 'admin' }] }))
     on('PUT', /\/meeting\/assignee$/, () => json({ ...d, meeting: { ...d.meeting, assigneeId: 's-9', assigneeName: 'Sara Staff' } }))
-    render('/admin/teachers/hiring/h-1')
+    render('/hiring/h-1')
     expect(await screen.findByText(/رأي المدير: مناسب جدًا/)).toBeInTheDocument()
     expect(screen.getByText(/4 من 5/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /تخطي لقاء الإدارة/ })).toBeInTheDocument()
     await userEvent.selectOptions(await screen.findByLabelText('تكليف شخص آخر بإجراء اللقاء'), 's-9')
     await waitFor(() => expect(bodyOf(calls('PUT', /meeting\/assignee$/)[0]!)).toEqual({ staffId: 's-9' }))
+  })
+})
+
+describe('the old addresses', () => {
+  it('/teachers/hiring and /admin/teachers/hiring/:id land on the new page, the applicant kept', async () => {
+    render('/admin/teachers/hiring/h-1')
+    expect(await screen.findByText('إجابات المتقدم')).toBeInTheDocument()
+    cleanup()
+    render('/teachers/hiring?stage=received')
+    expect(await screen.findByText('كريم محمود')).toBeInTheDocument()
   })
 })
