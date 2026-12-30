@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import lockupOnDark from '@/assets/brand/jawwid-lockup-on-dark.png'
 import { COPY } from './copy'
-import { useApplyLang } from './lang'
+import { autoApplyLang, formWantsEnglish, revertAutoApplyLang, useApplyLang } from './lang'
 import { Toolbar } from './Toolbar'
 import {
   ApplyError, serverText, completeUpload, deleteUpload, fetchForm, mintUpload, putFile, submitApplication,
@@ -83,6 +83,16 @@ export function ApplyPage({ job, subject, audience }: { job?: string; subject?: 
       .then((f) => setForm((prev) => (prev && !f.closed ? { ...prev, steps: f.steps, job: f.job, subject: f.subject, questions: f.questions, closedMessage: f.closedMessage } : prev)))
       .catch(() => undefined)
   }, [lang, job, subject])
+
+  // PD-101: English teachers, and teachers who work with non-Arabs (Quran, Arabic, Islamic Studies), get the form in English.
+  // The subject is the link's or the one chosen in the general form; the answer is "non-Arabs". Their own language button wins.
+  const subjectValue = form?.subject?.value ?? (typeof answers.subject === 'string' ? answers.subject : null)
+  const wantsEnglish = !job && !!form && formWantsEnglish(subjectValue, typeof answers.audience_pref === 'string' ? answers.audience_pref : null)
+  useEffect(() => {
+    if (!form || job) return
+    if (wantsEnglish) autoApplyLang()
+    else revertAutoApplyLang()
+  }, [wantsEnglish, form, job])
 
   // ---- load the questions; restore what this tab already holds ---------------------------------------------
   const load = useCallback(async () => {

@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '@/test/utils'
 import { SubjectApplyPage } from './SubjectApplyPage'
 import type { FormDefinition, Question } from './api'
+import { resetApplyLang } from './lang'
 
 /** PD-98: /apply/subjects/<subject>: the subject's own form with the subject already chosen. */
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -33,7 +34,7 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', fetchMock)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); resetApplyLang() })
 
 describe('the header of the teachers\' forms', () => {
   it('a subject form shows only the kicker and the title: no intro paragraph and no chips', async () => {
