@@ -208,7 +208,6 @@ export const T = {
   // settings
   settingsTitle: { en: 'Application form and texts', ar: 'نموذج التقديم والنصوص' },
   settingsSubtitle: { en: 'Change the questions and the messages. Old applications keep the questions they were asked.', ar: 'عدّل الأسئلة والرسائل. الطلبات القديمة تحتفظ بالأسئلة التي سُئلت بها.' },
-  tabQuestions: { en: 'Form questions', ar: 'أسئلة النموذج' },
   tabTexts: { en: 'Message texts', ar: 'نصوص الرسائل' },
   // PD-98: a direct link and a form per subject
   tabSubjects: { en: 'Subject links and forms', ar: 'روابط المواد ونماذجها' },
@@ -228,7 +227,7 @@ export const T = {
   subjectFailed: { en: 'Could not add the subject. Try again.', ar: 'تعذّرت إضافة المادة. حاول مرة أخرى.' },
   editForm: { en: 'Edit form', ar: 'تعديل النموذج' },
   generalForm: { en: 'General form (the applicant picks the subject)', ar: 'النموذج العام (المتقدم يختار المادة)' },
-  generalFormHint: { en: 'Edit it from "Form questions"', ar: 'يُعدَّل من «أسئلة النموذج»' },
+  generalFormHint: { en: 'One form for every subject; the applicant picks it', ar: 'نموذج واحد لكل المواد، والمتقدم يختار المادة' },
   questionsCount: { en: 'questions', ar: 'سؤال' },
   backToSubjects: { en: 'Back to the subjects', ar: 'رجوع إلى المواد' },
   subjectFormOf: { en: 'Form of', ar: 'نموذج' },
