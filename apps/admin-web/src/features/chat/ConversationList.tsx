@@ -19,7 +19,7 @@ import { Avatar } from '@/shared/components/Avatar'
 import { chatCopyFor } from './copy'
 import { useTypingByConversation, type Typer } from './useTyping'
 import { liveCopyFor, typingLine } from './liveCopy'
-import { LabelChip, LabelsDialog } from './LabelsDialog'
+import { LabelChip, LabelsDialog, RowLabelChips } from './LabelsDialog'
 import { draftPreview, listDraftOf, type MessageDraft } from './draftsApi'
 import { draftWords } from './DraftStrip'
 import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
@@ -574,9 +574,6 @@ function ConversationRow({
                   <span className="cw-row__word">{copy.covering}</span>
                 </span>
               )}
-              {(c.labels ?? []).map((l) => (
-                <span key={l.id} className={`cw-row__label cw-tone--${l.color}`} role="img" title={l.name} aria-label={l.name} />
-              ))}
               {favorite && (
                 <span className="cw-row__mark" title={copy.favoriteMark} aria-label={copy.favoriteMark}>
                   <Icon name="heart" size={14} />
@@ -606,6 +603,9 @@ function ConversationRow({
               ))
             )}
           </span>
+          {/* Owner, 2026-12-29 (like WhatsApp): the chat's labels as small tinted chips on their own line under the last message,
+              three at most, then "+N" for the rest. */}
+          <RowLabelChips labels={c.labels ?? []} more={copy.labelsMore} />
         </span>
       </button>
       <Menu

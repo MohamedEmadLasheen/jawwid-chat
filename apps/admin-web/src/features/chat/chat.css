@@ -204,7 +204,6 @@
 .cw-row__mark { display: inline-flex; flex: none; color: var(--ink-muted); }
 .cw-row__mark--mention, .cw-row__mark--cover { color: var(--teal); }
 .cw-row__word { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-.cw-row__label { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--cw-tone); }
 
 .cw-row { position: relative; }
 .cw-row__main { inline-size: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
@@ -909,25 +908,37 @@ button.cw-head__fact:hover { background: var(--surface-hover); }
 
 /* ============================================= labels, search, mentions */
 
-/* Labels are private to each staff member, who picks their colour: the colour
-   is only the dot; the chip itself is neutral and its name in ink. */
+/* Labels are private to each staff member, who picks their colour. A chip is a small, slightly rounded box tinted in that
+   colour with the name in a lighter shade of it (like WhatsApp); the same chip is used in the list, the thread header, the
+   chat info and the filter. The tint is a mix, so it reads on a light and on a dark page, and the box is logical (RTL-safe). */
 .cw-label {
+  --cw-chip-bg: color-mix(in srgb, var(--cw-tone, #5a619c) 16%, var(--surface));
+  --cw-chip-ink: color-mix(in srgb, var(--cw-tone, #5a619c) 82%, #000);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   max-inline-size: 14ch;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: var(--fs-xs);
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--cw-chip-bg);
+  color: var(--cw-chip-ink);
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1.7;
+  line-height: 1.5;
   white-space: nowrap;
 }
+:root[data-theme='dark'] .cw-label {
+  --cw-chip-bg: color-mix(in srgb, var(--cw-tone, #5a619c) 34%, var(--surface));
+  --cw-chip-ink: color-mix(in srgb, var(--cw-tone, #5a619c) 45%, #fff);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cw-label {
+    --cw-chip-bg: color-mix(in srgb, var(--cw-tone, #5a619c) 34%, var(--surface));
+    --cw-chip-ink: color-mix(in srgb, var(--cw-tone, #5a619c) 45%, #fff);
+  }
+}
+.cw-label--more { --cw-tone: #6b7280; flex: none; }
 .cw-label > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.cw-label__dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--cw-tone); flex: none; }
 .cw-tone--1 { --cw-tone: #a4532f; }
 .cw-tone--2 { --cw-tone: #3b6e95; }
 .cw-tone--3 { --cw-tone: #4b7a4f; }
@@ -937,6 +948,8 @@ button.cw-head__fact:hover { background: var(--surface-hover); }
 .cw-tone--7 { --cw-tone: #8a6a2a; }
 .cw-tone--8 { --cw-tone: #5a619c; }
 .cw-row__labels { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 3px; }
+/* The chat row's own line under the last message: one line, three chips and "+N", never wrapping the row taller. */
+.cw-row__chips { display: flex; flex-wrap: nowrap; gap: 4px; min-inline-size: 0; overflow: hidden; margin-block-start: 1px; }
 .cw-label-filter { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-block: 2px 4px; }
 .cw-label-filter__item { flex: none; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; cursor: pointer; }
 .cw-label-filter__item[aria-pressed='true'] .cw-label { border-color: var(--teal); background: var(--teal-tint); color: var(--ink); }
