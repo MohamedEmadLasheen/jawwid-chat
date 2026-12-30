@@ -11,6 +11,8 @@
  * Synthetic people only. Storage is an in-memory double; the mailer records instead of sending.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Logger, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type Redis from 'ioredis';
@@ -100,7 +102,7 @@ const oldToken = () => issueApplyToken(Date.now() - 60_000);
 let seq = 0;
 const mail = (l: string) => `${l}-${++seq}@${DOMAIN}`;
 const goodAnswers = (over: Record<string, unknown> = {}) => ({
-  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'quran',
+  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
   qualification: 'بكالوريوس تربية', experience_years: 4, taught_children: true, taught_online: false, dialect: 'khaliji',
   video: { uploadIds: [], links: ['https://youtu.be/example'] }, work_type: 'part_time', availability: 'مساءً بتوقيت القاهرة', ...over,
 });
@@ -483,5 +485,150 @@ describe('6. the teacher circle', () => {
     expect((await http(manager(), 'POST', `/teacher-applications/${id}/stage`, { to: 'probation' })).status).toBe(201);
     // hiring people never appear in the teachers list and the other way round
     expect(((await http(manager(), 'GET', '/teacher-applications')).json.items as any[]).every((x) => x.circle !== 'hiring')).toBe(true);
+  });
+});
+
+describe('7. the teachers’ form and Cairo time (2026-12-29)', () => {
+  it('the new questions are on the form; age, experience and video are required; the recitation is voice, required, Quran only', async () => {
+    const f = (await http(null, 'GET', '/apply/form')).json;
+    const by: Record<string, any> = Object.fromEntries((f.questions as any[]).map((q) => [q.key, q]));
+    expect(by.laptop).toMatchObject({ kind: 'yesno', required: true });
+    expect(by.gulf_experience_years).toMatchObject({ kind: 'number', required: true });
+    expect(by.interactive_tools.label).toBe('الأدوات التفاعلية الحديثة التي يستخدمها المعلم في السيشن أو في الحصة');
+    for (const k of ['age', 'experience_years', 'video']) expect([k, by[k].required]).toEqual([k, true]);
+    expect(by.quran_voice).toMatchObject({ kind: 'audio', required: true, condition: { key: 'subject', equals: 'quran' } });
+    expect(by.quran_voice.help).toBe('تسجيل صوتي لسورة هود من بداية قوله تعالى وقال اركبوا فيها بسم الله مجريها ومرساها إلى نهاية الوجه');
+    expect(by.availability.help).toContain('بتوقيت القاهرة');
+  });
+  it('a missing laptop answer, years with Gulf students, tools, age or video is refused; zero years is fine (no minimum yet)', async () => {
+    for (const k of ['laptop', 'gulf_experience_years', 'interactive_tools', 'age', 'video', 'experience_years']) {
+      const a: Record<string, unknown> = goodAnswers();
+      delete a[k];
+      expect([k, (await http(null, 'POST', '/apply', { formToken: oldToken(), website: '', answers: a })).status]).toEqual([k, 400]);
+    }
+    expect((await apply({ experience_years: 0, gulf_experience_years: 1 })).status).toBe(200);
+    expect((await apply({ gulf_experience_years: 0 })).status).toBe(400);
+  });
+  it('a Quran teacher must record the recitation; another subject is not asked for it', async () => {
+    const token = oldToken();
+    const noVoice = await http(null, 'POST', '/apply', { formToken: token, website: '', answers: goodAnswers({ subject: 'quran' }) });
+    expect(noVoice.status).toBe(400);
+    const up = await http(null, 'POST', '/apply/uploads', { formToken: token, questionKey: 'quran_voice', mimeType: 'audio/mpeg', byteSize: MP3.length, fileName: 'hud.mp3' });
+    expect(up.status).toBe(200);
+    objects.set(new URL(up.json.uploadUrl).pathname.slice(1), { bytes: MP3, mime: 'audio/mpeg' });
+    expect((await http(null, 'POST', `/apply/uploads/${up.json.uploadId}/complete`, { formToken: token })).status).toBe(200);
+    const ok = await http(null, 'POST', '/apply', { formToken: token, website: '', answers: goodAnswers({ subject: 'quran', quran_voice: { uploadIds: [up.json.uploadId], links: [] } }) });
+    expect(ok.status).toBe(200);
+    expect((await apply({ subject: 'math' })).status).toBe(200);
+  });
+  it('an application already stored without these answers still opens', async () => {
+    const r = await apply({ subject: 'english' });
+    const id = await idOf(r.json.trackingToken);
+    await g.prisma.$executeRawUnsafe(`ALTER TABLE chat.teacher_application DISABLE TRIGGER USER`);
+    try {
+      await g.prisma.$executeRaw`UPDATE chat.teacher_application SET answers = '[]'::jsonb WHERE id = ${id}::uuid`;
+    } finally {
+      await g.prisma.$executeRawUnsafe(`ALTER TABLE chat.teacher_application ENABLE TRIGGER USER`);
+    }
+    expect((await http(manager(), 'GET', `/teacher-applications/${id}`)).status).toBe(200);
+    expect((await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).status).toBe(200);
+  });
+  it('the interview time is Cairo time: "بتوقيت القاهرة", never the system’s "شرق أوروبا"', async () => {
+    const r = await applyJob('follow-supervisor');
+    const sid = await idOf(r.json.trackingToken);
+    await http(owner(), 'POST', hire(`/${sid}/stage`), { to: 'first_interview', interviewAt: new Date(Date.now() + 48 * 3_600_000).toISOString(), timeZone: 'Africa/Cairo', taskDueAt: future() });
+    const page = (await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).json;
+    expect(page.message.body).toContain('بتوقيت القاهرة');
+    expect(page.message.body).not.toContain('شرق أوروبا');
+    expect(JSON.stringify(page)).not.toContain('شرق أوروبا');
+  });
+});
+
+describe('8. the English version of the public pages (2026-12-29)', () => {
+  it('?lang=en gives English questions, choices, steps, job names and stage names; Arabic stays the default', async () => {
+    const ar = (await http(null, 'GET', '/apply/form')).json;
+    const en = (await http(null, 'GET', '/apply/form?lang=en')).json;
+    expect(ar.steps[0].title).toBe('بياناتك');
+    expect(en.steps.map((s: any) => s.title)).toEqual(['About you', 'Experience and qualifications', 'Your teaching style', 'When you can work']);
+    const by: Record<string, any> = Object.fromEntries((en.questions as any[]).map((q) => [q.key, q]));
+    expect(by.laptop.label).toBe('Do you have a laptop?');
+    expect(by.subject.options.map((o: any) => o.label)).toContain('The Holy Quran');
+    expect(by.subject.options.map((o: any) => o.value)).toEqual(((ar.questions as any[]).find((q) => q.key === 'subject').options as any[]).map((o) => o.value));
+    expect(by.quran_voice.help).toContain('وقال اركبوا فيها بسم الله مجريها ومرساها');
+    expect(by.availability.help).toContain('Cairo time');
+    const jobs = (await http(null, 'GET', '/apply/jobs?lang=en')).json.jobs as any[];
+    expect(jobs.find((j) => j.slug === 'designer').title).toBe('Graphic designer');
+    const staff = (await http(null, 'GET', '/apply/form?job=designer&lang=en')).json;
+    expect(staff.steps[0].title).toBe('About you');
+    expect(staff.job.title).toBe('Graphic designer');
+    expect((staff.questions as any[]).every((q) => /^[\x00-\x7F’“”–—…]+$/.test(q.label) || q.key === 'voice')).toBe(true);
+  });
+  it('a staff-typed English wins; empty English shows the Arabic, never blank; the tracking page speaks English too', async () => {
+    const q = (await g.prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.teacher_application_question WHERE audience = 'teacher' AND key = 'country'`)[0]!;
+    const put = await http(owner(), 'PATCH', `/teacher-applications/form/questions/${q.id}`, { kind: 'text', step: 1, label: 'بلد الإقامة', labelEn: 'Where do you live?' });
+    expect([200, 204]).toContain(put.status);
+    const en = (await http(null, 'GET', '/apply/form?lang=en')).json.questions.find((x: any) => x.key === 'country');
+    expect(en.label).toBe('Where do you live?');
+    await g.prisma.$executeRaw`UPDATE chat.teacher_application_question SET label_en = NULL, label_ar = 'سؤال مخصص بلا إنجليزي' WHERE id = ${q.id}::uuid`;
+    // no staff English and a seeded English exists for the key: the seeded English; a custom key with none falls back to Arabic
+    await g.prisma.$executeRaw`UPDATE chat.teacher_application_question SET key = 'q_custom1' WHERE id = ${q.id}::uuid`;
+    const custom = (await http(null, 'GET', '/apply/form?lang=en')).json.questions.find((x: any) => x.key === 'q_custom1');
+    expect(custom.label).toBe('سؤال مخصص بلا إنجليزي');
+    await g.prisma.$executeRaw`UPDATE chat.teacher_application_question SET key = 'country', label_ar = 'بلد الإقامة' WHERE id = ${q.id}::uuid`;
+    const r = await applyJob('follow-supervisor');
+    const en2 = (await http(null, 'GET', `/apply/status/${r.json.trackingToken}?lang=en`)).json;
+    expect(en2.jobTitle).toBe('Operations supervisor');
+    expect(en2.stageLabel).toBe('Waiting for review');
+    expect((await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).json.stageLabel).toBe('في انتظار المراجعة');
+    expect((await http(null, 'GET', '/apply/form?job=designer&lang=fr')).json.steps[0].title).toBe('بياناتك');
+  });
+});
+
+describe('9. a Safari recording (audio/mp4, 2026-12-29)', () => {
+  const SAFARI = readFileSync(join(__dirname, '../fixtures/safari-recording.mp4'));
+  async function mp4Upload(token: string, key: string, job?: string) {
+    const up = await http(null, 'POST', '/apply/uploads', { formToken: token, ...(job ? { job } : {}), questionKey: key, mimeType: 'audio/mp4', byteSize: SAFARI.length, fileName: 'recording.mp4' });
+    expect(up.status).toBe(200);
+    objects.set(new URL(up.json.uploadUrl).pathname.slice(1), { bytes: SAFARI, mime: 'audio/mp4' });
+    expect((await http(null, 'POST', `/apply/uploads/${up.json.uploadId}/complete`, { formToken: token, ...(job ? { job } : {}) })).status).toBe(200);
+    return up.json.uploadId as string;
+  }
+  it('a staff applicant’s voice (general recording) in audio/mp4 is accepted, and the owner gets a playable url with the same type', async () => {
+    const token = oldToken();
+    const id = await mp4Upload(token, 'voice', 'follow-supervisor');
+    const r = await http(null, 'POST', '/apply', { formToken: token, website: '', job: 'follow-supervisor', answers: staffAnswers({ voice: { uploadIds: [id], links: [] } }) });
+    expect(r.status).toBe(200);
+    const aid = await idOf(r.json.trackingToken);
+    const detail = (await http(owner(), 'GET', hire(`/${aid}`))).json;
+    const file = (detail.files as any[]).find((f) => f.questionKey === 'voice');
+    expect(file).toMatchObject({ kind: 'audio', mimeType: 'audio/mp4' });
+    const url = await http(owner(), 'GET', hire(`/${aid}/files/${file.id}/url`));
+    expect(url.status).toBe(200);
+    expect(url.json.mimeType).toBe('audio/mp4');
+  });
+  it('the Surat Hud recitation in audio/mp4 is accepted for a Quran teacher and staff can play it', async () => {
+    const token = oldToken();
+    const id = await mp4Upload(token, 'quran_voice');
+    const r = await http(null, 'POST', '/apply', { formToken: token, website: '', answers: goodAnswers({ subject: 'quran', quran_voice: { uploadIds: [id], links: [] } }) });
+    expect(r.status).toBe(200);
+    const aid = await idOf(r.json.trackingToken);
+    const detail = (await http(manager(), 'GET', `/teacher-applications/${aid}`)).json;
+    const file = (detail.files as any[]).find((f) => f.questionKey === 'quran_voice');
+    expect(file.mimeType).toBe('audio/mp4');
+    const url = await http(manager(), 'GET', `/teacher-applications/${aid}/files/${file.id}/url`);
+    expect(url.status).toBe(200);
+    expect(url.json.mimeType).toBe('audio/mp4');
+  });
+  it('a file that says audio/mp4 but is not one is refused', async () => {
+    const token = oldToken();
+    const up = await http(null, 'POST', '/apply/uploads', { formToken: token, questionKey: 'quran_voice', mimeType: 'audio/mp4', byteSize: 40, fileName: 'x.mp4' });
+    objects.set(new URL(up.json.uploadUrl).pathname.slice(1), { bytes: Buffer.alloc(40, 7), mime: 'audio/mp4' });
+    expect((await http(null, 'POST', `/apply/uploads/${up.json.uploadId}/complete`, { formToken: token })).status).toBe(400);
+  });
+  it('a refused upload says why in English when the applicant chose English', async () => {
+    const token = oldToken();
+    const r = await http(null, 'POST', '/apply/uploads?lang=en', { formToken: token, questionKey: 'quran_voice', mimeType: 'application/zip', byteSize: 10, fileName: 'x.zip' });
+    expect(r.status).toBe(400);
+    expect(r.json.error.message).toMatch(/not supported/);
   });
 });

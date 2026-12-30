@@ -135,16 +135,18 @@ function FormSection() {
   )
 }
 
-function QuestionRow({ q, onSave, onRemove }: { q: FormQuestion; onSave: (b: { kind: string; step: number; label: string; help?: string | null; required: boolean; options?: Array<{ value: string; label: string }> }) => void; onRemove: () => void }) {
+function QuestionRow({ q, onSave, onRemove }: { q: FormQuestion; onSave: (b: { kind: string; step: number; label: string; help?: string | null; labelEn?: string | null; required: boolean; options?: Array<{ value: string; label: string }> }) => void; onRemove: () => void }) {
   const [label, setLabel] = useState(q.labelAr)
+  const [labelEn, setLabelEn] = useState(q.labelEn ?? '')
   const [required, setRequired] = useState(q.required)
-  const changed = label !== q.labelAr || required !== q.required
+  const changed = label !== q.labelAr || required !== q.required || labelEn !== (q.labelEn ?? '')
   return (
     <li className="hr-qrow">
       <input className="hr-in" aria-label="نص السؤال" value={label} onChange={(e) => setLabel(e.target.value)} />
+      <input className="hr-in" dir="ltr" aria-label="English text of the question" placeholder="English (optional)" value={labelEn} onChange={(e) => setLabelEn(e.target.value)} />
       <span className="rw-sub">خطوة {q.step} · {q.kind}{q.condition ? ' · شرطي' : ''}</span>
       <label className="hr-check"><input type="checkbox" checked={required} disabled={q.locked} onChange={(e) => setRequired(e.target.checked)} /> مطلوب</label>
-      <button type="button" className="btn btn--sm" disabled={!changed} onClick={() => onSave({ kind: q.kind, step: q.step, label: label.trim(), help: q.helpAr, required, options: q.options })}>حفظ</button>
+      <button type="button" className="btn btn--sm" disabled={!changed} onClick={() => onSave({ kind: q.kind, step: q.step, label: label.trim(), help: q.helpAr, labelEn: labelEn.trim() || null, required, options: q.options })}>حفظ</button>
       {!q.locked && <button type="button" className="btn btn--sm" onClick={onRemove}>حذف</button>}
     </li>
   )

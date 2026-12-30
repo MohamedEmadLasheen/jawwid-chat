@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { COPY } from './copy'
-import { ApplyError, completeTaskUpload, mintTaskUpload, putFile, submitTask, type StatusTask, type StatusView } from './api'
+import { dateLocale } from './lang'
+import { ApplyError, serverText, completeTaskUpload, mintTaskUpload, putFile, submitTask, type StatusTask, type StatusView } from './api'
 import { AudioRecorder } from './AudioRecorder'
 import { formatSize, mimeOf, normaliseLink } from './form'
 
@@ -14,7 +15,7 @@ interface Attached {
 }
 
 const dayTime = (iso: string) =>
-  new Intl.DateTimeFormat('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
+  new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 
 let seq = 0
 
@@ -43,7 +44,7 @@ function TaskCard({ task, token, onUpdated, maxBytes }: { task: StatusTask; toke
       await completeTaskUpload(token, grant.uploadId)
       patch(id, { status: 'done', uploadId: grant.uploadId })
     } catch (e) {
-      patch(id, { status: 'error', error: e instanceof ApplyError && e.message ? e.message : COPY.files.failed })
+      patch(id, { status: 'error', error: e instanceof ApplyError ? serverText(e, COPY.files.failed) : COPY.files.failed })
     }
   }
   const addLink = () => {
@@ -72,7 +73,7 @@ function TaskCard({ task, token, onUpdated, maxBytes }: { task: StatusTask; toke
       setFiles([])
       onUpdated(v)
     } catch (e) {
-      setError(e instanceof ApplyError ? (e.network ? COPY.submitNetwork : e.message || COPY.submitGeneric) : COPY.submitGeneric)
+      setError(e instanceof ApplyError ? (e.network ? COPY.submitNetwork : serverText(e, COPY.submitGeneric)) : COPY.submitGeneric)
     } finally {
       setBusy(false)
     }
