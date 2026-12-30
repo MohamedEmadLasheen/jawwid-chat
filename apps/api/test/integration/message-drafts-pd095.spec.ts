@@ -58,6 +58,13 @@ const settled = async (min = 1) => {
     await new Promise((r) => setTimeout(r, 300));
   }
 };
+/** The pokes of one draft: wait until its save and its removal have both arrived (matched by draft id, not by timing). */
+const pokesOf = async (draftId: string, n = 2) => {
+  const of = () => published.filter((x) => (x.payload as { draftId?: string }).draftId === draftId);
+  for (let i = 0; i < 200 && of().length < n; i += 1) await new Promise((r) => setTimeout(r, 50));
+  expect(of().length).toBeGreaterThanOrEqual(n);
+  return of();
+};
 const code = (c: CommErrorCode) => expect.objectContaining({ code: c });
 const idsFor = async (who: string, conversationId = groupId) => (await drafts.list(who, conversationId)).items.map((i) => i.id);
 const write = (who: string, text: string, conversationId = groupId, extra: Record<string, unknown> = {}) =>
@@ -137,7 +144,7 @@ describe('who sees whose draft (the server decides)', () => {
     const d = await write(s.ownerId, 'poke test');
     await drafts.remove(s.ownerId, d.id, d.rev);
     await settled();
-    const audience = new Set(published.flatMap((p) => p.to));
+    const audience = new Set((await pokesOf(d.id)).flatMap((p) => p.to));
     expect(audience.has(s.teacherId)).toBe(false);
     expect(audience.has(s.parentId)).toBe(false);
     expect(audience.has(s.otherParentId)).toBe(false);
@@ -145,11 +152,10 @@ describe('who sees whose draft (the server decides)', () => {
     expect(audience.has(s.managerId)).toBe(true);
     expect(JSON.stringify(published)).not.toContain('poke test');
     // A parent's own draft pokes the parent alone.
-    published.length = 0;
     const p = await write(s.parentId, 'parent draft');
     await drafts.remove(s.parentId, p.id, p.rev);
     await settled();
-    expect(new Set(published.flatMap((x) => x.to))).toEqual(new Set([s.parentId]));
+    expect(new Set((await pokesOf(p.id)).flatMap((x) => x.to))).toEqual(new Set([s.parentId]));
   });
 });
 
