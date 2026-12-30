@@ -38,6 +38,7 @@ export function PublicApplyApp() {
           <Route path="/apply/jobs" element={<JobsPage />} />
           <Route path="/apply/jobs/:slug" element={<JobApplyPage />} />
           <Route path="/apply/subjects/:subject" element={<SubjectApplyPage />} />
+          <Route path="/apply/subjects/:subject/:audience" element={<SubjectApplyPage />} />
           <Route path="/apply/status/:token" element={<StatusPage />} />
           <Route path="*" element={<Navigate to="/apply" replace />} />
         </Routes>

@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { Icon } from '@/shared/components/Icon'
 import { applicantApi, type ApplicantDetail, type StoredAnswer, type StoredFile } from './api'
-import { STEP_LABEL, SUBJECT_LABEL, T, useCopy } from './copy'
+import { AUDIENCE_LABEL, STEP_LABEL, T, subjectPair, useCopy } from './copy'
 
 const isImage = (f: StoredFile) => f.mimeType.startsWith('image/')
+/** PD-99: a recording (the Surat Hud recitation, the introductions in Arabic / English) plays in the page. */
+const isAudio = (f: StoredFile) => f.mimeType.startsWith('audio/') || f.kind === 'audio'
 const isVideo = (f: StoredFile) => f.mimeType.startsWith('video/') || f.kind === 'video'
 
 const sizeText = (n: number, number: (n: number) => string) => (n >= 1024 * 1024 ? `${number(Math.round((n / 1024 / 1024) * 10) / 10)} MB` : `${number(Math.max(1, Math.round(n / 1024)))} KB`)
@@ -57,12 +59,13 @@ export function FileItem({ applicationId, file }: { applicationId: string; file:
           <img src={url} alt={name} loading="lazy" onError={() => setBroken(true)} />
         </button>
       )}
+      {isAudio(file) && url && !broken && <audio className="tap-audio-player" controls preload="metadata" src={url} onError={() => setBroken(true)} data-testid="answer-audio" />}
       {isVideo(file) && url && !broken && <video className="tap-video-player" controls preload="metadata" src={url} onError={() => setBroken(true)} />}
       <div className="tap-file__row">
-        <Icon name={isImage(file) ? 'image' : isVideo(file) ? 'play' : 'file'} size={16} />
+        <Icon name={isImage(file) ? 'image' : isVideo(file) || isAudio(file) ? 'play' : 'file'} size={16} />
         <bdi className="tap-file__name">{name}</bdi>
         <span className="rw-sub">{sizeText(file.byteSize, number)}</span>
-        {isVideo(file) && !url && (
+        {(isVideo(file) || isAudio(file)) && !url && (
           <button type="button" className="btn btn--sm" disabled={busy} onClick={() => void fetchUrl()}>
             {busy ? tx(T.loadingFile) : tx(T.play)}
           </button>
@@ -126,15 +129,19 @@ export function Attachments({ applicationId, answer }: { applicationId: string; 
   )
 }
 
-function plain(a: StoredAnswer, tx: ReturnType<typeof useCopy>, number: (n: number) => string): string {
+function plain(a: StoredAnswer, tx: ReturnType<typeof useCopy>, number: (n: number) => string, detail: ApplicantDetail): string {
   const v = a.value
   if (v === null || v === undefined || v === '') return ''
   if (typeof v === 'boolean') return tx(v ? T.yes : T.no)
   if (typeof v === 'number') return number(v)
   if (Array.isArray(v)) return v.map(String).join('، ')
-  if (a.key === 'subject' && typeof v === 'string' && v in SUBJECT_LABEL) return tx(SUBJECT_LABEL[v as keyof typeof SUBJECT_LABEL])
+  if (a.key === 'subject' && typeof v === 'string') return tx(subjectPair(v, v === detail.subject ? detail.subjectName : null))
+  if (a.key === 'audience_pref' && typeof v === 'string' && v in AUDIENCE_LABEL) return tx(AUDIENCE_LABEL[v as keyof typeof AUDIENCE_LABEL])
   return String(v)
 }
+
+/** PD-99: the optional note of a yes/no question, by the note's key. */
+const NOTE_OF: Record<string, string> = { also_arabic_note: 'also_arabic', also_islamic_note: 'also_islamic' }
 
 /** The answers as submitted, grouped by step, each under the wording of the question it was asked as. */
 export function AnswersSection({ detail }: { detail: ApplicantDetail }) {
@@ -148,23 +155,33 @@ export function AnswersSection({ detail }: { detail: ApplicantDetail }) {
           <h3 className="tap-step__title">{tx(STEP_LABEL[step] ?? { en: `Step ${step}`, ar: `الخطوة ${step}` })}</h3>
           <dl className="tap-qa">
             {detail.answers
-              .filter((a) => a.step === step)
-              .map((a) => (
-                <div key={a.key} className="tap-qa__row">
-                  <dt title={`${tx(T.askedAs)} ${a.label}`}>{a.label}</dt>
-                  <dd>
-                    {a.kind === 'files' || a.kind === 'video' ? (
-                      <Attachments applicationId={detail.id} answer={a} />
-                    ) : plain(a, tx, number) ? (
-                      <span dir="auto" className="tap-answer-text">
-                        {plain(a, tx, number)}
-                      </span>
-                    ) : (
-                      <span className="tap-muted">{tx(T.noAnswer)}</span>
-                    )}
-                  </dd>
-                </div>
-              ))}
+              .filter((a) => a.step === step && !(NOTE_OF[a.key] && detail.answers.some((p) => p.key === NOTE_OF[a.key])))
+              .map((a) => {
+                // PD-99: a note belongs to its yes/no question ("also teaches Arabic" + its note) and is shown under it
+                const note = detail.answers.find((n) => NOTE_OF[n.key] === a.key)
+                return (
+                  <div key={a.key} className="tap-qa__row" data-testid={`answer-${a.key}`}>
+                    <dt title={`${tx(T.askedAs)} ${a.label}`}>{a.label}</dt>
+                    <dd>
+                      {a.kind === 'files' || a.kind === 'video' || a.kind === 'audio' ? (
+                        <Attachments applicationId={detail.id} answer={a} />
+                      ) : plain(a, tx, number, detail) ? (
+                        <span dir="auto" className="tap-answer-text">
+                          {plain(a, tx, number, detail)}
+                        </span>
+                      ) : (
+                        <span className="tap-muted">{tx(T.noAnswer)}</span>
+                      )}
+                      {note && plain(note, tx, number, detail) ? (
+                        <p className="tap-answer-note" data-testid={`answer-${note.key}`}>
+                          <span className="tap-muted">{note.label}: </span>
+                          <span dir="auto" className="tap-answer-text">{plain(note, tx, number, detail)}</span>
+                        </p>
+                      ) : null}
+                    </dd>
+                  </div>
+                )
+              })}
           </dl>
         </section>
       ))}

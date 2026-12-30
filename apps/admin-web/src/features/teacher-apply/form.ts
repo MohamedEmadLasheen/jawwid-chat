@@ -1,5 +1,5 @@
 import { COPY } from './copy'
-import type { Question, UploadLimits } from './api'
+import type { Condition, Question, UploadLimits } from './api'
 
 export interface UploadItem {
   id: string
@@ -27,9 +27,15 @@ export const isFileKind = (q: Question) => q.kind === 'files' || q.kind === 'vid
 
 /** PD-96: a conditional question ("which tools?") exists only while its trigger answer matches. */
 export function isVisible(q: Question, answers: Answers): boolean {
-  if (!q.condition) return true
-  const a = answers[q.condition.key]
-  return a === q.condition.equals
+  return conditionMet(q.condition, answers)
+}
+/** PD-99: a condition is `{key, equals}`, `{key, in: [...]}` or `{all: [...]}` (the same rule the server applies). */
+export function conditionMet(c: Condition | null | undefined, answers: Answers): boolean {
+  if (!c) return true
+  if ('all' in c) return c.all.every((x) => conditionMet(x, answers))
+  const a = answers[c.key]
+  if ('in' in c) return c.in.some((v) => v === a)
+  return a === c.equals
 }
 export const emptyFileAnswer = (): FileAnswer => ({ items: [], links: [], draft: '' })
 export const asFile = (a: Answer): FileAnswer => (a && typeof a === 'object' && !Array.isArray(a) ? a : emptyFileAnswer())
