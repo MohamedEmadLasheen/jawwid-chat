@@ -22,6 +22,7 @@ export function SubjectsEditor({
   subjects,
   onChange,
   teachers,
+  supervisors,
   defaultTeacherId = '',
   priced,
   errors,
@@ -31,6 +32,8 @@ export function SubjectsEditor({
   subjects: SubjectDraft[]
   onChange: (next: SubjectDraft[]) => void
   teachers: SubjectTeacher[]
+  /** When given, each subject can name its own supervisor ('' = the student's own, the default). */
+  supervisors?: Array<{ id: string; name: string }>
   /** The first subject's teacher: a new subject starts with it (change it to another teacher). */
   defaultTeacherId?: string
   priced: boolean
@@ -72,6 +75,17 @@ export function SubjectsEditor({
               {bad(`x${k}.teacherId`) && <span className="field__error">{t(RS.required)}</span>}
             </div>
           </div>
+          {supervisors && (
+            <div className="rs__row">
+              <div className="field">
+                <label className="field__label" htmlFor={`${uid}-${k}-supervisor`}>{t(RS.supervisor)}</label>
+                <SearchableSelect id={`${uid}-${k}-supervisor`} className="select" value={s.supervisorId} onValueChange={(v) => set(k, { supervisorId: v })}>
+                  <option value="">{t(RS.sameSupervisor)}</option>
+                  {supervisors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </SearchableSelect>
+              </div>
+            </div>
+          )}
           <div className="rs__row">
             <div className="field">
               <label className="field__label" htmlFor={`${uid}-${k}-lessons`}>{t(RS.lessons)}</label>

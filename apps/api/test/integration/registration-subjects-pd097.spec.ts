@@ -425,6 +425,23 @@ describe('10. a family entered by hand', () => {
     expect(await g.prisma.learnerScheduleSlot.count({ where: { subjectId: row.id, validTo: null } })).toBe(1);
   });
 
+  it('a subject entered by hand can have its own supervisor; one that is not an Operations supervisor is refused', async () => {
+    const [t1, t2] = await freeTimes(teacherB, 2);
+    const r = await intake.enter(superAdmin, entered([
+      { name: 'child_sup', teacherId: teacherA, course: 'Quran', subjects: [
+        { course: 'Tajweed', teacherId: teacherB, supervisorId: supervisorB, lessons: 6, schedule: [t1] },
+      ] },
+    ]));
+    const row = await g.prisma.learnerSubject.findFirstOrThrow({ where: { learnerId: r.learnerIds[0] } });
+    expect(row.supervisorId).toBe(supervisorB);
+    expect((await intake.options(superAdmin)).supervisors!.map((x) => x.id)).toEqual(expect.arrayContaining([supervisorA, supervisorB]));
+    const before = await g.prisma.family.count();
+    await expect(intake.enter(superAdmin, entered([
+      { name: 'child_sup2', teacherId: teacherA, course: 'Quran', subjects: [{ course: 'Arabic', teacherId: teacherB, supervisorId: randomUUID(), lessons: 6, schedule: [t2!] }] },
+    ]))).rejects.toThrow(/Operations supervisor/);
+    expect(await g.prisma.family.count()).toBe(before);
+  });
+
   it('a failure in the middle saves nothing, and a replay of the same intake writes nothing new', async () => {
     const before = await g.prisma.family.count();
     const [t1] = await freeTimes(teacherB, 1);

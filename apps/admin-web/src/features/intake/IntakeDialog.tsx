@@ -284,6 +284,8 @@ export function IntakeDialog({
                       {c.subjects.map((x, k) => (
                         <li key={k}>
                           <bdi>{x.course}</bdi>
+                          {options.teachers.find((t) => t.id === x.teacherId) ? <> · <bdi>{options.teachers.find((t) => t.id === x.teacherId)!.name}</bdi></> : null}
+                          {x.supervisorId && options.supervisors?.find((t) => t.id === x.supervisorId) ? <> · <bdi>{options.supervisors.find((t) => t.id === x.supervisorId)!.name}</bdi></> : null}
                           {x.lessons ? ` · ${x.lessons}` : ''}
                         </li>
                       ))}
@@ -409,6 +411,7 @@ export function IntakeDialog({
                     subjects={c.subjects}
                     onChange={(subjects) => setChild(i, { subjects })}
                     teachers={options.teachers}
+                    supervisors={options.supervisors}
                     priced={false}
                     errors={new Set(tried ? problems : [])}
                     primary={{ course: c.course, schedule: c.schedule }}

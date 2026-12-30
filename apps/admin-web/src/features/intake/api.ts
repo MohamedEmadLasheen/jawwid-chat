@@ -19,6 +19,8 @@ export interface IntakeOptions {
   /** A manager whose department has nobody to enter a family for: Add family waits (they never own it themself). */
   noTeam?: boolean
   teachers: Array<{ id: string; name: string }>
+  /** PD-97: the Operations supervisors a subject can be given (each added subject may have its own). */
+  supervisors?: Array<{ id: string; name: string }>
 }
 
 export interface CarriedOverInput {

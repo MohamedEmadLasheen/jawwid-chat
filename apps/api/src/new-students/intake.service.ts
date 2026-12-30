@@ -117,7 +117,8 @@ export class FamilyIntakeService {
     // QA on #202: a manager with nobody to enter a family for is told so,
     // instead of a form that cannot be saved. They never own it themself.
     const noTeam = isManager(s) && onBehalfOf.length === 0;
-    return { standing: s.standing, manager: s.manager, ready: await this.ready(), onBehalfOf, noTeam, teachers };
+    const supervisors = await this.operationsSupervisors(s, 'suggest');
+    return { standing: s.standing, manager: s.manager, ready: await this.ready(), onBehalfOf, noTeam, teachers, supervisors };
   }
 
   /** PD-83: the supervisors a backup may enter a family for: the ones she stands in for. */
@@ -1013,6 +1014,12 @@ export class FamilyIntakeService {
     if (all.length === 0) return;
     if (!this.registration) throw new CommError(CommErrorCode.INTAKE_INVALID, 'extra subjects are not available here', 400);
     await this.registration.requireActive(s.org, all, (reason) => new CommError(CommErrorCode.INTAKE_INVALID, reason, 400));
+    // A subject's own supervisor is one of the academy's Operations supervisors.
+    const named = [...new Set(all.map((x) => x.supervisorId).filter((x): x is string => !!x))];
+    if (named.length > 0) {
+      const ok = new Set((await this.operationsSupervisors(s, 'suggest')).map((x) => x.id));
+      if (named.some((id) => !ok.has(id))) throw new CommError(CommErrorCode.INTAKE_INVALID, 'children.subjects.supervisorId: an Operations supervisor of the academy', 400);
+    }
   }
 
   /** PD-97: each child's extra subjects, in the intake's own transaction (nothing is saved if any of them fails). */
