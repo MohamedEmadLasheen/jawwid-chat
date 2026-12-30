@@ -101,7 +101,7 @@ const oldToken = () => issueApplyToken(Date.now() - 60_000);
 let seq = 0;
 const mail = (l: string) => `${l}-${++seq}@${DOMAIN}`;
 const goodAnswers = (over: Record<string, unknown> = {}) => ({
-  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
+  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', audience_pref: 'arabs', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
   qualification: 'بكالوريوس تربية', experience_years: 4, taught_children: true, taught_online: false, dialect: 'khaliji',
   video: { uploadIds: [], links: ['https://youtu.be/example'] }, work_type: 'part_time', availability: 'مساءً بتوقيت القاهرة', ...over,
 });
@@ -160,7 +160,8 @@ afterAll(async () => {
 
 
 
-const SUBJECTS = ['quran', 'arabic', 'math', 'english', 'science'] as const;
+// PD-99: twelve built-in subjects now (the first five are PD-98's)
+const SUBJECTS = ['quran', 'arabic', 'islamic_studies', 'math', 'english', 'science', 'biology', 'chemistry', 'physics', 'geography', 'history', 'national_education'] as const;
 const owner = () => m.superAdmin.subject;
 const teachersMgr = () => m.teachersManager.subject;
 const sales = () => m.salesManager.subject;
@@ -183,7 +184,7 @@ describe('1. a subject link', () => {
     expect(keysOf(general)).toContain('subject');
   });
   it('refuses an unknown subject, and a subject together with a staff job', async () => {
-    expect((await http(null, 'GET', '/apply/form?subject=history')).status).toBe(400);
+    expect((await http(null, 'GET', '/apply/form?subject=astrology')).status).toBe(400);
     expect((await http(null, 'GET', '/apply/form?subject=math&job=follow-supervisor')).status).toBe(400);
   });
 });
@@ -200,7 +201,7 @@ describe('2. applying on a subject link', () => {
     expect((await http(null, 'GET', `/apply/status/${r.json.trackingToken}`)).status).toBe(200);
   });
   it('the quran link asks for the recitation; another subject does not', async () => {
-    const noVoice = await http(null, 'POST', '/apply', { formToken: oldToken(), website: '', subject: 'quran', answers: goodAnswers() });
+    const noVoice = await http(null, 'POST', '/apply', { formToken: oldToken(), website: '', subject: 'quran', answers: goodAnswers({ also_arabic: false, also_islamic: false }) });
     expect([noVoice.status, noVoice.json.error.detail.field]).toEqual([400, 'quran_voice']);
     expect((await http(null, 'POST', '/apply', { formToken: oldToken(), website: '', subject: 'science', answers: goodAnswers() })).status).toBe(200);
   });
@@ -212,11 +213,11 @@ describe('2. applying on a subject link', () => {
 });
 
 describe('3. editing one subject never changes another', () => {
-  it('lists the five subjects with their direct links', async () => {
+  it('lists the subjects with their direct links', async () => {
     const r = await http(teachersMgr(), 'GET', admin('/form/subjects'));
     expect(r.status).toBe(200);
     expect(r.json.subjects.map((s: any) => s.subject)).toEqual([...SUBJECTS]);
-    expect(r.json.subjects[2]).toMatchObject({ subject: 'math', path: '/apply/subjects/math', url: 'https://apply.qa.jawwid.test/apply/subjects/math' });
+    expect(r.json.subjects.find((x: any) => x.subject === 'math')).toMatchObject({ subject: 'math', path: '/apply/subjects/math', url: 'https://apply.qa.jawwid.test/apply/subjects/math' });
     expect(r.json.general).toMatchObject({ path: '/apply', url: 'https://apply.qa.jawwid.test/apply' });
   });
   it('add, edit, reorder and remove on math leave the other subjects and the general form as they were', async () => {
@@ -266,6 +267,6 @@ describe('3. editing one subject never changes another', () => {
     expect((await http(sales(), 'GET', admin('/form/questions?subject=quran'))).status).toBe(403);
     expect((await http(sales(), 'GET', admin('/form/subjects'))).status).toBe(403);
     expect((await http(null, 'GET', admin('/form/subjects'))).status).toBe(401);
-    expect((await http(teachersMgr(), 'GET', admin('/form/questions?subject=history'))).status).toBe(400);
+    expect((await http(teachersMgr(), 'GET', admin('/form/questions?subject=astrology'))).status).toBe(400);
   });
 });

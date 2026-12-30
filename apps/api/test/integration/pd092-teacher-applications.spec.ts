@@ -100,7 +100,7 @@ const oldToken = () => issueApplyToken(Date.now() - 60_000);
 let seq = 0;
 const mail = (l: string) => `${l}-${++seq}@${DOMAIN}`;
 const goodAnswers = (over: Record<string, unknown> = {}) => ({
-  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
+  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', audience_pref: 'arabs', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
   qualification: 'بكالوريوس تربية', experience_years: 4, taught_children: true, taught_online: false, dialect: 'khaliji',
   video: { uploadIds: [], links: ['https://youtu.be/example'] }, work_type: 'part_time', availability: 'مساءً بتوقيت القاهرة', ...over,
 });
@@ -163,7 +163,7 @@ describe('1. the public form', () => {
     expect(r.json.steps).toHaveLength(4);
     const byKey = Object.fromEntries((r.json.questions as any[]).map((q) => [q.key, q]));
     for (const k of ['name', 'whatsapp', 'email', 'subject']) expect(byKey[k]).toMatchObject({ required: true, locked: true });
-    expect(byKey.subject.options.map((o: any) => o.value)).toEqual(['quran', 'arabic', 'math', 'english', 'science']);
+    expect(byKey.subject.options.map((o: any) => o.value)).toEqual(['quran', 'arabic', 'islamic_studies', 'math', 'english', 'science', 'biology', 'chemistry', 'physics', 'geography', 'history', 'national_education']);
     expect(r.json.formToken).toEqual(expect.any(String));
     expect(r.headers.get('cache-control')).toBe('no-store');
   });

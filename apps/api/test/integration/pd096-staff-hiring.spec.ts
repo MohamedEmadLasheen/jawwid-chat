@@ -102,7 +102,7 @@ const oldToken = () => issueApplyToken(Date.now() - 60_000);
 let seq = 0;
 const mail = (l: string) => `${l}-${++seq}@${DOMAIN}`;
 const goodAnswers = (over: Record<string, unknown> = {}) => ({
-  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
+  name: 'منى أحمد علي', whatsapp: `+2010055${String(5000 + ++seq).padStart(5, '0')}`, email: mail('app'), country: 'مصر', age: 28, subject: 'arabic', audience_pref: 'arabs', laptop: true, gulf_experience_years: 2, interactive_tools: 'سبورة تفاعلية وألعاب',
   qualification: 'بكالوريوس تربية', experience_years: 4, taught_children: true, taught_online: false, dialect: 'khaliji',
   video: { uploadIds: [], links: ['https://youtu.be/example'] }, work_type: 'part_time', availability: 'مساءً بتوقيت القاهرة', ...over,
 });
@@ -496,7 +496,7 @@ describe('7. the teachers’ form and Cairo time (2026-12-29)', () => {
     expect(by.gulf_experience_years).toMatchObject({ kind: 'number', required: true });
     expect(by.interactive_tools.label).toBe('الأدوات التفاعلية الحديثة التي يستخدمها المعلم في السيشن أو في الحصة');
     for (const k of ['age', 'experience_years', 'video']) expect([k, by[k].required]).toEqual([k, true]);
-    expect(by.quran_voice).toMatchObject({ kind: 'audio', required: true, condition: { key: 'subject', equals: 'quran' } });
+    expect(by.quran_voice).toMatchObject({ kind: 'audio', required: true, condition: { all: [{ key: 'subject', equals: 'quran' }, { key: 'audience_pref', in: ['arabs', 'both'] }] } });
     expect(by.quran_voice.help).toBe('تسجيل صوتي لسورة هود من بداية قوله تعالى وقال اركبوا فيها بسم الله مجريها ومرساها إلى نهاية الوجه');
     expect(by.availability.help).toContain('بتوقيت القاهرة');
   });
@@ -552,7 +552,7 @@ describe('8. the English version of the public pages (2026-12-29)', () => {
     expect(en.steps.map((s: any) => s.title)).toEqual(['About you', 'Experience and qualifications', 'Your teaching style', 'When you can work']);
     const by: Record<string, any> = Object.fromEntries((en.questions as any[]).map((q) => [q.key, q]));
     expect(by.laptop.label).toBe('Do you have a laptop?');
-    expect(by.subject.options.map((o: any) => o.label)).toContain('The Holy Quran');
+    expect(by.subject.options.map((o: any) => o.label)).toContain('Holy Quran');
     expect(by.subject.options.map((o: any) => o.value)).toEqual(((ar.questions as any[]).find((q) => q.key === 'subject').options as any[]).map((o) => o.value));
     expect(by.quran_voice.help).toContain('وقال اركبوا فيها بسم الله مجريها ومرساها');
     expect(by.availability.help).toContain('Cairo time');

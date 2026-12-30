@@ -1,4 +1,5 @@
-import { SUBJECTS, type Subject } from './application-stages';
+import type { Subject } from './application-stages';
+import { BUILTIN_SUBJECT_KEYS, isTeachingAudience, type TeachingAudience } from './application-subjects';
 
 /**
  * PD-92: checks what an applicant sent against the form's CURRENT questions and builds the record that is stored with
@@ -31,13 +32,17 @@ export interface QuestionRow {
   condition?: QuestionCondition | null;
 }
 
-export interface QuestionCondition {
-  key: string;
-  equals: string | number | boolean;
-}
+/** PD-99: `{key, equals}`, `{key, in: [...]}` (any of), or `{all: [...]}` (every one). */
+export type QuestionCondition =
+  | { key: string; equals: string | number | boolean }
+  | { key: string; in: Array<string | number | boolean> }
+  | { all: QuestionCondition[] };
 
 export function conditionMet(c: QuestionCondition | null | undefined, answers: Record<string, unknown>): boolean {
-  return !c || answers[c.key] === c.equals;
+  if (!c) return true;
+  if ('all' in c) return c.all.every((x) => conditionMet(x, answers));
+  if ('in' in c) return c.in.includes(answers[c.key] as string | number | boolean);
+  return answers[c.key] === c.equals;
 }
 
 export interface UploadRef {
@@ -110,10 +115,12 @@ export function buildAnswers(
   uploads: ReadonlyMap<string, UploadRef>,
   /** 'hiring' (PD-95): there is no teaching subject; the core subject stays null. */
   circle: 'teacher' | 'hiring' = 'teacher',
-): { stored: StoredAnswer[]; usedUploadIds: string[]; core: { name: string; email: string; whatsapp: string; subject: Subject | null; country: string | null; experienceYears: number | null } } {
+  /** PD-99: the organization's subject keys (the built-in ones when not given). */
+  subjects: readonly string[] = BUILTIN_SUBJECT_KEYS,
+): { stored: StoredAnswer[]; usedUploadIds: string[]; core: { name: string; email: string; whatsapp: string; subject: Subject | null; country: string | null; experienceYears: number | null; audience: TeachingAudience | null } } {
   const stored: StoredAnswer[] = [];
   const used: string[] = [];
-  const core = { name: '', email: '', whatsapp: '', subject: (circle === 'teacher' ? 'quran' : null) as Subject | null, country: null as string | null, experienceYears: null as number | null };
+  const core = { name: '', email: '', whatsapp: '', subject: (circle === 'teacher' ? 'quran' : null) as Subject | null, country: null as string | null, experienceYears: null as number | null, audience: null as TeachingAudience | null };
   const errors: AnswerError[] = [];
 
   for (const q of [...questions].sort((a, b) => a.step - b.step || a.sortOrder - b.sortOrder)) {
@@ -201,9 +208,10 @@ export function buildAnswers(
         entry.value = w;
       }
       if (q.key === 'subject' && circle === 'teacher') {
-        if (!SUBJECTS.includes(entry.value as Subject)) throw new AnswerError(q.key, 'اختر المادة');
+        if (!subjects.includes(entry.value as Subject)) throw new AnswerError(q.key, 'اختر المادة');
         core.subject = entry.value as Subject;
       }
+      if (q.key === 'audience_pref' && circle === 'teacher' && isTeachingAudience(entry.value)) core.audience = entry.value;
       if (q.key === 'country') core.country = String(entry.value);
       if (q.key === 'experience_years') core.experienceYears = Number(entry.value);
       stored.push(entry);

@@ -10,8 +10,8 @@
 export const STAGES = ['received', 'practical_task', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract', 'rejected'] as const;
 export type Stage = (typeof STAGES)[number];
 
-export const SUBJECTS = ['quran', 'arabic', 'math', 'english', 'science'] as const;
-export type Subject = (typeof SUBJECTS)[number];
+/** PD-99: a subject is a key of chat.teacher_subject (the twelve built-in ones, plus the ones staff add); see application-subjects.ts. */
+export type Subject = string;
 
 export const STAGE_LABEL_AR: Record<Stage, string> = {
   received: 'في انتظار المراجعة',

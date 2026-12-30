@@ -28,6 +28,10 @@ export class TeacherApplicationController {
   @SelfService() @Get('form/subjects')
   subjectForms(@ActorId() actorId: string) { return this.service.subjectForms(actorId); }
 
+  // PD-99: add a subject (Arabic and English name); it gets its link and its form (a copy of the general form)
+  @SelfService() @Post('form/subjects')
+  createSubject(@ActorId() actorId: string, @Body() body: Record<string, unknown>) { return this.service.createSubject(actorId, body ?? {}); }
+
   @SelfService() @Post('form/questions')
   createQuestion(@ActorId() actorId: string, @Body() body: Record<string, unknown>, @Query('subject') subject?: string) { return this.service.createQuestion(actorId, body ?? {}, subject); }
 
