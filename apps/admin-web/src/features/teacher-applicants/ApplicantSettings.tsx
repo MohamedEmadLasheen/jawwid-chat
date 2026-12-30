@@ -10,12 +10,12 @@ import type { AudienceLink, FormQuestion, QuestionBody, QuestionKind, SavedText 
 import { KIND_LABEL, STEP_LABEL, T, subjectPair, useCopy } from './copy'
 import { useCreateSubject, useFormMutations, useFormQuestions, useSavedTexts, useSaveText, useSubjectForms } from './hooks'
 
-type Tab = 'questions' | 'subjects' | 'texts'
+type Tab = 'subjects' | 'texts'
 
 /** The form's questions and the saved texts. Whoever can see the page can change them; the server decides again. */
 export function ApplicantSettings() {
   const tx = useCopy()
-  const [tab, setTab] = useState<Tab>('questions')
+  const [tab, setTab] = useState<Tab>('subjects')
   return (
     <section className="sheet tap-settings" aria-label={tx(T.settingsTitle)}>
       <div className="tap-settings__head">
@@ -27,13 +27,12 @@ export function ApplicantSettings() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'questions', label: tx(T.tabQuestions) },
             { value: 'subjects', label: tx(T.tabSubjects) },
             { value: 'texts', label: tx(T.tabTexts) },
           ]}
         />
       </div>
-      {tab === 'questions' ? <QuestionsEditor /> : tab === 'subjects' ? <SubjectForms /> : <TextsEditor />}
+      {tab === 'subjects' ? <SubjectForms /> : <TextsEditor />}
     </section>
   )
 }
@@ -46,7 +45,7 @@ function errorText(e: unknown, locale: 'ar' | 'en', fallback: string): string {
 function SubjectForms() {
   const tx = useCopy()
   const list = useSubjectForms()
-  const [editing, setEditing] = useState<{ key: string; title: string } | null>(null)
+  const [editing, setEditing] = useState<{ key: string | undefined; title: string } | null>(null)
   const [adding, setAdding] = useState(false)
   const [copied, setCopied] = useState('')
   const copy = async (key: string, path: string, url: string | null) => {
@@ -104,9 +103,7 @@ function SubjectForms() {
                     </button>
                   )
                 })}
-                {r.subject ? (
-                  <button type="button" className="btn btn--sm" aria-label={`${tx(T.editForm)}: ${r.title}`} onClick={() => setEditing({ key: r.subject!, title: r.title })}>{tx(T.editForm)}</button>
-                ) : null}
+                <button type="button" className="btn btn--sm" aria-label={`${tx(T.editForm)}: ${r.title}`} onClick={() => setEditing({ key: r.subject, title: r.title })}>{tx(T.editForm)}</button>
               </div>
             </li>
           ))}
