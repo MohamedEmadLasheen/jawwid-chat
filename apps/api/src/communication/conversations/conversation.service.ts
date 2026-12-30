@@ -1,5 +1,6 @@
 import { ShieldService } from '../../contact-shield/shield.service';
 import { chatFollowsStudentSupervisor } from '../../student-subjects/subject-rules';
+import { linkPendingSharedSubjects } from '../../student-subjects/subject-chat-link';
 import { displayedAsPrimary } from './display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from './responsible-supervisor';
@@ -1017,6 +1018,8 @@ export class ConversationService {
         type: 'student_group_created',
         payload: { conversationId: conv.id, learnerId },
       });
+      // PD-97: a subject registered with the student's own teacher shares this chat.
+      await linkPendingSharedSubjects(tx, [learnerId], conv.id);
 
       // Realtime: every member's devices learn the group exists.
       await this.outbox.enqueue(tx, CommEvent.MEMBERSHIP_CHANGED, {
@@ -1423,6 +1426,8 @@ export class ConversationService {
         added: members.map((m) => m.actorId),
         removed: [],
       });
+      // PD-97: a subject registered with a child's own teacher shares the child's group.
+      await linkPendingSharedSubjects(tx, learners.map((l) => l.id), conv.id);
       return conv;
     });
     // Every parent in the group has a 1:1 with the supervisor before anyone writes (owner, 2026-12-03).
@@ -1599,6 +1604,7 @@ export class ConversationService {
           data: kids.map((l) => ({ conversationId: key, learnerId: l.id, organizationId: l.organizationId, addedBy })),
         });
         await this.systemMessage(tx, key, 'group.learner_added', { learner: kids.map((l) => l.name).join(', ') });
+        await linkPendingSharedSubjects(tx, kids.map((l) => l.id), key);
         await this.audit.audit(tx, {
           actorId: addedBy,
           action: 'family_group.learners_added',

@@ -21,6 +21,8 @@ import { seedFromEnrolment } from '../parent-profile/parent-record.service';
 import { contactKeyHash } from './contact-key';
 import { e164ForKey } from './intake-input';
 import { ACADEMY_ZONE } from '../platform/time-zone';
+import { RegistrationSubjectsService, type RegisteredSubject, type ResolvedSubject } from '../student-subjects/registration-subjects.service';
+import { registrationClash } from '../student-subjects/registration-subjects';
 import { academyDay, computeStats, daysBetween, isDay, SOURCES, type Source, type StatLearner } from './new-student-stats';
 
 type PresentedForm = NonNullable<Awaited<ReturnType<NewStudentsService['get']>>>;
@@ -66,6 +68,8 @@ export class NewStudentEnrolmentService {
     // Optional only for suites that build this service by hand.
     @Optional() private readonly payments?: PaymentLedger,
     @Optional() private readonly signupCodes?: SignupCodeIssuer,
+    // PD-97: the extra subjects a new student is registered with. Optional only for suites that build this service by hand.
+    @Optional() private readonly registration?: RegistrationSubjectsService,
   ) {}
 
   /**
@@ -336,7 +340,10 @@ export class NewStudentEnrolmentService {
     const email = normalizeEmail(rawEmail);
     // The sibling match is the form's own e-mail and number (review of #214):
     // an e-mail typed into Assign never satisfies it.
-    if (attachTo) return this.attachSibling(actor, trialId, form, attachTo, supervisorId, normalizeEmail(form.parent.email ?? '') || null);
+    const subjectOverrides = parseSubjectSupervisors(body.subjectSupervisors);
+    const duration = await this.trialMinutes(trialId);
+    await this.checkSubjects(actor, form, duration, subjectOverrides);
+    if (attachTo) return this.attachSibling(actor, trialId, form, attachTo, supervisorId, normalizeEmail(form.parent.email ?? '') || null, subjectOverrides, duration);
     if (!supervisorId) throw invalid('supervisorId: required');
     if (!email) throw invalid('email: the parent signs up with an e-mail address; enter a valid one');
     const holder = await this.prisma.account.findUnique({ where: { subject: email }, select: { id: true, kind: true } });
@@ -425,7 +432,8 @@ export class NewStudentEnrolmentService {
         }
 
         const learners: Array<{ id: string; child: PresentedForm['children'][number] }> = [];
-        for (const child of form.children) {
+        const registered: Array<{ learnerId: string } & RegisteredSubject> = [];
+        for (const [childIndex, child] of form.children.entries()) {
           const [{ id }] = await tx.$queryRaw<Array<{ id: string }>>`
             SELECT chat.enrol_learner(${family.id}::uuid, ${child.name}, ${child.teacher.id}::uuid, ${actor.actorId}::uuid)::text AS id`;
           await tx.learnerSupervision.create({
@@ -451,6 +459,10 @@ export class NewStudentEnrolmentService {
             reason: 'enrolled from New Students',
           });
           learners.push({ id, child });
+          // PD-97: the child's other subjects, in this same transaction (one save: everything or nothing).
+          for (const r of await this.registerSubjects(tx, actor, { id, name: child.name, organizationId: org, familyId: family.id, teacherId: child.teacher.id }, supervisorId, courseId, child, childIndex, duration, subjectOverrides)) {
+            registered.push({ learnerId: id, ...r });
+          }
         }
         await tx.studentEnrolment.create({
           data: {
@@ -474,7 +486,7 @@ export class NewStudentEnrolmentService {
           after: { trialId, supervisorId, learnerIds: learners.map((l) => l.id), contactId: contact.id },
           reason: 'enrolled from New Students',
         });
-        return { familyId: family.id, accountId: account.id, learners };
+        return { familyId: family.id, accountId: account.id, learners, registered };
       }),
     );
 
@@ -484,7 +496,7 @@ export class NewStudentEnrolmentService {
     const signIn = normalizeEmail(form.parent.email ?? '');
     if (signIn) await this.signupCodes?.issueAndSend({ id: created.accountId, organizationId: org }, signIn);
     const schedules = await this.scheduleFromForm(actor, trialId, created.learners);
-    return { familyId: created.familyId, learnerIds: created.learners.map((l) => l.id), schedules };
+    return { familyId: created.familyId, learnerIds: created.learners.map((l) => l.id), schedules, subjects: created.registered };
   }
 
   /**
@@ -503,6 +515,8 @@ export class NewStudentEnrolmentService {
     familyId: string,
     requested: string | null,
     email: string | null,
+    subjectOverrides: Map<string, string>,
+    duration: number,
   ) {
     const org = actor.organizationId as string;
     const family = await this.prisma.family.findFirst({ where: { id: familyId, organizationId: org }, select: { id: true, primaryContactId: true } });
@@ -533,7 +547,7 @@ export class NewStudentEnrolmentService {
     });
     if (!decision.allowed) throw new CommError(decision.code, decision.reason);
 
-    const learners = await this.lessons.write(() =>
+    const { learners, registered } = await this.lessons.write(() =>
       this.prisma.$transaction(async (tx) => {
         await this.conversations.assertActorLive(tx, actor);
         // The family's lock (the one PD-42's placing and Add child take), then
@@ -544,7 +558,8 @@ export class NewStudentEnrolmentService {
           throw new CommError(CommErrorCode.LESSON_STATE, 'the family\'s supervisor changed meanwhile; reload', 409);
         }
         const created: Array<{ id: string; child: PresentedForm['children'][number] }> = [];
-        for (const child of form.children) {
+        const registered: Array<{ learnerId: string } & RegisteredSubject> = [];
+        for (const [childIndex, child] of form.children.entries()) {
           const [{ id }] = await tx.$queryRaw<Array<{ id: string }>>`
             SELECT chat.enrol_learner(${family.id}::uuid, ${child.name}, ${child.teacher.id}::uuid, ${actor.actorId}::uuid)::text AS id`;
           await tx.learnerSupervision.create({
@@ -559,6 +574,9 @@ export class NewStudentEnrolmentService {
             after: { supervisorId }, reason: 'enrolled from New Students (sibling)',
           });
           created.push({ id, child });
+          for (const r of await this.registerSubjects(tx, actor, { id, name: child.name, organizationId: org, familyId: family.id, teacherId: child.teacher.id }, supervisorId, courseId, child, childIndex, duration, subjectOverrides)) {
+            registered.push({ learnerId: id, ...r });
+          }
         }
         // The form's keys the family does not hold yet become its own (S1).
         for (const k of keys) {
@@ -579,7 +597,7 @@ export class NewStudentEnrolmentService {
           after: { origin: 'trial', kind: 'added_children', trialId, learnerIds: created.map((l) => l.id), supervisorId },
           reason: 'trial sibling added to the family (PD-42)',
         });
-        return created;
+        return { learners: created, registered };
       }),
     );
 
@@ -599,7 +617,7 @@ export class NewStudentEnrolmentService {
       this.log.warn(`trial ${trialId}: children not added to the family group: ${e instanceof Error ? e.message : String(e)}`);
       group = 'not_joined';
     }
-    return { familyId: family.id, learnerIds: learners.map((l) => l.id), schedules, attached: true, group };
+    return { familyId: family.id, learnerIds: learners.map((l) => l.id), schedules, attached: true, group, subjects: registered };
   }
 
   /**
@@ -812,6 +830,74 @@ export class NewStudentEnrolmentService {
     };
   }
 
+  /**
+   * PD-97: before anything is written -- every extra subject names an active teacher, the supervisors chosen for them are
+   * ones the caller may place, and the student's subjects neither repeat a course nor overlap in time (with the real lesson length).
+   */
+  private async checkSubjects(actor: Actor, form: PresentedForm, duration: number, overrides: Map<string, string>) {
+    const all = form.children.flatMap((c) => c.subjects ?? []);
+    if (all.length === 0) {
+      if (overrides.size > 0) throw invalid('subjectSupervisors: this form has no extra subject');
+      return;
+    }
+    if (!this.registration) throw new CommError(CommErrorCode.LESSON_STATE, 'extra subjects are not available here', 409);
+    const org = actor.organizationId as string;
+    for (const [i, c] of form.children.entries()) {
+      const subs = (c.subjects ?? []).map((x) => ({ course: x.course, teacherId: x.teacher.id, supervisorId: x.supervisorId, lessons: x.lessons, packagePrice: x.packagePrice, schedule: x.schedule }));
+      const clash = registrationClash({ course: c.course, schedule: c.schedule }, subs, duration);
+      if (clash) throw new CommError(CommErrorCode.LESSON_STATE, `children[${i}]: ${clash}`, 409);
+    }
+    for (const key of overrides.keys()) {
+      const [ci, si] = key.split(':').map(Number);
+      if (!form.children[ci!]?.subjects?.[si!]) throw invalid('subjectSupervisors: a subject that is not on the form');
+    }
+    const chosen = [...new Set([...overrides.values(), ...all.map((x) => x.supervisorId).filter((x): x is string => !!x)])];
+    await this.registration.requireActive(
+      org,
+      all.map((x) => ({ course: x.course, teacherId: x.teacher.id, supervisorId: null, lessons: x.lessons, packagePrice: x.packagePrice, schedule: x.schedule })),
+      invalid,
+    );
+    for (const id of chosen) {
+      const staff = await this.prisma.staff.findFirst({ where: { id, organizationId: org, isActive: true, leftAt: null }, select: { id: true } });
+      if (!staff) throw invalid('subjectSupervisors: an active staff member of this academy');
+      // The same authority as placing the family's own supervisor.
+      const decision = this.authz.canAssignSupervision(actor, {
+        organizationId: org, actsForNew: await this.authz.actsFor(actor, id, new Date()), currentSupervisorId: null, actsForCurrent: null,
+      });
+      if (!decision.allowed) throw new CommError(decision.code, decision.reason);
+    }
+  }
+
+  /** PD-97: one child's extra subjects, in the caller's transaction (see RegistrationSubjectsService.createTx). */
+  private async registerSubjects(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    learner: { id: string; name: string; organizationId: string; familyId: string; teacherId: string },
+    studentSupervisorId: string,
+    primaryCourseId: string | null,
+    child: PresentedForm['children'][number],
+    childIndex: number,
+    duration: number,
+    overrides: Map<string, string>,
+  ): Promise<RegisteredSubject[]> {
+    const subs = child.subjects ?? [];
+    if (subs.length === 0 || !this.registration) return [];
+    const resolved: ResolvedSubject[] = [];
+    for (const [k, x] of subs.entries()) {
+      const courseId = await this.courseFor(tx, learner.organizationId, actor.actorId, x.course);
+      if (!courseId) throw invalid(`children[${childIndex}].subjects[${k}].course: required`);
+      resolved.push({
+        course: x.course, teacherId: x.teacher.id, supervisorId: overrides.get(`${childIndex}:${k}`) ?? x.supervisorId,
+        lessons: x.lessons, packagePrice: x.packagePrice, schedule: x.schedule, courseId, courseName: x.course.trim(),
+      });
+    }
+    return this.registration.createTx(
+      tx,
+      { actor, learner, studentSupervisorId, primaryCourseId, durationMinutes: duration, openPackage: false, reason: 'registered with the student (New Students)' },
+      resolved,
+    );
+  }
+
   /** The course a child's form names, from the academy's list -- added to it when new. */
   private async courseFor(tx: Prisma.TransactionClient, org: string, actorId: string, name: string): Promise<string | null> {
     return courseNamed(tx, this.audit, org, actorId, name, 'course named on a subscription form');
@@ -870,6 +956,22 @@ export async function courseNamed(
     after: { name: clean }, reason,
   });
   return course.id;
+}
+
+/** `subjectSupervisors`: [{ child, subject, supervisorId }] -> "child:subject" -> supervisor (the Assign step's choice per extra subject). */
+export function parseSubjectSupervisors(raw: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  if (raw === undefined || raw === null) return out;
+  if (!Array.isArray(raw)) throw invalid('subjectSupervisors: a list');
+  for (const r of raw) {
+    const x = (typeof r === 'object' && r !== null ? r : {}) as Record<string, unknown>;
+    if (!Number.isInteger(x.child) || !Number.isInteger(x.subject) || (x.child as number) < 0 || (x.subject as number) < 0
+      || typeof x.supervisorId !== 'string' || !isUuid(x.supervisorId)) {
+      throw invalid('subjectSupervisors: [{ child, subject, supervisorId }]');
+    }
+    out.set(`${x.child}:${x.subject}`, x.supervisorId.toLowerCase());
+  }
+  return out;
 }
 
 export function minuteOf(hhmm: string): number {
