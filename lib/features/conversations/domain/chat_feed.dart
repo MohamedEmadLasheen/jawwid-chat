@@ -36,14 +36,48 @@ abstract final class ChatFeed {
     required List<ConversationSection> sections,
     required ChatFilter filter,
     String query = '',
+    Map<String, DateTime?> draftsWrittenAt = const {},
   }) {
     final flat = [
       for (final section in sections) ...section.conversations,
     ];
 
-    final matching = flat.where((c) => _passes(c, filter) && _matches(c, query));
+    final matching = flat.where((c) => _passes(c, filter) && _matches(c, query)).toList();
 
-    return List.unmodifiable(matching);
+    return List.unmodifiable(_liftDrafts(matching, draftsWrittenAt));
+  }
+
+  /// Owner, 2026-12-29: a chat holding an unsent draft the viewer can see rises to just below the pinned chats, the draft
+  /// written last on top (a draft only this device has yet, a moment old, sits under the timed ones). Everything else keeps
+  /// the builder's order, so a sent or deleted draft puts its chat back where its newest message puts it.
+  static List<Conversation> _liftDrafts(List<Conversation> list, Map<String, DateTime?> writtenAt) {
+    if (writtenAt.isEmpty) return list;
+    final pinned = <Conversation>[];
+    final drafted = <Conversation>[];
+    final rest = <Conversation>[];
+    for (final c in list) {
+      if (c.isPinned) {
+        pinned.add(c);
+      } else if (writtenAt.containsKey(c.id)) {
+        drafted.add(c);
+      } else {
+        rest.add(c);
+      }
+    }
+    if (drafted.isEmpty) return list;
+    final order = {for (var i = 0; i < drafted.length; i++) drafted[i].id: i};
+    drafted.sort((a, b) {
+      final ta = writtenAt[a.id];
+      final tb = writtenAt[b.id];
+      if (ta != null && tb != null) {
+        final byTime = tb.compareTo(ta);
+        if (byTime != 0) return byTime;
+      } else if (ta != null || tb != null) {
+        return ta == null ? 1 : -1;
+      }
+      return order[a.id]!.compareTo(order[b.id]!);
+    });
+    return [...pinned, ...drafted, ...rest];
   }
 
   /// How many conversations a chip would show, for the badge on the Unread chip.
