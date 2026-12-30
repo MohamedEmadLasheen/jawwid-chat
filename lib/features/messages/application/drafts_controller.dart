@@ -717,7 +717,7 @@ final serverDraftsProvider =
 
 /// What the chat list shows for a chat's draft: whose it is (null: mine), the first words, and what else it holds.
 class DraftPreview {
-  const DraftPreview({required this.text, this.ownerName, this.hasPhoto = false, this.hasRecording = false});
+  const DraftPreview({required this.text, this.ownerName, this.hasPhoto = false, this.hasRecording = false, this.writtenAt});
 
   final String text;
 
@@ -725,6 +725,10 @@ class DraftPreview {
   final String? ownerName;
   final bool hasPhoto;
   final bool hasRecording;
+
+  /// When the server last saw this draft written; null while only this device has it (a second or so). The chat list lifts
+  /// a chat that holds a draft, the one written last on top.
+  final DateTime? writtenAt;
 }
 
 /// The draft each chat row shows: mine first (the device copy answers at once), otherwise a colleague's.
@@ -737,13 +741,19 @@ final draftPreviewsProvider = Provider<Map<String, DraftPreview>>((ref) {
     final own = e.value.where((d) => d.mine && !(d.text.trim().isEmpty && d.media == null)).firstOrNull;
     final theirs = e.value.where((d) => !d.mine).firstOrNull;
     if (own != null) {
-      out[e.key] = DraftPreview(text: own.text, hasPhoto: own.media?.kind == MessageKind.image, hasRecording: own.media?.isVoice ?? false);
+      out[e.key] = DraftPreview(
+        text: own.text,
+        hasPhoto: own.media?.kind == MessageKind.image,
+        hasRecording: own.media?.isVoice ?? false,
+        writtenAt: own.updatedAt,
+      );
     } else if (theirs != null) {
       out[e.key] = DraftPreview(
         text: theirs.text,
         ownerName: theirs.ownerName,
         hasPhoto: theirs.media?.kind == MessageKind.image,
         hasRecording: theirs.media?.isVoice ?? false,
+        writtenAt: theirs.updatedAt,
       );
     }
   }
@@ -754,7 +764,7 @@ final draftPreviewsProvider = Provider<Map<String, DraftPreview>>((ref) {
       if (theirs == null) {
         out.remove(e.key);
       } else {
-        out[e.key] = DraftPreview(text: theirs.text, ownerName: theirs.ownerName);
+        out[e.key] = DraftPreview(text: theirs.text, ownerName: theirs.ownerName, writtenAt: theirs.updatedAt);
       }
       continue;
     }
@@ -762,6 +772,8 @@ final draftPreviewsProvider = Provider<Map<String, DraftPreview>>((ref) {
       text: e.value.text,
       hasPhoto: e.value.media?.kind == MessageKind.image,
       hasRecording: e.value.media?.isVoice ?? false,
+      // The server's time when it has a copy; a draft only this device holds yet has none and sits under the timed ones.
+      writtenAt: server[e.key]?.where((d) => d.mine).firstOrNull?.updatedAt,
     );
   }
   return out;
