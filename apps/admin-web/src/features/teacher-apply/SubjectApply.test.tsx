@@ -72,7 +72,7 @@ describe('Arabs or non-Arabs', () => {
     questions: [
       q('name', 'text', { label: 'الاسم الكامل' }),
       q('audience_pref', 'choice', { label: 'لمن تفضّل أن تدرّس؟', options: AUD, condition: { key: 'subject', in: ['quran', 'arabic', 'islamic_studies'] } }),
-      q('quran_voice', 'audio', { label: 'تسجيل سورة هود', condition: { all: [{ key: 'subject', equals: 'quran' }, { key: 'audience_pref', in: ['arabs', 'both'] }] } }),
+      q('quran_voice', 'audio', { label: 'تسجيل سورة هود', condition: { key: 'subject', equals: 'quran' } }),
       q('intro_voice_en', 'audio', { label: 'تسجيل صوتي بالإنجليزية', condition: { all: [{ key: 'subject', in: ['quran', 'arabic', 'islamic_studies'] }, { key: 'audience_pref', in: ['non_arabs', 'both'] }] } }),
     ],
   }
@@ -83,27 +83,27 @@ describe('Arabs or non-Arabs', () => {
   const chosen = (name: string) => expect(screen.getByRole('radio', { name })).toBeChecked()
   const asked = () => ['تسجيل سورة هود', 'تسجيل صوتي بالإنجليزية'].filter((l) => screen.queryByText(l, { exact: false }) !== null)
 
-  it('without a ready link nothing is chosen, and no recording is asked yet', async () => {
+  it('without a ready link nothing is chosen; the Surat Hud recitation is asked of every Quran teacher', async () => {
     renderQuran()
     expect(await screen.findByText('لمن تفضّل أن تدرّس؟')).toBeInTheDocument()
     expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0)
-    expect(asked()).toEqual([])
+    expect(asked()).toEqual(['تسجيل سورة هود'])
   })
-  it('/arabs opens the same form with Arabs chosen: only the recitation is asked; the applicant can still change it', async () => {
+  it('/arabs opens the same form with Arabs chosen: the recitation is asked; the applicant can still change it', async () => {
     renderQuran('/arabs')
     await screen.findByText('لمن تفضّل أن تدرّس؟')
     chosen('عرب')
     expect(asked()).toEqual(['تسجيل سورة هود'])
     await userEvent.click(screen.getByRole('radio', { name: 'أعاجم (غير العرب)' }))
-    expect(asked()).toEqual(['تسجيل صوتي بالإنجليزية'])
+    expect(asked()).toEqual(['تسجيل سورة هود', 'تسجيل صوتي بالإنجليزية'])
     await userEvent.click(screen.getByRole('radio', { name: 'الاثنان' }))
     expect(asked()).toEqual(['تسجيل سورة هود', 'تسجيل صوتي بالإنجليزية'])
   })
-  it('/non-arabs opens it with non-Arabs chosen: only the English recording is asked', async () => {
+  it('/non-arabs opens it with non-Arabs chosen: the recitation and the English recording are asked', async () => {
     renderQuran('/non-arabs')
     await screen.findByText('لمن تفضّل أن تدرّس؟')
     chosen('أعاجم (غير العرب)')
-    expect(asked()).toEqual(['تسجيل صوتي بالإنجليزية'])
+    expect(asked()).toEqual(['تسجيل سورة هود', 'تسجيل صوتي بالإنجليزية'])
   })
   it('the answer travels with the application (the hidden recording is not sent)', async () => {
     on('POST', /\/apply$/, () => json({ ok: true, trackingToken: 't', trackingPath: '/apply/status/t' }))
