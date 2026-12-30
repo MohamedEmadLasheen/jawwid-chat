@@ -30,6 +30,7 @@ export type DestinationKey =
   | 'sales'
   | 'scheduling'
   | 'certificates'
+  | 'hiring'
   | 'finance'
   | 'communication'
   | 'admin'
@@ -161,6 +162,7 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   // Escalations are the Escalations tab of Tasks (PAGE_OF): a page, but no entry of its own in the rail.
   cases: null,
   certificates: 'certificates',
+  hiring: 'people',
   materials: 'certificates',
   instalments: 'finance',
   payments: 'finance',
@@ -196,6 +198,7 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   schedule: '/schedule',
   cases: '/cases',
   certificates: '/certificates',
+  hiring: '/hiring',
   moderation: '/moderation',
   'teacher-attendance': ATTENDANCE_PATH,
   'teacher-grants': GRANTS_PATH,
@@ -231,6 +234,7 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   schedule: 'calendar',
   cases: 'tasks',
   certificates: 'certificates',
+  hiring: 'accounts',
   moderation: 'moderation',
   'teacher-attendance': 'attendance',
   'teacher-grants': 'grants',
@@ -308,6 +312,8 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'materials', destination: 'certificates', label: ADMIN_MATERIALS_LABEL },
   // PD-41: the Certificates page and its types.
   { area: 'certificates', destination: 'certificates' },
+  // PD-96: new staff (الموظفين الجدد), its own page under People; the server's word decides who is offered it.
+  { area: 'hiring', destination: 'people' },
   // Money in is the third tab of the Payments item (الأقساط، المدفوعات، الفلوس الداخلة are one page): no entry of its own.
   // Phase 4: Expenses, on the server's word (GET /money-out/access).
   { area: 'expenses', destination: 'finance' },
@@ -400,7 +406,7 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
  * pages alone).
  */
 export const PEOPLE_GROUPS: readonly { key: string; label: Bilingual; members: readonly string[] }[] = [
-  { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts'] },
+  { key: 'accounts', label: { en: 'Staff & accounts', ar: 'الموظفون والحسابات' }, members: ['accounts', 'hiring'] },
   { key: 'teachers', label: { en: 'Teachers', ar: 'المعلمون' }, members: ['teachers', 'teacher-attendance'] },
   { key: 'families', label: { en: 'Families', ar: 'العائلات' }, members: ['parents', 'students'] },
   { key: 'organization', label: { en: 'Organization', ar: 'الهيكل التنظيمي' }, members: ['teams', 'organization'] },

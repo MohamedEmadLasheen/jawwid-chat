@@ -5,10 +5,10 @@ import { api } from '@/core/api/client'
  * apps/api/src/teacher-file/applications/hiring-application.service.ts. The page shows what `moves` and `can` say;
  * the server decides every request again.
  */
-export type HStage = 'received' | 'first_interview' | 'second_interview' | 'training' | 'management_meeting' | 'probation' | 'contract' | 'rejected'
-export const H_STAGES: readonly HStage[] = ['received', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract', 'rejected']
+export type HStage = 'received' | 'practical_task' | 'first_interview' | 'second_interview' | 'training' | 'management_meeting' | 'probation' | 'contract' | 'rejected'
+export const H_STAGES: readonly HStage[] = ['received', 'practical_task', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract', 'rejected']
 export const H_STAGE_LABEL: Record<HStage, string> = {
-  received: 'في انتظار المراجعة', first_interview: 'الانترفيو الأول', second_interview: 'الانترفيو الثاني', training: 'تحت التدريب',
+  received: 'في انتظار المراجعة', practical_task: 'المهمة العملية', first_interview: 'الانترفيو الأول', second_interview: 'الانترفيو الثاني', training: 'تحت التدريب',
   management_meeting: 'لقاء الإدارة', probation: 'تحت الاختبار', contract: 'العقد', rejected: 'لم يتم القبول',
 }
 
@@ -60,7 +60,7 @@ export interface DepartmentRow { key: string; label: string; core: boolean; depa
 export interface TaskRow { id: string; title: string | null; body: string; sortOrder?: number }
 export type Audience = 'staff' | 'marketing' | 'manager'
 export interface FormQuestion {
-  id: string; key: string; step: number; kind: string; labelAr: string; helpAr: string | null; options: Array<{ value: string; label: string }>
+  id: string; key: string; step: number; kind: string; labelAr: string; helpAr: string | null; labelEn?: string | null; helpEn?: string | null; options: Array<{ value: string; label: string }>
   required: boolean; locked: boolean; sortOrder: number; condition?: unknown
 }
 export interface SavedText { key: string; label: string; hint?: string; body: string }

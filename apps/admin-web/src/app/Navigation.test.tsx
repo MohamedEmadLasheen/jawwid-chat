@@ -92,9 +92,9 @@ describe('The navigation registry', () => {
     // Eight pages are held back by the flag (the seven unbuilt sections and Reports & analytics); Finance settings moved to Finance.
     // Today holds the Dashboard and Tasks, Attendance & complaints holds Reports, and Statistics is a tab of Teachers: none has a rail entry.
     // Instalments is a tab of Payments (one item for الأقساط، المدفوعات، الفلوس الداخلة): nineteen entries, plus PD-94's groups and courses.
-    expect(keys).toHaveLength(20)
+    expect(keys).toHaveLength(21)
     expect([...keys].sort()).toEqual(
-      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'certificates', 'teacher-attendance', 'payroll'].filter((k) => k !== 'instalments').sort(),
+      [...ADMIN_SECTIONS.filter((s) => !['users', 'conversations', 'dashboard', 'tasks'].includes(s.key) && !isUnfinishedAdminSection(s)).map((s) => s.key), 'chat', 'accounts', 'materials', 'schedule', 'students', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'certificates', 'hiring', 'teacher-attendance', 'payroll'].filter((k) => k !== 'instalments').sort(),
     )
     const conversations = destinations.find((d) => d.key === 'conversations')!
     expect(entriesOf(conversations).map((e) => e.path)).toEqual(['/chat'])
@@ -148,6 +148,8 @@ describe('The navigation registry', () => {
           ...(visibleAreas(role).includes('materials') ? ['materials'] : []),
           // PD-41: Certificates waits for GET /certificates/access.
           ...(visibleAreas(role).includes('certificates') ? ['certificates'] : []),
+          // PD-96: new staff waits for GET /hiring-applications/access.
+          ...(visibleAreas(role).includes('hiring') ? ['hiring'] : []),
           // PD-57: the moderation queue waits for the moderation.view permission.
           ...(visibleAreas(role).includes('moderation') ? ['moderation'] : []),
           // PD-52: Attendance & complaints waits for GET /teacher-records/access.
@@ -175,7 +177,7 @@ describe('The navigation registry', () => {
     // manager (PD-29), and Lesson audio, whose keys it holds (PD-48); and Team,
     // the staff directory every manager has for their own people.
     const listed = destinationsFor('super_admin').flatMap((d) => entriesOf(d).map((e) => e.path))
-    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/lesson-groups', '/certificates', '/materials', '/payroll', '/settings'])
+    expect(listed.filter((p) => !p.startsWith('/admin/'))).toEqual(['/chat', '/accounts', '/hiring', '/students', '/sales/pipeline', '/trials', '/trials/new-students', '/schedule', '/lesson-groups', '/certificates', '/materials', '/payroll', '/settings'])
     // PD-38: an operator is offered the Schedule on the server's word only
     // (the department roles -- finance, technical, academic -- never are).
     for (const role of ['manager', 'admin', 'coverage'] as const) {
@@ -196,7 +198,7 @@ describe('People & Organization', () => {
   it('groups the super admin\'s pages by subject and holds nothing that is not about people', () => {
     const people = destinationsFor('super_admin').find((d) => d.key === 'people')!
     expect(people.groups.map((g) => [g.label?.en, g.entries.map((e) => e.key)])).toEqual([
-      ['Staff & accounts', ['accounts']],
+      ['Staff & accounts', ['accounts', 'hiring']],
       // Statistics is a tab of Teachers and Reports a tab of Attendance & complaints: neither is a menu item.
       ['Teachers', ['teachers', 'teacher-attendance']],
       ['Families', ['parents', 'students']],
@@ -566,6 +568,7 @@ describe('The desktop rail', () => {
     // People & Organization is grouped by subject: accounts first (PD-21),
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Access & permissions'))
     for (const name of [
+      'New staff', // PD-96: new staff (الموظفين الجدد), beside accounts,
       'Teachers', // PD-10, then the teachers' pages: files,
       'Attendance & complaints', // PD-52 (Grants & testimonials and credential review are tabs of it and of the teacher's file)
       'Parents', // PD-17: the families,
@@ -755,7 +758,7 @@ describe('The drawer, below desktop width', () => {
     expect(within(people).getByRole('link', { name: 'الحضور والتأخير والأعذار والشكاوى' })).toHaveAttribute('href', '/admin/teacher-attendance')
     expect(within(people).queryByRole('link', { name: 'المنح والشهادات الطيبة' })).not.toBeInTheDocument()
     expect(within(people).queryByRole('link', { name: 'مراجعة مؤهلات المعلمين' })).not.toBeInTheDocument()
-    expect(within(nav).getAllByRole('link')).toHaveLength(20)
+    expect(within(nav).getAllByRole('link')).toHaveLength(21)
   })
 
   it('opens from the menu button and closes with Escape, giving focus back', async () => {

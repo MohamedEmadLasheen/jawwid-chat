@@ -20,9 +20,19 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
-/** "الأحد، 3 يناير 2027 في 8:00 م توقيت …" in the interview's own zone; Latin digits so a phone's font never breaks them. */
+/**
+ * The zone's name as the applicant reads it. Cairo is the academy's own clock (owner, 2026-12-29): "بتوقيت القاهرة", never the
+ * system's long name for it ("توقيت شرق أوروبا الرسمي"). Any other zone keeps its own long name.
+ */
+export function zoneLabel(at: Date, timeZone: string): string {
+  if (timeZone === 'Africa/Cairo' || timeZone === 'Egypt') return 'بتوقيت القاهرة';
+  const long = new Intl.DateTimeFormat('ar-u-nu-latn', { timeZone, timeZoneName: 'long' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value;
+  return long ?? timeZone;
+}
+
+/** "الأحد، 3 يناير 2027 في 8:00 م بتوقيت القاهرة" in the interview's own zone; Latin digits so a phone's font never breaks them. */
 export function formatInterview(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('ar-u-nu-latn', {
+  const when = new Intl.DateTimeFormat('ar-u-nu-latn', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -30,8 +40,8 @@ export function formatInterview(at: Date, timeZone: string): string {
     hour: 'numeric',
     minute: '2-digit',
     timeZone,
-    timeZoneName: 'long',
   }).format(at);
+  return `${when} ${zoneLabel(at, timeZone)}`;
 }
 
 /** PD-95: the staff-hiring circle keeps its own saved texts in the same table, under this prefix (`hire.stage.received`, ...). */

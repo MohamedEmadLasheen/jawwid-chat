@@ -32,24 +32,55 @@ export class LessonGroupRateService {
     const rate = requireRate(body.hourlyRate);
     const currency = requireCurrency(body.currency);
     const effectiveFrom = requireDay(body.effectiveFrom);
+    // PD-94 (courses): a rate may be for ONE teacher of the group (a subject's teacher, a substitute); none = the whole group's rate.
+    let teacherId: string | null = null;
+    if (body.teacherId !== undefined && body.teacherId !== null) {
+      if (typeof body.teacherId !== 'string' || !isUuid(body.teacherId)) throw invalid('teacherId', 'must be a uuid');
+      teacherId = body.teacherId.toLowerCase();
+      const [t] = await this.prisma.$queryRaw<{ id: string }[]>`select id::text from chat.teacher where id = ${teacherId}::uuid and organization_id = ${org}::uuid`;
+      if (!t) throw new CommError(CommErrorCode.TEACHER_FILE_NOT_FOUND, 'teacher not found');
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`
-        insert into chat.lesson_group_pay (organization_id, group_id, hourly_rate, currency, effective_from, created_by)
-        values (${org}::uuid, ${groupId}::uuid, ${rate}::numeric, ${currency}, ${effectiveFrom}::date, ${actor.actorId}::uuid)`;
+        insert into chat.lesson_group_pay (organization_id, group_id, hourly_rate, currency, effective_from, teacher_id, created_by)
+        values (${org}::uuid, ${groupId}::uuid, ${rate}::numeric, ${currency}, ${effectiveFrom}::date, ${teacherId}::uuid, ${actor.actorId}::uuid)`;
       // The audit row names what changed, never the amount (the audit trail is read more widely than pay is).
-      await this.audit.audit(tx, { actorId: actor.actorId, action: 'lesson_group.teacher_rate_set', entity: 'lesson_group', entityId: groupId, after: { currency, effectiveFrom }, reason: 'group teacher rate' });
+      await this.audit.audit(tx, { actorId: actor.actorId, action: 'lesson_group.teacher_rate_set', entity: 'lesson_group', entityId: groupId, after: { currency, effectiveFrom, teacherId }, reason: 'group teacher rate' });
     });
     return this.view(groupId);
   }
 
   private async view(groupId: string) {
-    const rows = await this.prisma.$queryRaw<{ id: string; hourly_rate: string; currency: string; effective_from: string; created_at: Date }[]>`
-      select id::text, hourly_rate::text, currency, to_char(effective_from, 'YYYY-MM-DD') as effective_from, created_at
+    const rows = await this.prisma.$queryRaw<{ id: string; hourly_rate: string; currency: string; effective_from: string; created_at: Date; teacher_id: string | null }[]>`
+      select id::text, hourly_rate::text, currency, to_char(effective_from, 'YYYY-MM-DD') as effective_from, created_at, teacher_id::text
         from chat.lesson_group_pay where group_id = ${groupId}::uuid order by effective_from desc, created_at desc`;
     const today = new Date().toISOString().slice(0, 10);
-    const current = rows.find((r) => r.effective_from <= today) ?? null;
     const dto = (r: (typeof rows)[number]) => ({ id: r.id, hourlyRate: r.hourly_rate, currency: r.currency, effectiveFrom: r.effective_from, createdAt: r.created_at });
-    return { groupId, current: current ? dto(current) : null, history: rows.map(dto) };
+    const scope = (list: typeof rows) => {
+      const current = list.find((r) => r.effective_from <= today) ?? null;
+      return { current: current ? dto(current) : null, history: list.map(dto) };
+    };
+    // The whole-group rate (as before), plus one entry per teacher who has a rate of their own in this group.
+    const wide = scope(rows.filter((r) => r.teacher_id === null));
+    const ids = [...new Set(rows.flatMap((r) => (r.teacher_id ? [r.teacher_id] : [])))];
+    const names = ids.length === 0 ? [] : await this.prisma.$queryRaw<{ id: string; name: string }[]>`select id::text, name from chat.teacher where id = any(${ids}::uuid[])`;
+    const byTeacher = ids.map((id) => ({ teacherId: id, name: names.find((n) => n.id === id)?.name ?? '', ...scope(rows.filter((r) => r.teacher_id === id)) }));
+    // Who the group's teachers are (the first subject's and every extra subject's), so the rate screen can list one rate each.
+    const people = await this.prisma.$queryRaw<{ id: string; name: string; subject: string; first: boolean }[]>`
+      select g.teacher_id::text as id, t.name, g.subject, true as first from chat.lesson_group g join chat.teacher t on t.id = g.teacher_id where g.id = ${groupId}::uuid
+      union all
+      select x.teacher_id::text, t.name, x.subject, false from chat.lesson_group_subject x join chat.teacher t on t.id = x.teacher_id
+       where x.group_id = ${groupId}::uuid and x.removed_at is null`;
+    // One entry per teacher: the same teacher may teach several subjects (their subjects are joined) and has one rate in the group.
+    const byId = new Map<string, { teacherId: string; name: string; subject: string; first: boolean }>();
+    const firstTeacher = people.find((p) => p.first)?.id;
+    for (const p of people) {
+      const cur = byId.get(p.id);
+      if (cur) cur.subject = `${cur.subject}، ${p.subject}`;
+      else byId.set(p.id, { teacherId: p.id, name: p.name, subject: p.subject, first: p.id === firstTeacher });
+    }
+    const teachers = [...byId.values()];
+    return { groupId, current: wide.current, history: wide.history, byTeacher, teachers };
   }
 
   private async requireGroup(org: string, groupId: string) {

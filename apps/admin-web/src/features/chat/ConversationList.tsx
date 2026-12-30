@@ -19,7 +19,7 @@ import { Avatar } from '@/shared/components/Avatar'
 import { chatCopyFor } from './copy'
 import { useTypingByConversation, type Typer } from './useTyping'
 import { liveCopyFor, typingLine } from './liveCopy'
-import { LabelChip, LabelsDialog } from './LabelsDialog'
+import { LabelChip, LabelsDialog, RowLabelChips } from './LabelsDialog'
 import { draftPreview, listDraftOf, type MessageDraft } from './draftsApi'
 import { draftWords } from './DraftStrip'
 import { ConversationAvatar, conversationName, isGroup, isMuted, isObserved, previewParts, toneOfKind } from './chatView'
@@ -171,10 +171,22 @@ export function ConversationList({
   // private chat only that chat, and the private chats the viewer only reads (tagged "read only" on the row) sit in the same
   // order. What is owed an answer, and an unseen summons, are marked on the row (badge, wait time) and filtered by their own tabs.
   // The work queue still shows the longest wait first on the empty pane.
-  const rank = (c: ChatConversation) => (c.viewerState?.pinned ? 1 : 0)
+  // Owner, 2026-12-29: a chat that holds an unsent draft this viewer can see (their own, or a colleague's shared one: the row
+  // says so) rises to just below the pinned chats, the draft written last on top; when the draft is sent or deleted the chat
+  // returns to its place by newest message.
+  const draftWrittenAt = (c: ChatConversation) => {
+    const held = draftsByChat?.get(c.id)
+    const d = held ? listDraftOf(held) : null
+    const t = d ? Date.parse(d.draft.updatedAt) : 0
+    return Number.isFinite(t) ? t : 0
+  }
+  const rank = (c: ChatConversation) => (c.viewerState?.pinned ? 2 : draftWrittenAt(c) > 0 ? 1 : 0)
   const newestMessage = (c: ChatConversation) => new Date(c.lastMessage?.createdAt ?? c.lastActivityAt).getTime()
   const byNewest = (a: ChatConversation, b: ChatConversation) =>
-    rank(b) - rank(a) || newestMessage(b) - newestMessage(a) || a.id.localeCompare(b.id)
+    rank(b) - rank(a) ||
+    (rank(a) === 1 ? draftWrittenAt(b) - draftWrittenAt(a) : 0) ||
+    newestMessage(b) - newestMessage(a) ||
+    a.id.localeCompare(b.id)
   const sections: QueueSection<ChatConversation>[] = (() => {
     const all = [...inView(view), ...(view === 'all' ? observed : [])].sort(byNewest)
     return all.length > 0 ? [{ key: 'rest', rows: all }] : []
@@ -562,9 +574,6 @@ function ConversationRow({
                   <span className="cw-row__word">{copy.covering}</span>
                 </span>
               )}
-              {(c.labels ?? []).map((l) => (
-                <span key={l.id} className={`cw-row__label cw-tone--${l.color}`} role="img" title={l.name} aria-label={l.name} />
-              ))}
               {favorite && (
                 <span className="cw-row__mark" title={copy.favoriteMark} aria-label={copy.favoriteMark}>
                   <Icon name="heart" size={14} />
@@ -594,6 +603,9 @@ function ConversationRow({
               ))
             )}
           </span>
+          {/* Owner, 2026-12-29 (like WhatsApp): the chat's labels as small tinted chips on their own line under the last message,
+              three at most, then "+N" for the rest. */}
+          <RowLabelChips labels={c.labels ?? []} more={copy.labelsMore} />
         </span>
       </button>
       <Menu

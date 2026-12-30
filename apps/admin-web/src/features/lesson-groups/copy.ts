@@ -55,6 +55,29 @@ export const G = {
   needCourse: { en: 'A course needs its dates and its number of lessons.', ar: 'الكورس يحتاج تاريخ البداية والنهاية وعدد الحصص.' },
   choose: { en: 'Choose…', ar: 'اختر…' },
 
+  // Several subjects, several supervisors
+  fixedSubstitute: { en: 'Fixed substitute teacher (optional)', ar: 'معلم بديل ثابت (اختياري)' },
+  fixedSubstituteHint: { en: 'Offered first when the teacher cannot give a lesson. Nothing is changed by itself: you still confirm each lesson.', ar: 'يُقترح أولًا لما المعلم ما يقدرش يدّي الحصة. مفيش حاجة بتتغيّر لوحدها: إنت اللي بتأكد كل حصة.' },
+  substituteIsTeacher: { en: 'The substitute cannot be the subject\'s own teacher.', ar: 'البديل ما يكونش هو معلم المادة نفسه.' },
+  noSubstitute: { en: 'None', ar: 'بدون' },
+  substituteOf: { en: 'Fixed substitute: {name}', ar: 'البديل الثابت: {name}' },
+  substituteSuggested: { en: 'Suggested: the subject\'s fixed substitute.', ar: 'مقترح: البديل الثابت للمادة.' },
+  firstSubject: { en: 'First subject', ar: 'المادة الأولى' },
+  extraSubject: { en: 'Subject {n}', ar: 'المادة {n}' },
+  addSubject: { en: 'Add another subject (its own teacher and times)', ar: 'إضافة مادة أخرى (بمعلمها ومواعيدها)' },
+  removeSubject: { en: 'Remove this subject', ar: 'حذف هذه المادة' },
+  subjectsHint: { en: 'Each subject has its own teacher and its own lesson times. Every student of the group attends all of them. Each teacher is paid only for the lessons of their own subject.', ar: 'لكل مادة معلمها ومواعيد حصصها. كل طلاب الجروب يحضرون كل المواد. كل معلم يُحاسب فقط على حصص مادته.' },
+  subjectsTitle: { en: 'Subjects', ar: 'المواد' },
+  needSubjectTeacher: { en: 'Choose a name, a teacher and at least one time for every added subject.', ar: 'اكتب لكل مادة مضافة اسمها ومعلمها وموعدًا واحدًا على الأقل.' },
+  addSupervisor: { en: 'Add another supervisor', ar: 'إضافة مشرف آخر' },
+  removeSupervisor: { en: 'Remove this supervisor', ar: 'حذف هذا المشرف' },
+  supervisorN: { en: 'Supervisor {n}', ar: 'المشرف {n}' },
+  responsibility: { en: 'What this supervisor is responsible for (a note)', ar: 'مسؤولية هذا المشرف (ملاحظة مكتوبة)' },
+  responsibilityHint: { en: 'Every supervisor listed can see and follow this group. The note only records who looks after what; it gives no extra permission.', ar: 'كل مشرف مكتوب هنا يرى الجروب ويتابعه. الملاحظة لتوضيح من يتولى ماذا فقط، ولا تعطي صلاحية إضافية.' },
+  supervisorsTitle: { en: 'Supervisors', ar: 'المشرفون' },
+  needSupervisorsDistinct: { en: 'A supervisor appears only once.', ar: 'كل مشرف يظهر مرة واحدة فقط.' },
+  teacherOf: { en: 'Teacher: {name}', ar: 'المعلم: {name}' },
+
   // List
   students: { en: 'Students', ar: 'الطلاب' },
   studentsOf: { en: '{n} of {max}', ar: '{n} من {max}' },
@@ -135,6 +158,7 @@ export const G = {
   rateFrom: { en: 'Effective from', ar: 'يسري من' },
   rateNone: { en: 'No rate set yet.', ar: 'لم يُحدد الأجر بعد.' },
   rateSave: { en: 'Save the rate', ar: 'حفظ الأجر' },
+  rateFallback: { en: 'No rate of their own yet: the group\'s rate is used until one is set.', ar: 'لا يوجد أجر خاص بهذا المعلم بعد: يُحسب بأجر الجروب إلى أن يُحدد.' },
 
   // A group lesson on the schedule
   lessonStudents: { en: 'Students in this lesson', ar: 'طلاب هذه الحصة' },

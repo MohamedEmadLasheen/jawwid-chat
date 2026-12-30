@@ -18,6 +18,7 @@ import {
   newTrackingToken, notFound, publicOrganizationId, trackingUrl, validation, type JobRow,
 } from './application-common';
 import { HIRING_STEPS } from './hiring-catalog';
+import { CLOSED_EN, DEPT_EN, HIRING_STEPS_EN, JOB_EN, Lang, OPTIONS_EN, STAGE_EN, STAFF_Q_EN, STEPS_EN, TEACHER_Q_EN, langOf } from './application-english';
 
 const UPLOAD_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_PENDING_DRAFTS = 3000;
@@ -57,42 +58,65 @@ export class TeacherApplicationPublicService {
     };
   }
 
-  private jobView(j: JobRow) {
-    return { slug: j.slug, title: j.title_ar, department: j.department_key, departmentLabel: j.department_label, level: j.level, open: j.is_open };
+  private jobView(j: JobRow, lang: Lang = 'ar') {
+    const en = lang === 'en';
+    return {
+      slug: j.slug,
+      title: en ? (j.title_en?.trim() || JOB_EN[j.slug] || j.title_ar) : j.title_ar,
+      department: j.department_key,
+      departmentLabel: en ? (j.department_label_en?.trim() || DEPT_EN[j.department_key] || j.department_label) : j.department_label,
+      level: j.level,
+      open: j.is_open,
+    };
   }
 
   /** GET /apply/jobs: the OPEN jobs, nothing else (a closed job is not listed anywhere). */
-  async jobs() {
+  async jobs(langRaw?: unknown) {
+    const lang = langOf(langRaw);
     const org = await publicOrganizationId(this.prisma);
     const jobs = (await loadJobs(this.prisma, org)).filter((j) => j.is_open);
-    return { jobs: jobs.map((j) => this.jobView(j)) };
+    return { jobs: jobs.map((j) => this.jobView(j, lang)) };
   }
 
   /**
    * GET /apply/form (teachers) and GET /apply/form?job=<slug> (staff hiring). A closed job answers `{ job: { open: false },
    * closedMessage }` and no questions; an unknown slug is a 404.
    */
-  async form(jobSlug?: unknown) {
+  async form(jobSlug?: unknown, langRaw?: unknown) {
+    const lang = langOf(langRaw);
+    const en = lang === 'en';
     const org = await publicOrganizationId(this.prisma);
     let job: JobRow | null = null;
     if (typeof jobSlug === 'string' && jobSlug) {
       job = await loadJobBySlug(this.prisma, org, jobSlug);
       if (!job) throw notFound();
-      if (!job.is_open) return { job: this.jobView(job), closed: true, closedMessage: JOB_CLOSED_MESSAGE };
+      if (!job.is_open) return { job: this.jobView(job, lang), closed: true, closedMessage: en ? CLOSED_EN : JOB_CLOSED_MESSAGE };
     }
     const questions = await loadQuestions(this.prisma, org, false, job ? audiencesForJob(job) : ['teacher']);
     return {
       formToken: issueApplyToken(),
       minFillMs: APPLY_MIN_FILL_MS,
-      steps: job ? HIRING_STEPS : STEPS,
-      job: job ? this.jobView(job) : null,
+      steps: en ? (job ? HIRING_STEPS : STEPS).map((s) => ({ step: s.step, title: (job ? HIRING_STEPS_EN : STEPS_EN)[s.step] ?? s.title })) : job ? HIRING_STEPS : STEPS,
+      job: job ? this.jobView(job, lang) : null,
       closed: false,
       questions: questions.map((q) => ({
-        id: q.id, key: q.key, step: q.step, kind: q.kind, label: q.labelAr, help: q.helpAr, options: q.options,
+        id: q.id, key: q.key, step: q.step, kind: q.kind, ...this.questionText(q, lang, !!job), options: en ? this.optionsEn(q) : q.options,
         required: q.required, locked: q.locked, condition: q.condition ?? null,
       })),
       limits: this.limits(),
     };
+  }
+
+  /** The wording of a question: the English staff typed, else the seeded English, else the Arabic (never blank). */
+  private questionText(q: { key: string; labelAr: string; helpAr: string | null; labelEn?: string | null; helpEn?: string | null }, lang: Lang, staff: boolean) {
+    if (lang !== 'en') return { label: q.labelAr, help: q.helpAr };
+    const seed = (staff ? STAFF_Q_EN : TEACHER_Q_EN)[q.key];
+    return { label: q.labelEn?.trim() || seed?.label || q.labelAr, help: q.helpEn?.trim() || (q.helpEn === null || q.helpEn === undefined ? seed?.help : undefined) || q.helpAr };
+  }
+
+  private optionsEn(q: { key: string; options: Array<{ value: string; label: string }> }) {
+    const map = OPTIONS_EN[q.key];
+    return (q.options ?? []).map((o) => ({ ...o, label: map?.[o.value] ?? o.label }));
   }
 
   /** The job named by a request body, only when it is open. */
@@ -255,7 +279,8 @@ export class TeacherApplicationPublicService {
    * GET /apply/status/:token. Only this application's own, applicant-safe fields: never the internal reason, the notes,
    * the history's actors, the department manager's opinion, the training rating, other applicants, or the teacher account.
    */
-  async status(token: string) {
+  async status(token: string, langRaw?: unknown) {
+    const lang = langOf(langRaw);
     if (!TOKEN_RE.test(token)) throw notFound();
     const a = await this.loadByToken(token);
     const [m] = await this.prisma.$queryRaw<Array<{ body: string; created_at: Date; stage: string }>>`
@@ -268,9 +293,10 @@ export class TeacherApplicationPublicService {
     const reached = new Map<string, Date>();
     for (const h of history) if (!reached.has(h.to_stage)) reached.set(h.to_stage, h.created_at);
     const hiring = a.circle === 'hiring';
-    const labels = hiring ? HIRING_STAGE_LABEL_AR : STAGE_LABEL_AR;
+    const labels: Record<string, string> = lang === 'en' ? { ...(hiring ? HIRING_STAGE_LABEL_AR : STAGE_LABEL_AR), ...STAGE_EN } : hiring ? HIRING_STAGE_LABEL_AR : STAGE_LABEL_AR;
     const rejected = a.stage === 'rejected';
-    const track = trackFor(a.circle, a.level, reached.has('management_meeting') || a.stage === 'management_meeting' || a.rejected_from_stage === 'management_meeting');
+    const track = trackFor(a.circle, a.level, reached.has('management_meeting') || a.stage === 'management_meeting' || a.rejected_from_stage === 'management_meeting',
+      reached.has('second_interview') || a.stage === 'second_interview' || a.rejected_from_stage === 'second_interview');
     const at = rejected ? ((a.rejected_from_stage as Stage) ?? 'received') : a.stage;
     // A stage that is skipped (no second interview, no training) is "done" once a later one is reached; the index decides.
     const currentIndex = Math.max(0, track.indexOf(at));
@@ -279,7 +305,7 @@ export class TeacherApplicationPublicService {
       kind: a.circle,
       name: a.name,
       subject: a.subject,
-      jobTitle: a.job_title,
+      jobTitle: lang === 'en' ? (a.job_title_en?.trim() || (a.job_slug ? JOB_EN[a.job_slug] : undefined) || a.job_title) : a.job_title,
       submittedAt: a.created_at.toISOString(),
       stage: a.stage,
       stageLabel: labels[a.stage],
@@ -306,10 +332,10 @@ export class TeacherApplicationPublicService {
     const [a] = await this.prisma.$queryRaw<Array<{
       id: string; organization_id: string; name: string; subject: Subject | null; stage: Stage; stage_entered_at: Date; created_at: Date;
       interview_at: Date | null; interview_time_zone: string | null; meeting_link: string | null; visible_reason: string | null; rejected_from_stage: string | null;
-      circle: 'teacher' | 'hiring'; level: HiringLevel | null; job_title: string | null;
+      circle: 'teacher' | 'hiring'; level: HiringLevel | null; job_title: string | null; job_title_en: string | null; job_slug: string | null;
     }>>`
       SELECT a.id::text AS id, a.organization_id::text AS organization_id, a.name, a.subject, a.stage, a.stage_entered_at, a.created_at, a.interview_at,
-             a.interview_time_zone, a.meeting_link, a.visible_reason, a.rejected_from_stage, a.circle, j.level AS level, j.title_ar AS job_title
+             a.interview_time_zone, a.meeting_link, a.visible_reason, a.rejected_from_stage, a.circle, j.level AS level, j.title_ar AS job_title, j.title_en AS job_title_en, j.slug AS job_slug
         FROM chat.teacher_application a LEFT JOIN chat.hiring_job j ON j.id = a.job_id WHERE a.token = ${token}`;
     if (!a) throw notFound();
     return a;

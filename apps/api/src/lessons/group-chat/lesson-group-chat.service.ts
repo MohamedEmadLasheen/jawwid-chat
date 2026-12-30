@@ -175,6 +175,19 @@ export class LessonGroupChatService {
     if (supervisor?.isActive && !supervisor.leftAt) {
       out.set(supervisor.id, { actorId: supervisor.id, actorKind: ActorKind.STAFF, memberRole: MemberRole.ADMIN });
     }
+    // PD-94 (courses): the teachers of the course's other subjects and the other supervisors are in the chat too.
+    const more = await tx.$queryRaw<Array<{ id: string; kind: string }>>`
+      SELECT x.teacher_id::text AS id, 'teacher' AS kind FROM chat.lesson_group_subject x
+        JOIN chat.teacher t ON t.id = x.teacher_id AND t.is_active AND t.left_at IS NULL
+       WHERE x.group_id = ${group.id}::uuid AND x.removed_at IS NULL
+      UNION
+      SELECT x.staff_id::text, 'staff' FROM chat.lesson_group_supervisor x
+        JOIN chat.staff s ON s.id = x.staff_id AND s.is_active AND s.left_at IS NULL
+       WHERE x.group_id = ${group.id}::uuid AND x.removed_at IS NULL`;
+    for (const m of more) {
+      if (m.kind === 'teacher') out.set(m.id, { actorId: m.id, actorKind: ActorKind.TEACHER, memberRole: MemberRole.TEACHER });
+      else out.set(m.id, { actorId: m.id, actorKind: ActorKind.STAFF, memberRole: MemberRole.ADMIN });
+    }
     for (const c of contacts) out.set(c.id, { actorId: c.id, actorKind: ActorKind.CONTACT, memberRole: MemberRole.PARENT });
     return out;
   }
