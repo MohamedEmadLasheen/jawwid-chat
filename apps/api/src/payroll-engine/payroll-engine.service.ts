@@ -750,8 +750,9 @@ export class PayrollEngineService {
         left join chat.trial_prospect tp on tp.id = l.prospect_id
         left join lateral (select p.hourly_rate, p.currency from chat.lesson_group_pay p
                             where p.group_id = coalesce(l.group_id, tp.lesson_group_id)
+                              and (p.teacher_id is null or p.teacher_id = l.teacher_id)
                               and p.effective_from <= (l.starts_at at time zone ${ACADEMY_ZONE})::date
-                            order by p.effective_from desc, p.created_at desc limit 1) gp on true
+                            order by (p.teacher_id is not null) desc, p.effective_from desc, p.created_at desc limit 1) gp on true
        where l.teacher_id = any(${hourlyIds}::uuid[]) and chat.academy_month(l.starts_at) = ${first}::date
          and (chat.lesson_counts(l)
               or (l.kind = 'trial' and l.outcome = 'held'

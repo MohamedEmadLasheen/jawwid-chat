@@ -206,4 +206,44 @@ void main() {
       );
     });
   });
+
+  group('a chat holding a draft rises (owner, 2026-12-29)', () {
+    final before = ids(ChatFeed.build(sections: sections(), filter: ChatFilter.all));
+
+    test('below the pinned chats, the draft written last on top, the rest keep their order', () {
+      final feed = ChatFeed.build(
+        sections: sections(),
+        filter: ChatFilter.all,
+        draftsWrittenAt: {
+          'c_admin': DateTime.utc(2026, 12, 20),
+          'c_group_2': DateTime.utc(2026, 12, 25),
+        },
+      );
+      expect(ids(feed).first, 'c_support', reason: 'a pinned chat stays first');
+      expect(ids(feed).sublist(1, 3), ['c_group_2', 'c_admin']);
+      expect(ids(feed).last, 'c_group_1');
+    });
+
+    test('a draft only this device has yet sits under the timed ones, above chats with none', () {
+      final feed = ChatFeed.build(
+        sections: sections(),
+        filter: ChatFilter.all,
+        draftsWrittenAt: {'c_group_1': null, 'c_admin': DateTime.utc(2026, 12, 20)},
+      );
+      expect(ids(feed).sublist(1, 3), ['c_admin', 'c_group_1']);
+    });
+
+    test('no draft: the ordinary order, so sending or deleting puts the chat back', () {
+      expect(ids(ChatFeed.build(sections: sections(), filter: ChatFilter.all, draftsWrittenAt: const {})), before);
+    });
+
+    test('a chip still filters: a drafted chat outside the chip stays out', () {
+      final feed = ChatFeed.build(
+        sections: sections(),
+        filter: ChatFilter.unread,
+        draftsWrittenAt: {'c_group_2': DateTime.utc(2026, 12, 25)},
+      );
+      expect(ids(feed), ['c_support', 'c_group_1']);
+    });
+  });
 }
