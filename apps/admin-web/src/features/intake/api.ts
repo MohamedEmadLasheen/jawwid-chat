@@ -1,4 +1,5 @@
 import { api } from '@/core/api/client'
+import type { SubjectInput } from '@/features/registration-subjects/model'
 
 /**
  * PD-42: entering families by hand -- the intake from Jawwid Core. The server
@@ -39,6 +40,8 @@ export interface IntakeChildInput {
   schedule?: Array<{ weekday: number; time: string }>
   durationMinutes?: number
   carriedOver?: CarriedOverInput | null
+  /** PD-97: more subjects registered with the child in the same save. */
+  subjects?: SubjectInput[]
 }
 
 export interface IntakeInput {
@@ -65,6 +68,8 @@ export interface IntakeResult {
   supervision: 'placed' | 'needs_operations_supervisor' | null
   salesOwnerId?: string | null
   schedules: Array<{ learnerId: string; set: boolean; reason: string | null }>
+  /** PD-97: the extra subjects created (absent when none). */
+  subjects?: Array<{ learnerId: string; subjectId: string; courseName: string; conversationId: string | null }>
   replay: boolean
 }
 

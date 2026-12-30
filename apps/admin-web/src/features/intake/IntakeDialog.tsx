@@ -13,6 +13,8 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import '@/features/trials/trials.css'
 import { OccasionDatesFields, NO_DATES, datesBody, datesErrors, type OccasionDatesValue } from '@/features/occasions/OccasionDatesFields'
 import { D as OD } from '@/features/occasions/copy'
+import { SubjectsEditor } from '@/features/registration-subjects/SubjectsEditor'
+import { findClash, subjectErrors, toSubjectInput, type SubjectDraft } from '@/features/registration-subjects/model'
 
 interface ChildDraft {
   name: string
@@ -28,10 +30,12 @@ interface ChildDraft {
   total: string
   completed: string
   planMonths: string
+  /** PD-97: the other subjects registered with the child (none = exactly as before). */
+  subjects: SubjectDraft[]
 }
 
 const emptyChild = (): ChildDraft => ({
-  name: '', teacherId: '', course: '', age: '', birthDate: '', joinedOn: '', origin: '', schedule: [], duration: '30', total: '', completed: '', planMonths: '',
+  name: '', teacherId: '', course: '', age: '', birthDate: '', joinedOn: '', origin: '', schedule: [], duration: '30', total: '', completed: '', planMonths: '', subjects: [],
 })
 
 /** A new id per intake: a retry of the same form is the same intake (the server writes it once). */
@@ -64,6 +68,7 @@ function toChild(c: ChildDraft): IntakeChildInput {
     schedule: c.schedule.filter((s) => s.weekday && s.time).map((s) => ({ weekday: Number(s.weekday), time: s.time })),
     durationMinutes: int(c.duration) ?? 30,
     carriedOver: pkg ? { total: pkg.total, completed: pkg.completed, planMonths: int(c.planMonths) } : null,
+    ...(c.subjects.length > 0 ? { subjects: c.subjects.map((x) => toSubjectInput(x, { priced: false })) } : {}),
   }
 }
 
@@ -139,6 +144,8 @@ export function IntakeDialog({
     if (datesErrors({ birthDate: c.birthDate, joinedOn: c.joinedOn }, tx).joinedOn) problems.push(`c${i}.joined`)
     if (c.schedule.some((s) => s.weekday && s.time) && !c.teacherId) problems.push(`c${i}.times`)
     if ((c.total.trim() !== '') !== (c.completed.trim() !== '')) problems.push(`c${i}.package`)
+    problems.push(...subjectErrors(c.subjects, { priced: false, scheduleRequired: false }).map((k) => `c${i}.${k}`))
+    if (c.subjects.length > 0 && findClash({ course: c.course, schedule: c.schedule }, c.subjects, Number(c.duration) || 30)) problems.push(`c${i}.clash`)
   })
   if (over && (!options.manager || !confirmOver)) problems.push('over')
   const bad = (key: string) => tried && problems.includes(key)
@@ -272,6 +279,16 @@ export function IntakeDialog({
                   ) : (
                     tx(I.noPackage)
                   )}
+                  {c.subjects.length > 0 && (
+                    <ul data-testid={`review-subjects-${i}`}>
+                      {c.subjects.map((x, k) => (
+                        <li key={k}>
+                          <bdi>{x.course}</bdi>
+                          {x.lessons ? ` · ${x.lessons}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               )
             })}
@@ -387,6 +404,15 @@ export function IntakeDialog({
                       </p>
                     )}
                   </fieldset>
+                  <SubjectsEditor
+                    idPrefix={`c${i}`}
+                    subjects={c.subjects}
+                    onChange={(subjects) => setChild(i, { subjects })}
+                    teachers={options.teachers}
+                    priced={false}
+                    errors={new Set(tried ? problems : [])}
+                    primary={{ course: c.course, schedule: c.schedule }}
+                  />
                 </div>
               )
             })}

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-900 routes.
+902 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -338,6 +338,8 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/learners/:id/materials/progress/:surah/correct` | materials.view | `materials/materials.controller.ts#MaterialsController.correct` |
 | GET | `/api/v1/learners/:id/profile` | students.view | `lessons/journey.controller.ts#JourneyController.studentProfile` |
 | GET | `/api/v1/learners/:id/progress` | students.view | `lessons/stats.controller.ts#StatsController.progress` |
+| GET | `/api/v1/learners/:id/registration-payment` | billing.record | `student-subjects/student-subjects.controller.ts#StudentSubjectsController.registrationPayment` |
+| POST | `/api/v1/learners/:id/registration-payment` | billing.record | `student-subjects/student-subjects.controller.ts#StudentSubjectsController.recordRegistrationPayment` |
 | GET | `/api/v1/learners/:id/schedule` | schedule.view | `lessons/scheduling.controller.ts#SchedulingController.schedule` |
 | POST | `/api/v1/learners/:id/schedule` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.setSchedule` |
 | POST | `/api/v1/learners/:id/schedule-change-requests` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.requestChange` |

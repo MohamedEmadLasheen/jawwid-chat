@@ -16,6 +16,7 @@ import { recordSignInEmail, seedFromEnrolment } from '../parent-profile/parent-r
 import { occasionDatesOf, writeOccasionDates } from '../occasions/occasion-dates';
 import { contactKeyHash } from './contact-key';
 import { courseNamed, minuteOf } from './enrolment.service';
+import { RegistrationSubjectsService, type RegisteredSubject, type ResolvedSubject } from '../student-subjects/registration-subjects.service';
 import { writeArabMark } from '../student-arab-mark/arab-mark-write';
 import {
   foldName,
@@ -99,6 +100,8 @@ export class FamilyIntakeService {
     private readonly scheduling: SchedulingService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
     @Optional() private readonly signupCodes?: SignupCodeIssuer,
+    // PD-97: the extra subjects a new student is registered with. Optional only for suites that build this service by hand.
+    @Optional() private readonly registration?: RegistrationSubjectsService,
   ) {}
 
   /** What the form needs: who the caller enters as, who they may enter for, the teachers. */
@@ -148,6 +151,7 @@ export class FamilyIntakeService {
     const owner = await this.ownership(s, input.onBehalfOf);
     this.requireOverConfirmed(s, input.children, input.confirmOver);
     for (const c of input.children) if (c.teacherId) await this.requireTeacher(s.org, c.teacherId);
+    await this.requireSubjects(s, input.children);
     const keys = [
       ...(input.parent.email ? [{ kind: 'email' as const, hash: contactKeyHash('email', input.parent.email) }] : []),
       ...(input.parent.phoneE164 ? [{ kind: 'phone' as const, hash: contactKeyHash('phone', input.parent.phoneE164) }] : []),
@@ -206,6 +210,7 @@ export class FamilyIntakeService {
         dates: occasionDatesOf(input.parent),
       });
       const learners = await this.createChildren(tx, s, familyId, owner.supervisorId, input.children);
+      const subjects = await this.addSubjects(tx, s, familyId, owner.supervisorId, learners);
       if (owner.ownerFor) {
         // PD-83: the family belongs to the main supervisor the backup entered it for (family.owner_id is the current
         // supervisor assignment). Moved AFTER the first child, which the entering backup enrols while the family is still
@@ -241,7 +246,7 @@ export class FamilyIntakeService {
           after: { supervisorId: owner.supervisorId, learnerIds: learners.map((l) => l.id) }, reason: 'entered by hand (PD-42)',
         });
       }
-      return { replay: false as const, enrolmentId: input.intakeId, familyId, contactId: contact.id, accountId: account?.id ?? null, learners };
+      return { replay: false as const, enrolmentId: input.intakeId, familyId, contactId: contact.id, accountId: account?.id ?? null, learners, subjects };
     });
 
     if (created.replay) return created.result;
@@ -258,6 +263,7 @@ export class FamilyIntakeService {
       supervision: owner.supervisorId ? 'placed' : 'needs_operations_supervisor',
       salesOwnerId: owner.salesOwnerId,
       schedules,
+      subjects: created.subjects,
       replay: false,
     };
   }
@@ -269,6 +275,7 @@ export class FamilyIntakeService {
     const family = await this.requireOwnFamily(s, familyId);
     this.requireOverConfirmed(s, input.children, input.confirmOver);
     for (const c of input.children) if (c.teacherId) await this.requireTeacher(s.org, c.teacherId);
+    await this.requireSubjects(s, input.children);
     const hash = payloadHash({ route: 'add_children', familyId: family.id, children: input.children, confirmDuplicate: input.confirmDuplicate, confirmOver: input.confirmOver });
 
     const created = await this.write(s, async (tx) => {
@@ -298,6 +305,7 @@ export class FamilyIntakeService {
         }
       }
       const learners = await this.createChildren(tx, s, family.id, supervisorId, input.children);
+      const subjects = await this.addSubjects(tx, s, family.id, supervisorId, learners);
       await tx.studentEnrolment.create({
         data: {
           id: input.intakeId, organizationId: s.org, familyId: family.id, contactId: family.contactId, accountId: family.accountId,
@@ -311,7 +319,7 @@ export class FamilyIntakeService {
         after: { origin: 'intake', kind: 'added_children', learnerIds: learners.map((l) => l.id), supervisorId },
         reason: 'child added by hand (PD-42)',
       });
-      return { replay: false as const, enrolmentId: input.intakeId, familyId: family.id, contactId: family.contactId, learners, supervisorId };
+      return { replay: false as const, enrolmentId: input.intakeId, familyId: family.id, contactId: family.contactId, learners, supervisorId, subjects };
     });
 
     if (created.replay) return { ...created.result, group: null };
@@ -325,6 +333,7 @@ export class FamilyIntakeService {
       supervision: created.supervisorId ? 'placed' : 'needs_operations_supervisor',
       schedules,
       group,
+      subjects: created.subjects,
       replay: false,
     };
   }
@@ -563,6 +572,8 @@ export class FamilyIntakeService {
         actorId: s.actor.actorId, action: 'family.operations_supervisor_set', entity: 'family', entityId: family.id,
         after: { supervisorId, learnerIds: waiting }, reason: 'Operations supervisor chosen (PD-42)',
       });
+      // PD-97: a child's extra subjects that wait for a supervisor to open their own chats.
+      if (this.registration) for (const learnerId of waiting) await this.registration.ensureSubjectChats(tx, s.actor, learnerId, supervisorId);
       return waiting;
     });
     const group = await this.joinGroup(s, family.id, placed);
@@ -992,6 +1003,45 @@ export class FamilyIntakeService {
         });
       }
       out.push({ id, child });
+    }
+    return out;
+  }
+
+  /** PD-97: the extra subjects named on the form must be live teachers / supervisors of the academy. */
+  private async requireSubjects(s: Standing, children: IntakeChild[]) {
+    const all = children.flatMap((c) => c.subjects);
+    if (all.length === 0) return;
+    if (!this.registration) throw new CommError(CommErrorCode.INTAKE_INVALID, 'extra subjects are not available here', 400);
+    await this.registration.requireActive(s.org, all, (reason) => new CommError(CommErrorCode.INTAKE_INVALID, reason, 400));
+  }
+
+  /** PD-97: each child's extra subjects, in the intake's own transaction (nothing is saved if any of them fails). */
+  private async addSubjects(tx: Tx, s: Standing, familyId: string, supervisorId: string | null, learners: Array<{ id: string; child: IntakeChild }>) {
+    const out: Array<{ learnerId: string } & RegisteredSubject> = [];
+    if (!this.registration) return out;
+    for (const { id, child } of learners) {
+      if (child.subjects.length === 0) continue;
+      const enrolment = await tx.learnerEnrollment.findUnique({ where: { learnerId: id }, select: { courseId: true } });
+      const resolved: ResolvedSubject[] = [];
+      for (const [k, x] of child.subjects.entries()) {
+        const courseId = await courseNamed(tx, this.audit, s.org, s.actor.actorId, x.course, 'course named when a family was entered');
+        if (!courseId) throw new CommError(CommErrorCode.INTAKE_INVALID, `children.subjects[${k}].course: required`, 400);
+        resolved.push({ ...x, courseId, courseName: x.course.trim() });
+      }
+      const registered = await this.registration.createTx(
+        tx,
+        {
+          actor: s.actor,
+          learner: { id, name: child.name, organizationId: s.org, familyId, teacherId: child.teacherId },
+          studentSupervisorId: supervisorId,
+          primaryCourseId: enrolment?.courseId ?? null,
+          durationMinutes: child.durationMinutes,
+          openPackage: true,
+          reason: 'registered with the student (entered by hand)',
+        },
+        resolved,
+      );
+      for (const r of registered) out.push({ learnerId: id, ...r });
     }
     return out;
   }

@@ -9,6 +9,11 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { LocationPicker, type LocationValue } from '@/shared/location/LocationPicker'
 import { useCountries } from '@/shared/location/api'
 import './trials.css'
+import { SubjectsEditor } from '@/features/registration-subjects/SubjectsEditor'
+import { childTotal, draftOf, subjectErrors, toSubjectInput, type SubjectDraft } from '@/features/registration-subjects/model'
+import { RS, useRs } from '@/features/registration-subjects/copy'
+import { formatMoney } from '@/features/instalments/copy'
+import { minorDigits } from '@/features/profiles/copy'
 
 /**
  * Sales' subscription form (trial journey): the parent, each child, the
@@ -27,6 +32,8 @@ export interface ChildDraft {
   packagePrice: string
   lessonPrice: string
   schedule: Array<{ weekday: string; time: string }>
+  /** PD-97: the other subjects the student is registered with in the same save (none = exactly as before). */
+  subjects: SubjectDraft[]
 }
 
 export interface SubscriptionDraft {
@@ -47,7 +54,7 @@ export interface SubscriptionDraft {
 const NO_LOCATION: LocationValue = { countryCode: null, subdivisionCode: null }
 
 export function emptyChild(teacherId = ''): ChildDraft {
-  return { name: '', age: '', course: '', teacherId, packagePrice: '', lessonPrice: '', schedule: [{ weekday: '', time: '' }] }
+  return { name: '', age: '', course: '', teacherId, packagePrice: '', lessonPrice: '', schedule: [{ weekday: '', time: '' }], subjects: [] }
 }
 
 export function emptyDraft(teacherId = ''): SubscriptionDraft {
@@ -68,6 +75,7 @@ export function draftFrom(s: NewStudentDto): SubscriptionDraft {
       packagePrice: String(c.packagePrice),
       lessonPrice: String(c.lessonPrice),
       schedule: c.schedule.map((x) => ({ weekday: String(x.weekday), time: x.time })),
+      subjects: (c.subjects ?? []).map(draftOf),
     })),
     currency: s.payment.currency,
     method: s.payment.method,
@@ -119,6 +127,7 @@ export function formErrors(d: SubscriptionDraft, locationCheck?: LocationCheck):
       if (!filled(x.weekday)) bad.push(`c${i}.s${j}.weekday`)
       if (!/^\d{2}:\d{2}$/.test(x.time)) bad.push(`c${i}.s${j}.time`)
     })
+    bad.push(...subjectErrors(c.subjects, { priced: true, scheduleRequired: true }).map((k) => `c${i}.${k}`))
   })
   if (!/^[A-Za-z]{3}$/.test(d.currency.trim())) bad.push('currency')
   if (d.method === '') bad.push('method')
@@ -144,6 +153,8 @@ export function toInput(d: SubscriptionDraft): SubscriptionFormInput {
       packagePrice: Number(c.packagePrice),
       lessonPrice: Number(c.lessonPrice),
       schedule: c.schedule.map((x): ScheduleSlot => ({ weekday: Number(x.weekday), time: x.time })),
+      // Sent only when there are extra subjects, so a one-subject form is exactly what it was.
+      ...(c.subjects.length > 0 ? { subjects: c.subjects.map((s) => toSubjectInput(s, { priced: true })) } : {}),
     })),
     payment: { currency: d.currency.trim().toUpperCase(), method: d.method as PaymentMethod },
   }
@@ -167,6 +178,7 @@ export function SubscriptionForm({
 }) {
   const { locale } = useI18n()
   const tx = (p: Pair) => (locale === 'ar' ? p.ar : p.en)
+  const rs = useRs()
   const uid = useId()
   const teachers = useTrialTeachers(true)
   const locationCheck = useLocationCheck(requireLocation)
@@ -315,6 +327,22 @@ export function SubscriptionForm({
                 </button>
               )}
             </div>
+            <SubjectsEditor
+              idPrefix={`c${i}`}
+              subjects={c.subjects}
+              onChange={(subjects) => setChild(i, { subjects })}
+              teachers={(teachers.data?.teachers ?? []).map((t) => ({ id: t.id, name: t.name, note: readinessNote(t.readiness, locale) || undefined }))}
+              defaultTeacherId=""
+              priced
+              errors={errors}
+              primary={{ course: c.course, schedule: c.schedule }}
+            />
+            {c.subjects.length > 0 && (
+              <p className="rs-total" data-testid={`child-total-${i}`}>
+                <span>{rs(RS.total)}</span>
+                <bdi dir="ltr">{formatMoney(Math.round(childTotal(c.packagePrice, c.subjects) * 10 ** minorDigits(value.currency || 'EGP')), value.currency || 'EGP', locale)}</bdi>
+              </p>
+            )}
           </div>
         ))}
         {value.children.length < 10 && (

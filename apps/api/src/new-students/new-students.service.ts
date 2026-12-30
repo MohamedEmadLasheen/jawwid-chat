@@ -5,6 +5,7 @@ import { CommError, CommErrorCode } from '../platform/errors';
 import { awayRefusal } from '../leave/away';
 import { isUuid } from '../communication/conversations/conversation.service';
 import { hasSubdivisions, locationOf, parseLocation, type LocationValue } from '../geo/location';
+import { parseRegistrationSubjects, registrationClash, type RegistrationSubject } from '../student-subjects/registration-subjects';
 
 type Tx = Prisma.TransactionClient;
 
@@ -30,6 +31,8 @@ export interface ChildForm {
   packagePrice: number;
   lessonPrice: number;
   schedule: ScheduleSlot[];
+  /** PD-97: more subjects the student is registered with in the same save (each has its own teacher, package, price, times). */
+  subjects?: RegistrationSubject[];
 }
 
 /** PD-27: the part of a form a payment request may use. */
@@ -85,7 +88,11 @@ export class NewStudentsService {
     }
     const children = body.children.map((c, i) => child(c, i));
 
-    const teacherIds = [...new Set(children.map((c) => c.teacherId))];
+    for (const [i, c] of children.entries()) {
+      const clash = registrationClash({ course: c.course, schedule: c.schedule }, c.subjects ?? [], 30);
+      if (clash) throw invalid(`children[${i}].subjects: ${clash}`);
+    }
+    const teacherIds = [...new Set(children.flatMap((c) => [c.teacherId, ...(c.subjects ?? []).map((x) => x.teacherId)]))];
     const live = await this.prisma.teacher.count({
       where: { id: { in: teacherIds }, organizationId, isActive: true, leftAt: null },
     });
@@ -171,7 +178,7 @@ export class NewStudentsService {
     if (!form) return null;
     const children = form.children as unknown as ChildForm[];
     const enrolment = await this.prisma.studentEnrolment.findUnique({ where: { lessonId }, select: { familyId: true } });
-    const total = children.reduce((sum, c) => sum + c.packagePrice, 0);
+    const total = children.reduce((sum, c) => sum + c.packagePrice + (c.subjects ?? []).reduce((n, x) => n + x.packagePrice, 0), 0);
     return {
       parentName: form.parentName,
       childName: children.length === 1 ? (children[0] as ChildForm).name : null,
@@ -188,7 +195,7 @@ export class NewStudentsService {
       select: { id: true, startsAt: true, teacher: { select: { id: true, name: true } }, prospect: { select: { displayName: true } } },
     });
     const byLesson = new Map(lessons.map((l) => [l.id, l]));
-    const childTeacherIds = forms.flatMap((f) => (f.children as unknown as ChildForm[]).map((c) => c.teacherId));
+    const childTeacherIds = forms.flatMap((f) => (f.children as unknown as ChildForm[]).flatMap((c) => [c.teacherId, ...(c.subjects ?? []).map((x) => x.teacherId)]));
     const staffIds = forms.flatMap((f) => [f.recordedBy, ...(f.updatedBy ? [f.updatedBy] : [])]);
     const [teachers, staff] = await Promise.all([
       this.prisma.teacher.findMany({ where: { id: { in: [...new Set(childTeacherIds)] }, organizationId }, select: { id: true, name: true } }),
@@ -223,6 +230,14 @@ export class NewStudentsService {
           packagePrice: c.packagePrice,
           lessonPrice: c.lessonPrice,
           schedule: c.schedule,
+          subjects: (c.subjects ?? []).map((x) => ({
+            course: x.course,
+            teacher: { id: x.teacherId, name: teacherName.get(x.teacherId) ?? '' },
+            supervisorId: x.supervisorId,
+            lessons: x.lessons,
+            packagePrice: x.packagePrice,
+            schedule: x.schedule,
+          })),
         })),
         payment: { currency: f.currency, method: f.paymentMethod },
       };
@@ -278,6 +293,10 @@ function child(raw: unknown, i: number): ChildForm {
   const keys = new Set(schedule.map((s) => `${s.weekday}@${s.time}`));
   if (keys.size !== schedule.length) throw invalid(`${at('schedule')}: a lesson time is listed twice`);
   schedule.sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
+  const subjects = parseRegistrationSubjects(c.subjects, at('subjects'), invalid);
+  for (const [j, x] of subjects.entries()) {
+    if (x.schedule.length < 1) throw invalid(`${at('subjects')}[${j}].schedule: 1 to ${MAX_SLOTS} weekly lesson times`);
+  }
   return {
     name: text(c.name, at('name'), 120, true) as string,
     age,
@@ -286,6 +305,8 @@ function child(raw: unknown, i: number): ChildForm {
     packagePrice: price(c.packagePrice, at('packagePrice')),
     lessonPrice: price(c.lessonPrice, at('lessonPrice')),
     schedule,
+    // Written only when there are extra subjects, so a one-subject form is stored exactly as before.
+    ...(subjects.length > 0 ? { subjects } : {}),
   };
 }
 
