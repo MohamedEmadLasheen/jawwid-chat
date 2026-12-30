@@ -106,15 +106,21 @@ begin
     (p_org, 'teacher', 'audience_pref', 2, 'choice', 'لمن تفضّل أن تدرّس؟', null, 'Who do you prefer to teach?', null,
      '[{"value":"arabs","label":"عرب"},{"value":"non_arabs","label":"أعاجم (غير العرب)"},{"value":"both","label":"الاثنان"}]'::jsonb,
      true, false, 15, ('{"key":"subject","in":' || q_in || '}')::jsonb),
-    (p_org, 'teacher', 'intro_voice_ar', 3, 'audio', 'تسجيل صوتي بالعربية', 'عرّف بنفسك بالعربية واشرح جزءًا صغيرًا من مادتك',
-     'Voice recording in Arabic', 'Introduce yourself in Arabic and explain a small part of your subject',
+    (p_org, 'teacher', 'intro_voice_ar', 3, 'audio', 'تسجيل صوتي بالعربية', 'سجّل صوتك بالعربية: عرّف بنفسك واشرح لطفل فكرة بسيطة من مادتك (نحو دقيقة).',
+     'Voice recording in Arabic', 'Record your voice in Arabic: introduce yourself and explain a simple idea from your subject to a child (about a minute).',
      '[]'::jsonb, true, false, 6,
-     '{"all":[{"key":"subject","in":["arabic","islamic_studies"]},{"key":"audience_pref","equals":"both"}]}'::jsonb),
-    (p_org, 'teacher', 'intro_voice_en', 3, 'audio', 'تسجيل صوتي بالإنجليزية', 'عرّف بنفسك بالإنجليزية واشرح جزءًا صغيرًا من مادتك',
-     'Voice recording in English', 'Introduce yourself in English and explain a small part of your subject',
+     '{"all":[{"key":"subject","in":["arabic","islamic_studies"]},{"key":"audience_pref","in":["arabs","both"]}]}'::jsonb),
+    (p_org, 'teacher', 'intro_voice_en', 3, 'audio', 'تسجيل صوتي بالإنجليزية', 'سجّل صوتك بالإنجليزية: عرّف بنفسك واشرح لطفل فكرة بسيطة من مادتك (نحو دقيقة).',
+     'Voice recording in English', 'Record your voice in English: introduce yourself and explain a simple idea from your subject to a child (about a minute).',
      '[]'::jsonb, true, false, 7,
      ('{"all":[{"key":"subject","in":' || q_in || '},{"key":"audience_pref","in":["non_arabs","both"]}]}')::jsonb)
   on conflict (organization_id, audience, key) do nothing;
+
+  -- the Arabic recording is for Arabs and for "both" (it was for "both" only in an earlier draft); only an untouched condition is widened
+  update chat.teacher_application_question
+     set condition = '{"all":[{"key":"subject","in":["arabic","islamic_studies"]},{"key":"audience_pref","in":["arabs","both"]}]}'::jsonb
+   where organization_id = p_org and audience like 'teacher%' and key = 'intro_voice_ar'
+     and condition = '{"all":[{"key":"subject","in":["arabic","islamic_studies"]},{"key":"audience_pref","equals":"both"}]}'::jsonb;
 
   -- the Quran recitation is for Arabs and for "both" only (still only when the subject is the Quran); only an untouched condition is widened
   update chat.teacher_application_question

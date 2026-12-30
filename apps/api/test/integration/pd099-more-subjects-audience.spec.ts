@@ -304,14 +304,21 @@ describe('2. Arabs or non-Arabs (Quran, Arabic, Islamic Studies)', () => {
     expect(math.status).toBe(200);
     expect((await stored(math.json.trackingToken)).teaching_audience).toBeNull(); // not asked: the answer is ignored
   });
-  it('Arabic and Islamic Studies: Arabs record nothing (as today); non-Arabs one in English; both one in Arabic and one in English', async () => {
+  it('Arabic and Islamic Studies: Arabs record in Arabic; non-Arabs one in English; both one in Arabic and one in English', async () => {
     for (const s of ['arabic', 'islamic_studies']) {
       const base = { subject: undefined as unknown };
-      const arabs = await submit(oldToken(), s, goodAnswers({ ...base, audience_pref: 'arabs' }));
-      expect(arabs.status).toBe(200);
-      expect((await stored(arabs.json.trackingToken)).teaching_audience).toBe('arabs');
-
       let token = oldToken();
+      const noAr = await submit(token, s, goodAnswers({ ...base, audience_pref: 'arabs' }));
+      expect([noAr.status, fieldOf(noAr)]).toEqual([400, 'intro_voice_ar']);
+      const ar0 = await voice(token, 'intro_voice_ar', { subject: s });
+      const arabs = await submit(token, s, goodAnswers({ ...base, audience_pref: 'arabs', intro_voice_ar: ar0 }));
+      expect(arabs.status).toBe(200);
+      const arow = await stored(arabs.json.trackingToken);
+      expect(arow.teaching_audience).toBe('arabs');
+      expect(arow.answers.map((a) => a.key)).toEqual(expect.arrayContaining(['audience_pref', 'intro_voice_ar']));
+      expect(arow.answers.map((a) => a.key)).not.toContain('intro_voice_en');
+
+      token = oldToken();
       const noEn = await submit(token, s, goodAnswers({ ...base, audience_pref: 'non_arabs' }));
       expect([noEn.status, fieldOf(noEn)]).toEqual([400, 'intro_voice_en']);
       const en = await voice(token, 'intro_voice_en', { subject: s });
@@ -423,7 +430,7 @@ describe('4. the applicants list and the trial instructions', () => {
       const token = oldToken();
       const answers: Record<string, unknown> = { subject: undefined, audience_pref: picked, also_arabic: false, also_islamic: false };
       if (picked !== 'arabs') answers.intro_voice_en = await voice(token, 'intro_voice_en', { subject: 'arabic' });
-      if (picked === 'both') answers.intro_voice_ar = await voice(token, 'intro_voice_ar', { subject: 'arabic' });
+      if (picked !== 'non_arabs') answers.intro_voice_ar = await voice(token, 'intro_voice_ar', { subject: 'arabic' });
       const r = await submit(token, 'arabic', goodAnswers({ ...answers, name: `مقدم ${name}` }));
       expect(r.status).toBe(200);
       ids[name] = (await stored(r.json.trackingToken)).id;
