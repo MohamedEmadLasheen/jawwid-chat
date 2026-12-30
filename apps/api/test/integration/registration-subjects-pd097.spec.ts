@@ -436,9 +436,12 @@ describe('10. a family entered by hand', () => {
     expect(row.supervisorId).toBe(supervisorB);
     expect((await intake.options(superAdmin)).supervisors!.map((x) => x.id)).toEqual(expect.arrayContaining([supervisorA, supervisorB]));
     const before = await g.prisma.family.count();
-    await expect(intake.enter(superAdmin, entered([
-      { name: 'child_sup2', teacherId: teacherA, course: 'Quran', subjects: [{ course: 'Arabic', teacherId: teacherB, supervisorId: randomUUID(), lessons: 6, schedule: [t2!] }] },
-    ]))).rejects.toThrow(/Operations supervisor/);
+    const [sales] = await g.prisma.$queryRaw<Array<{ id: string }>>`SELECT id::text AS id FROM chat.staff WHERE name = 'Yasmin Farouk' LIMIT 1`;
+    const refused = (supervisorId: string) => intake.enter(superAdmin, entered([
+      { name: 'child_sup2', teacherId: teacherA, course: 'Quran', subjects: [{ course: 'Arabic', teacherId: teacherB, supervisorId, lessons: 6, schedule: [t2!] }] },
+    ]));
+    await expect(refused(sales!.id)).rejects.toThrow(/Operations supervisor/);
+    await expect(refused(randomUUID())).rejects.toThrow(/active staff member/);
     expect(await g.prisma.family.count()).toBe(before);
   });
 
