@@ -21,8 +21,10 @@ const localId = () => `u${Date.now().toString(36)}${(seq++).toString(36)}`
 
 export function Hero({ compact, jobTitle, text }: { compact?: boolean; jobTitle?: string | null; text?: { kicker: string; title: string; intro: string; pills: string[] } }) {
   const lang = useApplyLang()
+  // The teachers' forms (general and per subject) show only the kicker and the title; a staff job or a custom text keeps its intro.
+  const plain = !text && !jobTitle
   return (
-    <header className={`ap-hero${compact ? ' ap-hero--compact' : ''}`}>
+    <header className={`ap-hero${compact ? ' ap-hero--compact' : ''}${plain && !compact ? ' ap-hero--plain' : ''}`}>
       <div className="ap-hero__inner">
         <Toolbar />
         <img className="ap-hero__logo" src={lockupOnDark} alt={lang === 'en' ? 'Jawwid' : 'جَوِّد'} />
@@ -30,10 +32,12 @@ export function Hero({ compact, jobTitle, text }: { compact?: boolean; jobTitle?
           <>
             <p className="ap-hero__kicker">{text ? text.kicker : jobTitle ? COPY.jobs.heroKicker(jobTitle) : COPY.hero.kicker}</p>
             <h1 className="ap-hero__title">{text ? text.title : jobTitle ? COPY.jobs.heroTitle : COPY.hero.title}</h1>
-            <p className="ap-hero__intro">{text ? text.intro : jobTitle ? COPY.jobs.intro : COPY.hero.intro}</p>
-            <ul className="ap-pills">
-              {(text ? text.pills : jobTitle ? COPY.jobs.pills : COPY.hero.pills).map((p) => <li key={p}>{p}</li>)}
-            </ul>
+            {!plain && <p className="ap-hero__intro">{text ? text.intro : COPY.jobs.intro}</p>}
+            {!plain && (text ? text.pills : COPY.jobs.pills).length > 0 && (
+              <ul className="ap-pills">
+                {(text ? text.pills : COPY.jobs.pills).map((p) => <li key={p}>{p}</li>)}
+              </ul>
+            )}
           </>
         )}
       </div>
