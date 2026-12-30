@@ -1346,7 +1346,7 @@ abstract interface class BillingRepository {
   /// PD-30: `POST /me/subscriptions/:learnerId/renewal-request` -- a locked child with
   /// nothing to pay yet. Once per child per academy day: the second time answers
   /// `409 COMM.SUBSCRIPTION_STATE` ([BillingErrors.subscriptionState]).
-  Future<void> requestRenewal(String learnerId);
+  Future<void> requestRenewal(String learnerId, {String? subjectId});
 }
 
 /// PD-27: the refusals a payment screen answers in its own words.
@@ -1410,7 +1410,7 @@ class NoBillingRepository implements BillingRepository {
   Future<String> invoiceLink(String invoiceId) => throw UnsupportedError('no billing server in this build');
 
   @override
-  Future<void> requestRenewal(String learnerId) => throw UnsupportedError('no billing server in this build');
+  Future<void> requestRenewal(String learnerId, {String? subjectId}) => throw UnsupportedError('no billing server in this build');
 }
 
 /// PD-11 T4: the teacher's trial group -- the trials they may report under "+", and the

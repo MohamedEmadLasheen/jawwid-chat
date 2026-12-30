@@ -1211,7 +1211,7 @@ export class CertificateService {
       return this.supervision.ensureInTx(tx as Tx, row.recipientTeacherId!, row.organizationId, null).catch(() => null);
     }
     const own = await tx.conversation.findFirst({
-      where: { type: ConversationType.STUDENT_GROUP, learnerId: row.learnerId, archivedAt: null, organizationId: row.organizationId },
+      where: { type: ConversationType.STUDENT_GROUP, learnerId: row.learnerId, subjectId: null, archivedAt: null, organizationId: row.organizationId },
       orderBy: { createdAt: 'desc' },
     });
     if (own) return own;

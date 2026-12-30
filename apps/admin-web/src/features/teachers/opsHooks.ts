@@ -38,18 +38,18 @@ export function useUpcomingLessons(learnerId: string) {
 }
 
 /** PD-31: the weekly times offered to a learner -- of their teacher, or of `teacherId` (changing teacher). */
-export function useScheduleOptions(learnerId: string | null, teacherId?: string) {
+export function useScheduleOptions(learnerId: string | null, teacherId?: string, subjectId?: string) {
   return useQuery({
-    queryKey: opsKeys.scheduleOptions(learnerId ?? '', teacherId ?? ''),
-    queryFn: () => opsApi.scheduleOptions(learnerId as string, teacherId),
+    queryKey: opsKeys.scheduleOptions(learnerId ?? '', teacherId ?? '', subjectId ?? ''),
+    queryFn: () => opsApi.scheduleOptions(learnerId as string, teacherId, subjectId),
     enabled: learnerId !== null,
   })
 }
 
-export function useFreeSlots(learnerId: string, minutes: number) {
+export function useFreeSlots(learnerId: string, minutes: number, subjectId?: string) {
   return useQuery({
-    queryKey: opsKeys.freeSlots(learnerId, minutes),
-    queryFn: () => opsApi.freeSlots(learnerId, minutes),
+    queryKey: [...opsKeys.freeSlots(learnerId, minutes), subjectId ?? ''],
+    queryFn: () => opsApi.freeSlots(learnerId, minutes, subjectId),
     enabled: minutes > 0,
   })
 }

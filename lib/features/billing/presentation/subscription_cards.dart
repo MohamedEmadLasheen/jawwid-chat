@@ -23,6 +23,9 @@ class ChildSubscriptionCard extends StatelessWidget {
     this.renewalRequested = false,
     this.requesting = false,
     this.focused = false,
+    this.onRequestSubjectRenewal,
+    this.requestedSubjectKeys = const {},
+    this.requestingKey,
   });
 
   final ChildSubscription subscription;
@@ -39,6 +42,15 @@ class ChildSubscriptionCard extends StatelessWidget {
 
   /// Opened at this child (the locked banner's button): drawn with an outline.
   final bool focused;
+
+  /// PD-97: renew one stopped subject (its id; null is the primary subject).
+  final void Function(String? subjectId)? onRequestSubjectRenewal;
+
+  /// Renewals asked for in this session, as `childId` or `childId:subjectId`.
+  final Set<String> requestedSubjectKeys;
+
+  /// The renewal on its way, in the same key form.
+  final String? requestingKey;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +119,15 @@ class ChildSubscriptionCard extends StatelessWidget {
             ),
             const SizedBox(height: Spacing.spacing2),
             Text(plan, key: ValueKey('subscription-plan-$id'), style: theme.textTheme.bodyMedium),
-            if (s.lessonsLeft != null && s.state != SubscriptionState.grace) ...[
+            if (s.hasSeveralSubjects)
+              for (final p in s.packages) _SubjectPackageRow(
+                childId: id,
+                package: p,
+                requested: requestedSubjectKeys.contains('$id:${p.subjectId}') || (p.subjectId == null && requestedSubjectKeys.contains(id)),
+                requesting: requestingKey == (p.subjectId == null ? id : '$id:${p.subjectId}'),
+                onRenew: onRequestSubjectRenewal == null ? null : () => onRequestSubjectRenewal!(p.subjectId),
+              )
+            else if (s.lessonsLeft != null && s.state != SubscriptionState.grace) ...[
               const SizedBox(height: Spacing.spacing1),
               Text(l10n.subscriptionLessonsLeft(s.lessonsLeft!), key: ValueKey('subscription-left-$id'), style: secondary),
             ],
@@ -168,3 +188,62 @@ List<String> lockReasonLines(ChildSubscription s, L10n l10n, String locale) => [
 /// format.
 String overdueSinceLabel(DateTime dueDate, String locale) =>
     DateFormat.yMMMd(locale).format(DateTime(dueDate.year, dueDate.month, dueDate.day + 1));
+
+/// PD-97: one subject's remaining lessons; a stopped (closed) subject says so by name and,
+/// where the card can ask, offers the renewal for that subject alone.
+class _SubjectPackageRow extends StatelessWidget {
+  const _SubjectPackageRow({
+    required this.childId,
+    required this.package,
+    required this.requested,
+    required this.requesting,
+    this.onRenew,
+  });
+
+  final String childId;
+  final SubjectPackage package;
+  final bool requested;
+  final bool requesting;
+  final VoidCallback? onRenew;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final tokens = JawwidTokens.of(context);
+    final p = package;
+    final tag = p.subjectId ?? 'primary';
+    final closed = p.state == SubjectPackageState.closed;
+    final line = closed
+        ? l10n.subscriptionSubjectStopped(p.subjectName)
+        : p.lessonsLeft != null
+            ? l10n.subscriptionSubjectLessonsLeft(p.subjectName, p.lessonsLeft!)
+            : l10n.subscriptionSubjectNone(p.subjectName);
+    return Padding(
+      padding: const EdgeInsets.only(top: Spacing.spacing1),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Spacing.spacing2,
+        children: [
+          ContentText(
+            line,
+            key: ValueKey('subscription-subject-$childId-$tag'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: closed ? tokens.colorStatusDangerFg : tokens.colorTextSecondary,
+              fontWeight: closed ? FontWeight.w600 : null,
+            ),
+          ),
+          if (closed && onRenew != null)
+            if (requested)
+              Text(l10n.subscriptionRenewalRequested, key: ValueKey('subscription-subject-requested-$childId-$tag'), style: theme.textTheme.bodySmall)
+            else
+              OutlinedButton(
+                key: ValueKey('subscription-subject-renew-$childId-$tag'),
+                onPressed: requesting ? null : onRenew,
+                child: Text(l10n.subscriptionRequestRenewal),
+              ),
+        ],
+      ),
+    );
+  }
+}

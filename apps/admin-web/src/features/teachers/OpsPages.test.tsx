@@ -148,6 +148,19 @@ describe('Needs action', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Wednesday 19:00 is not a free time for this teacher')
   })
+
+  it('PD-97: a time that overlaps the student\'s other subject is said so, not "not a free time for this teacher"', async () => {
+    on('POST', /\/schedule-change-requests\/q-1\/decide$/, () =>
+      json({ error: { code: 'COMM.LESSON_STATE', message: 'Wednesday 19:00 clashes with another subject of the same student (a different subject\'s weekly time overlaps it)' } }, 409),
+    )
+    renderWithProviders(<AppRoutes />, { staff: supervisor, route: '/teachers/needs-action' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent('overlaps one of the student\'s other subjects')
+    expect(alert).not.toHaveTextContent('not a free time')
+  })
 })
 
 describe('Schedules', () => {

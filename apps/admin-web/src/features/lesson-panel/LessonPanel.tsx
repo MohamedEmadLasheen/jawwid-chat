@@ -12,6 +12,7 @@ import { LessonActionDialog } from './LessonActionDialog'
 import { PauseDialog } from './PauseDialog'
 import { LengthDialog, UndoLengthDialog } from './LengthDialog'
 import { useQueryClient } from '@tanstack/react-query'
+import { SubjectTag } from '@/features/subjects/SubjectTag'
 import './panel.css'
 
 const TONE: Record<PanelState, Tone> = {
@@ -137,6 +138,7 @@ function ChildPanel({
     <div className="lp-child" data-testid={`lesson-panel-child-${child.learner.id}`}>
       <div className="lp-child__head">
         <strong dir="auto">{child.learner.name}</strong>
+        <SubjectTag subject={child.subject ?? pk?.subject} />
         {/* The apology position of the month, in the panel's header. */}
         <span className="lp-apologies" data-testid="apology-header">
           {tx(P.apologiesHeader, { n: number(child.apologies.used), max: number(child.apologies.allowance) })}
@@ -177,6 +179,7 @@ function ChildPanel({
           <dd>{pk.lessonsIncluded === null ? '—' : number(pk.lessonsIncluded)}</dd>
           <dt>{tx(P.used)}</dt>
           <dd>{pk.lessonsUsed === null ? '—' : number(pk.lessonsUsed)}</dd>
+          {pk.subject && <><dt>{tx(P.subjectLabel)}</dt><dd data-testid="package-subject" dir="auto">{pk.subject.name}</dd></>}
           <dt>{tx(P.remaining)}</dt>
           <dd>{left === null ? '—' : countLabel(left, number(left), LESSONS, locale === 'ar' ? 'ar' : 'en')}</dd>
           {pk.pausedDays ? <><dt>{tx(P.pausedDays)}</dt><dd data-testid="paused-days">{number(pk.pausedDays)}</dd></> : null}
@@ -222,6 +225,7 @@ function LessonRow({
         <span className="lp-when">
           <bdi>{whenOf(l.startsAt, locale)}</bdi>
           {l.kind === 'makeup' && <span className="ts-muted"> · {tx(P.makeupKind)}</span>}
+          <SubjectTag subject={l.subject} />
         </span>
         <Badge tone={TONE[l.state]} dot>{tx(P.state[l.state])}</Badge>
       </div>

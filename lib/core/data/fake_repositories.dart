@@ -308,7 +308,7 @@ class FakeBillingRepository implements BillingRepository {
 
   // No child is locked in the fixture world, so there is nothing to renew.
   @override
-  Future<void> requestRenewal(String learnerId) =>
+  Future<void> requestRenewal(String learnerId, {String? subjectId}) =>
       throw const AppError(AppErrorKind.notFound, code: 'COMM.BILLING_NOT_FOUND');
 }
 

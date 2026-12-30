@@ -20,7 +20,7 @@ import { MentionService, type ViewerMentionDto } from '../mentions/mention.servi
 import { SUBSCRIPTION_LOCK } from '../../platform/tokens';
 import type { SubscriptionLockReader } from '../../platform/subscription-lock';
 import type { Actor } from '../../platform/types';
-import { PACKAGE_ENDED_PARENT_NOTICE, packageStoppedNoticeForTeacher } from '../../platform/package-lock-notice';
+import { packageEndedParentNotice, packageStoppedNoticeForTeacher } from '../../platform/package-lock-notice';
 import { Requires } from '../../platform/permissions/route-access';
 import { RequiresLegal } from '../../legal/requires-legal.decorator';
 
@@ -386,8 +386,8 @@ export class ConversationController {
         closed: true,
         canWrite: false,
         canRenew: false,
-        notice: packageStoppedNoticeForTeacher(names),
-        children: closed.map((c) => ({ id: c.learnerId, name: c.learnerName })),
+        notice: packageStoppedNoticeForTeacher(names, closed.map((c) => c.subject?.name)),
+        children: closed.map((c) => ({ id: c.learnerId, name: c.learnerName, ...(c.subject ? { subject: c.subject } : {}) })),
       };
     }
     // Staff: may they reopen it with exceptional lessons? (supervisor, backup, department manager, super admin)
@@ -400,13 +400,14 @@ export class ConversationController {
       // The viewer's own: a parent cannot write, staff can.
       canWrite: actor.kind !== 'contact',
       canRenew: actor.kind === 'contact',
-      ...(actor.kind === 'contact' ? { notice: PACKAGE_ENDED_PARENT_NOTICE } : { canGrantExtraLessons }),
+      ...(actor.kind === 'contact' ? { notice: packageEndedParentNotice(closed.map((c) => c.subject?.name)) } : { canGrantExtraLessons }),
       children: closed.map((c) => ({
         id: c.learnerId,
         name: c.learnerName,
         lessonsIncluded: c.lessonsIncluded,
         startsOn: c.startsOn,
         endsOn: c.endsOn,
+        ...(c.subject ? { subject: c.subject } : {}),
       })),
     };
   }

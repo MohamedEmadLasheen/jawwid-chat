@@ -2347,6 +2347,23 @@
   "myBirthDateHelp": "اختر تاريخ ميلادك",
   "myBirthDateSaved": "تم حفظ تاريخ الميلاد",
   "myBirthDateSaveFailed": "تعذّر حفظ تاريخ الميلاد. حاول مرة أخرى.",
+  "subscriptionSubjectLessonsLeft": "{subject}: {count, plural, =0{لم تبقَ حصص} =1{بقيت حصة واحدة} =2{بقيت حصتان} few{بقيت {count} حصص} many{بقيت {count} حصة} other{بقيت {count} حصة}}",
+  "@subscriptionSubjectLessonsLeft": {
+    "placeholders": {"subject": {"type": "String"}, "count": {"type": "int"}}
+  },
+  "subscriptionSubjectStopped": "{subject}: متوقفة بانتظار الباقة التالية",
+  "@subscriptionSubjectStopped": {
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "subscriptionSubjectNone": "{subject}: لا توجد باقة بعد",
+  "@subscriptionSubjectNone": {
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "lessonStoppedSubject": "{subject}: متوقفة لحين التجديد",
+  "@lessonStoppedSubject": {
+    "placeholders": {"subject": {"type": "String"}}
+  },
+  "studentProfileSubject": "المادة",
   "lessonStoppedUntilRenewal": "متوقف لحين التجديد",
   "stickerLabel": "ستيكر",
   "composerSticker": "ستيكرات",

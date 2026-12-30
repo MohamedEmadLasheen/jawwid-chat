@@ -617,9 +617,12 @@ export class SupervisorCoverService {
                JOIN chat.learner l ON l.id = ls.learner_id
               WHERE ls.supervisor_id = ${primaryId}::uuid),
            groups AS (
+             -- PD-97 rule 2: a subject's own chat belongs to the subject's supervisor when it has one, else the student's.
              SELECT c.id FROM chat.conversation c
+               LEFT JOIN chat.learner_subject sj ON sj.id = c.subject_id
+               LEFT JOIN chat.learner_supervision lsv ON lsv.learner_id = c.learner_id
               WHERE c.type = 'student_group' AND c.archived_at IS NULL
-                AND c.learner_id IN (SELECT learner_id FROM learners)
+                AND coalesce(sj.supervisor_id, lsv.supervisor_id) = ${primaryId}::uuid
              UNION
              SELECT c.id FROM chat.conversation c
                JOIN chat.conversation_learner cl ON cl.conversation_id = c.id

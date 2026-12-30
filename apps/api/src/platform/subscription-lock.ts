@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
+import { loadSubjectTags } from '../student-subjects/subject-tags';
 
 /**
  * PD-30: is a child's group locked for payment?
@@ -58,12 +59,20 @@ export interface SubscriptionLockReader {
   packageClosedIn(conversationId: string): Promise<boolean>;
   /** PD-63 stage 4: the closed children of a group, with what their package covered; [] when it is not closed. */
   closedChildren(conversationId: string): Promise<ClosedChild[]>;
+  /** PD-97: has this ADDED subject's package run out? Only that subject's lessons stop. */
+  subjectClosed(subjectId: string): Promise<boolean>;
+  /** PD-97: exceptional lessons still to teach in this added subject. */
+  subjectExtrasLeft(subjectId: string): Promise<number>;
+  /** PD-97: chat.can_grant_subject_extra_lessons (the subject's supervisor, her backup, the manager, the super admin). */
+  canGrantSubjectExtraLessons(staffId: string, subjectId: string): Promise<boolean>;
 }
 
 export interface ClosedChild {
   learnerId: string;
   learnerName: string;
   lessonsIncluded: number | null;
+  /** PD-97: set when it is an ADDED subject that is closed (the notice names it); absent for the student's primary subject. */
+  subject?: { id: string | null; name: string };
   /** The package's first day, and its last day when it has a plan length (YYYY-MM-DD). */
   startsOn: string;
   endsOn: string | null;
@@ -92,6 +101,9 @@ export const NO_SUBSCRIPTION_LOCK: SubscriptionLockReader = Object.freeze({
   packageClosedFor: async () => false,
   packageClosedIn: async () => false,
   closedChildren: async () => [],
+  subjectClosed: async () => false,
+  subjectExtrasLeft: async () => 0,
+  canGrantSubjectExtraLessons: async () => false,
 });
 
 @Injectable()
@@ -188,7 +200,7 @@ export class SqlSubscriptionLock implements SubscriptionLockReader {
       Array<{ learner_id: string; name: string; included: number | null; starts_on: string; ends_on: string | null }>
     >`
       WITH conv AS (
-        SELECT c.id, c.family_id, c.learner_id FROM chat.conversation c WHERE c.id = ${conversationId}::uuid
+        SELECT c.id, c.family_id, c.learner_id, c.subject_id FROM chat.conversation c WHERE c.id = ${conversationId}::uuid
       ), named AS (
         SELECT cl.learner_id FROM chat.conversation_learner cl JOIN conv ON conv.id = cl.conversation_id
         UNION SELECT conv.learner_id FROM conv WHERE conv.learner_id IS NOT NULL
@@ -203,8 +215,52 @@ export class SqlSubscriptionLock implements SubscriptionLockReader {
                        WHERE s.learner_id = l.id AND s.voided_at IS NULL AND s.plan_months IS NOT NULL), 'YYYY-MM-DD') AS ends_on
         FROM children ch JOIN chat.learner l ON l.id = ch.learner_id
        WHERE chat.learner_package_closed(l.id)
+         AND NOT EXISTS (SELECT 1 FROM conv WHERE conv.subject_id IS NOT NULL)
        ORDER BY l.name, l.id`;
-    return rows.map((r) => ({ learnerId: r.learner_id, learnerName: r.name, lessonsIncluded: r.included, startsOn: r.starts_on, endsOn: r.ends_on }));
+    // PD-97: a student who has added subjects has her primary subject named too (so two entries of one child are told apart);
+    // a student without added subjects keeps the old shape exactly.
+    const tags = await loadSubjectTags(this.prisma, rows.map((r) => r.learner_id));
+    const primary: ClosedChild[] = rows.map((r) => {
+      const t = tags.primary.get(r.learner_id);
+      return { learnerId: r.learner_id, learnerName: r.name, lessonsIncluded: r.included, startsOn: r.starts_on, endsOn: r.ends_on, ...(t?.name ? { subject: { id: null, name: t.name } } : {}) };
+    });
+    // PD-97: the closed ADDED subjects whose chat this is (their own chat, or the shared chat of case B), named by subject.
+    const added = await this.prisma.$queryRaw<
+      Array<{ learner_id: string; name: string; subject_id: string; subject_name: string; included: number | null; starts_on: string; ends_on: string | null }>
+    >`
+      SELECT l.id::text AS learner_id, l.name, j.id::text AS subject_id, c.name AS subject_name,
+             (SELECT sum(p.lessons_included)::int FROM chat.subject_package p WHERE p.subject_id = j.id AND p.voided_at IS NULL) AS included,
+             to_char((SELECT min(p.starts_on) FROM chat.subject_package p WHERE p.subject_id = j.id AND p.voided_at IS NULL), 'YYYY-MM-DD') AS starts_on,
+             to_char((SELECT max((p.starts_on + make_interval(months => p.plan_months::int))::date - 1) FROM chat.subject_package p
+                       WHERE p.subject_id = j.id AND p.voided_at IS NULL AND p.plan_months IS NOT NULL), 'YYYY-MM-DD') AS ends_on
+        FROM chat.conversation cv
+        JOIN chat.learner_subject j ON j.ended_at IS NULL AND (j.id = cv.subject_id OR (cv.subject_id IS NULL AND j.conversation_id = cv.id))
+        JOIN chat.learner l ON l.id = j.learner_id
+        JOIN chat.course c ON c.id = j.course_id
+       WHERE cv.id = ${conversationId}::uuid AND chat.subject_package_closed(j.id)
+       ORDER BY l.name, c.name, j.id`;
+    return [
+      ...primary,
+      ...added.map((r) => ({
+        learnerId: r.learner_id, learnerName: r.name, lessonsIncluded: r.included, startsOn: r.starts_on, endsOn: r.ends_on,
+        subject: { id: r.subject_id, name: r.subject_name },
+      })),
+    ];
+  }
+
+  async subjectClosed(subjectId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ closed: boolean }>>`SELECT chat.subject_package_closed(${subjectId}::uuid) AS closed`;
+    return rows[0]?.closed === true;
+  }
+
+  async subjectExtrasLeft(subjectId: string): Promise<number> {
+    const rows = await this.prisma.$queryRaw<Array<{ n: number }>>`SELECT chat.subject_extras_left(${subjectId}::uuid) AS n`;
+    return rows[0]?.n ?? 0;
+  }
+
+  async canGrantSubjectExtraLessons(staffId: string, subjectId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`SELECT chat.can_grant_subject_extra_lessons(${staffId}::uuid, ${subjectId}::uuid) AS ok`;
+    return rows[0]?.ok === true;
   }
 
   async isLocked(learnerId: string): Promise<boolean> {

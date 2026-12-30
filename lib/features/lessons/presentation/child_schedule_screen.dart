@@ -132,6 +132,8 @@ String childLessonStatus(BuildContext context, ScheduledLesson l) {
     'student_no_show' => l10n.outcomeStudentNoShow,
     // A lesson moved here reads "Moved"; its previous time is a line of its own (_LessonRow).
     null when l.movedFrom != null && l.phase != 'in_progress' => l10n.outcomeRescheduled,
+    // PD-97: a subject whose package ended names itself.
+    null when l.packageStopped => l.subjectName != null ? l10n.lessonStoppedSubject(l.subjectName!) : l10n.lessonStoppedUntilRenewal,
     null => l.kind == 'makeup'
         ? l10n.lessonKindMakeup
         : (l.phase == 'in_progress' ? l10n.phaseInProgress : l10n.phaseUpcoming),
@@ -173,7 +175,7 @@ class _LessonRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (group) Text(l10n.groupLessonLabel(lesson.groupName!, lesson.studentCount ?? 0), key: ValueKey('child-group-label-${lesson.id}'), style: const TextStyle(color: GroupLessonColors.ink, fontWeight: FontWeight.w600)),
-          Text([?lesson.teacherName, l10n.makeupLength(lesson.durationMinutes)].join(' · ')),
+          Text([?lesson.teacherName, ?lesson.subjectName, l10n.makeupLength(lesson.durationMinutes)].join(' · ')),
           if (from != null)
             Text(
               l10n.childLessonMovedFrom(lessonWhen(context, from)),

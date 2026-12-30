@@ -1,4 +1,4 @@
-import { Controller, Param, Post, UseFilters } from '@nestjs/common';
+import { Body, Controller, Param, Post, UseFilters } from '@nestjs/common';
 import { ActorId } from '../communication/api/actor.decorator';
 import { CommErrorFilter } from '../communication/api/http-exception.filter';
 import { SubscriptionEffects } from './subscription-effects.service';
@@ -13,7 +13,8 @@ export class SubscriptionRenewalController {
   /** A parent of the child's family; at most once per child per academy day (409 after). */
   @NotForStaff()
   @Post('me/subscriptions/:learnerId/renewal-request')
-  request(@ActorId() actorId: string, @Param('learnerId') learnerId: string) {
-    return this.effects.requestRenewal(actorId, learnerId);
+  request(@ActorId() actorId: string, @Param('learnerId') learnerId: string, @Body() body?: { subjectId?: unknown }) {
+    // PD-97: an optional { subjectId } renews one added subject; no body = the primary subject, as before.
+    return this.effects.requestRenewal(actorId, learnerId, body?.subjectId);
   }
 }
