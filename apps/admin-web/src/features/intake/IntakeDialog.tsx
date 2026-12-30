@@ -21,6 +21,8 @@ interface ChildDraft {
   age: string
   birthDate: string
   joinedOn: string
+  /** '' = not chosen, 'arab', 'non_arab' */
+  origin: '' | 'arab' | 'non_arab'
   schedule: Array<{ weekday: string; time: string }>
   duration: string
   total: string
@@ -29,7 +31,7 @@ interface ChildDraft {
 }
 
 const emptyChild = (): ChildDraft => ({
-  name: '', teacherId: '', course: '', age: '', birthDate: '', joinedOn: '', schedule: [], duration: '30', total: '', completed: '', planMonths: '',
+  name: '', teacherId: '', course: '', age: '', birthDate: '', joinedOn: '', origin: '', schedule: [], duration: '30', total: '', completed: '', planMonths: '',
 })
 
 /** A new id per intake: a retry of the same form is the same intake (the server writes it once). */
@@ -58,6 +60,7 @@ function toChild(c: ChildDraft): IntakeChildInput {
     age: int(c.age),
     birthDate: c.birthDate || null,
     joinedOn: c.joinedOn || null,
+    isArab: c.origin === 'arab' ? true : c.origin === 'non_arab' ? false : null,
     schedule: c.schedule.filter((s) => s.weekday && s.time).map((s) => ({ weekday: Number(s.weekday), time: s.time })),
     durationMinutes: int(c.duration) ?? 30,
     carriedOver: pkg ? { total: pkg.total, completed: pkg.completed, planMonths: int(c.planMonths) } : null,
@@ -331,6 +334,13 @@ export function IntakeDialog({
                     ))}
                   </div>
                   <div className="tj-row">
+                    {field(`c${i}.origin`, tx(I.origin), (id) => (
+                      <select id={id} className="input" value={c.origin} onChange={(e) => setChild(i, { origin: e.target.value as ChildDraft['origin'] })}>
+                        <option value="">{tx(I.originNone)}</option>
+                        <option value="arab">{tx(I.originArab)}</option>
+                        <option value="non_arab">{tx(I.originNonArab)}</option>
+                      </select>
+                    ))}
                     {field(`c${i}.course`, tx(I.course), (id) => <input id={id} className="input" dir="auto" value={c.course} onChange={(e) => setChild(i, { course: e.target.value })} />)}
                     {field(`c${i}.age`, tx(I.age), (id) => <input id={id} className="input" type="number" inputMode="numeric" dir="ltr" value={c.age} onChange={(e) => setChild(i, { age: e.target.value })} />)}
                     {field(`c${i}.birth`, tx(I.birthDate), (id) => <input id={id} className="input" type="date" dir="ltr" value={c.birthDate} onChange={(e) => setChild(i, { birthDate: e.target.value })} />)}

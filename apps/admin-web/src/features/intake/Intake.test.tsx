@@ -149,6 +149,24 @@ describe('Add family (PD-42)', () => {
     expect(body.children[0]).toMatchObject({ birthDate: '2015-05-06', joinedOn: '2025-01-03' })
   })
 
+  it('the Arab / non-Arab choice of a child is sent as isArab (true, false, or null when not chosen)', async () => {
+    on('GET', /\/family-intake\/options$/, () => json(OPTIONS))
+    on('POST', /\/family-intake$/, () =>
+      json({ enrolmentId: 'e-1', familyId: 'f-1', contactId: 'p-1', learnerIds: ['k-1'], supervision: 'placed', schedules: [], replay: false }),
+    )
+    const dialog = await openForm()
+    await userEvent.type(within(dialog).getByLabelText(/Parent's full name/), 'Parent Alpha')
+    await userEvent.type(within(dialog).getByLabelText(/Phone number/), '010 0123 4567')
+    await userEvent.type(within(dialog).getByLabelText(/Child's name/), 'Child One')
+    const choice = within(dialog).getByLabelText('Arab or non-Arab') as HTMLSelectElement
+    expect(choice.value).toBe('')
+    await userEvent.selectOptions(choice, 'non_arab')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Review' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await screen.findByText('The family was entered.')
+    expect(bodyOf(calls('POST', /\/family-intake$/)[0]).children[0]).toMatchObject({ isArab: false })
+  })
+
   it('the current package: remaining is computed as it is typed, and confirmed on the review', async () => {
     on('GET', /\/family-intake\/options$/, () => json(OPTIONS))
     on('POST', /\/family-intake$/, () =>

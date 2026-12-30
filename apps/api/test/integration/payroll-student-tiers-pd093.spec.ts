@@ -330,3 +330,89 @@ describe('D. group lessons stay outside the tiers (PD-94, group lessons)', () =>
     expect(line(slip, 'hours')).toHaveLength(0);
   });
 });
+
+describe('E. the teacher\'s students at a glance, and the bulk choice (one Arab mark per student)', () => {
+  // The seed gives each teacher a student of its own: start these from teachers with nobody, so the totals are exactly what each test adds.
+  beforeEach(async () => {
+    await withAssignmentGate(prisma, `update chat.learner set teacher_id = null where teacher_id in ('${s.teacherId}'::uuid, '${otherTeacher}'::uuid)`);
+  });
+  const addByName = (learner: string, teacher: string) =>
+    prisma.$executeRawUnsafe(`insert into chat.payroll_name_request (learner_id, teacher_id, set_by) values ($1::uuid, $2::uuid, $3::uuid)`, learner, teacher, ownerId);
+
+  it('the summary adds up (Arab + non-Arab + not chosen = total) and counts the by-name students of THIS teacher only; no pay figure', async () => {
+    const a1 = await student(s.teacherId, 'sum_a1', { arab: true });
+    await student(s.teacherId, 'sum_a2', { arab: true });
+    const n1 = await student(s.teacherId, 'sum_n1', { arab: false });
+    const u1 = await student(s.teacherId, 'sum_u1');
+    await student(s.teacherId, 'sum_u2');
+    await addByName(a1, s.teacherId);
+    await addByName(u1, s.teacherId);
+    await addByName(n1, otherTeacher); // asked for another teacher: not this teacher's by-name student
+    const list = await marks.forTeacher(opsStaff, s.teacherId);
+    expect(list.summary).toEqual({ total: 5, arab: 2, nonArab: 1, unset: 2, byName: 2 });
+    expect(list.summary.arab + list.summary.nonArab + list.summary.unset).toBe(list.summary.total);
+    expect(list.students.filter((x) => x.byName).map((x) => x.name).sort()).toEqual(['sum_a1', 'sum_u1']);
+    expect(JSON.stringify(list)).not.toMatch(/rate|amount|price|salary|tier/i);
+    expect((await marks.forTeacher(opsStaff, otherTeacher)).summary).toEqual({ total: 0, arab: 0, nonArab: 0, unset: 0, byName: 0 });
+  });
+
+  it('the choice follows the student when the teacher changes', async () => {
+    const k = await student(s.teacherId, 'follows', { arab: false });
+    await withAssignmentGate(prisma, `update chat.learner set teacher_id = '${otherTeacher}'::uuid where id = '${k}'::uuid`);
+    expect((await marks.forTeacher(opsStaff, s.teacherId)).summary.total).toBe(0);
+    const moved = await marks.forTeacher(opsStaff, otherTeacher);
+    expect(moved.summary).toMatchObject({ total: 1, nonArab: 1, unset: 0 });
+  });
+
+  it('bulk: several students at once, one log row each, repeat changes nothing, and unset works', async () => {
+    const ids = await many(s.teacherId, 4, 'bulk');
+    const r = await marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: ids.slice(0, 3), isArab: false });
+    expect(r).toMatchObject({ requested: 3, changed: 3, isArab: false });
+    expect((await marks.forTeacher(opsStaff, s.teacherId)).summary).toMatchObject({ total: 4, nonArab: 3, unset: 1 });
+    expect(await marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: ids.slice(0, 3), isArab: false })).toMatchObject({ changed: 0 });
+    expect(await marks.setMany(teachersMgr, { teacherId: s.teacherId, learnerIds: ids, isArab: true })).toMatchObject({ requested: 4, changed: 4 });
+    expect((await marks.forTeacher(ownerId, s.teacherId)).summary).toMatchObject({ arab: 4, nonArab: 0, unset: 0 });
+    await marks.setMany(ownerId, { teacherId: s.teacherId, learnerIds: [ids[0]], isArab: null });
+    expect((await marks.forTeacher(ownerId, s.teacherId)).summary).toMatchObject({ arab: 3, unset: 1 });
+    const n = await prisma.$queryRawUnsafe<{ n: number }[]>(`select count(*)::int as n from chat.payroll_event where action = 'arab_mark_set'`);
+    expect(n[0].n).toBe(3 + 4 + 1);
+  });
+
+  it('bulk is all or nothing: a student of another teacher, or a bad body, changes nothing; sales may not use it', async () => {
+    const mine = await many(s.teacherId, 2, 'mine');
+    const foreign = await student(otherTeacher, 'foreign');
+    expect(await codeOf(marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: [...mine, foreign], isArab: true }))).toBe(CommErrorCode.FINANCE_NOT_FOUND);
+    expect((await marks.forTeacher(opsStaff, s.teacherId)).summary.arab).toBe(0);
+    expect(await codeOf(marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: [], isArab: true }))).toBe(CommErrorCode.FINANCE_INVALID);
+    expect(await codeOf(marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: mine, isArab: 'yes' }))).toBe(CommErrorCode.FINANCE_INVALID);
+    expect(await codeOf(marks.setMany(salesStaff, { teacherId: s.teacherId, learnerIds: mine, isArab: true }))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
+    expect(await codeOf(marks.forTeacher(salesStaff, s.teacherId))).toBe(CommErrorCode.FINANCE_FORBIDDEN);
+  });
+
+  it('bulk handles a teacher with hundreds of students at once ("select all" of 520), and still refuses an absurd list', async () => {
+    const ids = await many(s.teacherId, 520, 'big');
+    expect(await marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: ids, isArab: true })).toMatchObject({ requested: 520, changed: 520 });
+    expect((await marks.forTeacher(opsStaff, s.teacherId)).summary).toMatchObject({ total: 520, arab: 520, unset: 0 });
+    expect(await codeOf(marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: Array.from({ length: 5001 }, () => randomUUID()), isArab: true }))).toBe(CommErrorCode.FINANCE_INVALID);
+  });
+
+  it('the tier reads the same one mark: marking in bulk gives the same count and rate as marking one by one; an approved slip stays frozen', async () => {
+    await scope(s.teacherId, 'both');
+    const ids = await many(s.teacherId, 3, 'both');
+    for (const [i, l] of ids.entries()) await lessonAt(s.teacherId, l, `2026-12-1${i + 2}T10:00:00+02:00`);
+    expect((await tiers.count(ownerId, s.teacherId, MONTH)).count).toBe(0); // nothing chosen yet: nobody counts
+    await marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: [ids[0], ids[1]], isArab: true });
+    await marks.set(opsStaff, { learnerId: ids[2], isArab: false });
+    const c = await tiers.count(ownerId, s.teacherId, MONTH);
+    expect(c.count).toBe(2);
+    expect(c.rateMinor).toBe(8000);
+    const slip = await slipOf(ownerId, s.teacherId);
+    expect(line(slip, 'tier_hours')[0].detail.minutes).toBe(120);
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(16000);
+    await engine.approve(ownerId, 'teacher', s.teacherId, { month: MONTH });
+    await marks.setMany(opsStaff, { teacherId: s.teacherId, learnerIds: ids, isArab: false });
+    const after = await slipOf(ownerId, s.teacherId);
+    expect(line(after, 'tier_hours')[0].amountMinor).toBe(16000);
+    expect(after.status).toBe('approved');
+  });
+});
