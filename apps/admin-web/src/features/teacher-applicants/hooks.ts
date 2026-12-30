@@ -83,18 +83,26 @@ export function useDisableAccount(id: string) {
   return useMutation({ mutationFn: () => applicantApi.disable(id), onSuccess: set })
 }
 
-export function useFormQuestions() {
-  return useQuery({ queryKey: applicantKeys.form, queryFn: applicantApi.form, staleTime: 30_000 })
+export function useFormQuestions(subject?: string) {
+  return useQuery({ queryKey: applicantKeys.form(subject), queryFn: () => applicantApi.form(subject), staleTime: 30_000 })
 }
 
-export function useFormMutations() {
+/** PD-98: the five subjects with their direct links. */
+export function useSubjectForms() {
+  return useQuery({ queryKey: applicantKeys.subjectForms, queryFn: applicantApi.subjectForms, staleTime: 30_000 })
+}
+
+export function useFormMutations(subject?: string) {
   const qc = useQueryClient()
-  const put = (r: { questions: unknown }) => qc.setQueryData(applicantKeys.form, r)
+  const put = (r: { questions: unknown }) => {
+    qc.setQueryData(applicantKeys.form(subject), r)
+    void qc.invalidateQueries({ queryKey: applicantKeys.subjectForms })
+  }
   return {
-    create: useMutation({ mutationFn: (b: QuestionBody) => applicantApi.createQuestion(b), onSuccess: put }),
+    create: useMutation({ mutationFn: (b: QuestionBody) => applicantApi.createQuestion(b, subject), onSuccess: put }),
     update: useMutation({ mutationFn: (v: { id: string; body: QuestionBody }) => applicantApi.updateQuestion(v.id, v.body), onSuccess: put }),
     remove: useMutation({ mutationFn: (id: string) => applicantApi.removeQuestion(id), onSuccess: put }),
-    reorder: useMutation({ mutationFn: (order: Array<{ id: string; step: number }>) => applicantApi.reorder(order), onSuccess: put }),
+    reorder: useMutation({ mutationFn: (order: Array<{ id: string; step: number }>) => applicantApi.reorder(order, subject), onSuccess: put }),
   }
 }
 

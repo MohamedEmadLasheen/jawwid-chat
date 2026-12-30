@@ -42,8 +42,9 @@ export function Hero({ compact, jobTitle, text }: { compact?: boolean; jobTitle?
 }
 
 /** `job` is the slug of a staff job (PD-96); without it this is the teachers' form, exactly as before. */
-export function ApplyPage({ job }: { job?: string } = {}) {
-  setDraftScope(job)
+/** `subject` (PD-98) is one of the five subjects: that subject's own form, the subject already chosen. */
+export function ApplyPage({ job, subject }: { job?: string; subject?: string } = {}) {
+  setDraftScope(job, subject)
   const [form, setForm] = useState<FormDefinition | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [answers, setAnswers] = useState<Answers>({})
@@ -73,16 +74,16 @@ export function ApplyPage({ job }: { job?: string } = {}) {
     firstLang.current = lang
     setErrors({})
     setBanner(null)
-    fetchForm(job)
-      .then((f) => setForm((prev) => (prev && !f.closed ? { ...prev, steps: f.steps, job: f.job, questions: f.questions, closedMessage: f.closedMessage } : prev)))
+    fetchForm(job, subject)
+      .then((f) => setForm((prev) => (prev && !f.closed ? { ...prev, steps: f.steps, job: f.job, subject: f.subject, questions: f.questions, closedMessage: f.closedMessage } : prev)))
       .catch(() => undefined)
-  }, [lang, job])
+  }, [lang, job, subject])
 
   // ---- load the questions; restore what this tab already holds ---------------------------------------------
   const load = useCallback(async () => {
     setLoadError(false)
     try {
-      const f = await fetchForm(job)
+      const f = await fetchForm(job, subject)
       if (f.closed) {
         setClosed(f.closedMessage || COPY.jobs.closedTitle)
         setForm(f)
@@ -96,6 +97,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
       const keys = new Set(f.questions.map((q) => q.key))
       const kept: Answers = {}
       for (const [k, a] of Object.entries(draft?.answers ?? {})) if (keys.has(k)) kept[k] = a
+      if (f.subject) kept.subject = f.subject.value // the link chose it; it only drives the questions that depend on it
       restored.current = true
       setAnswers(kept)
       setStep(Math.min(Math.max(draft?.step ?? 1, 1), f.steps.length || 1))
@@ -103,7 +105,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
     } catch {
       setLoadError(true)
     }
-  }, [job])
+  }, [job, subject])
   useEffect(() => {
     if (donePath === undefined) void load()
   }, [load, donePath])
@@ -138,7 +140,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
   // ---- the form token ---------------------------------------------------------------------------------------
   const refreshToken = useCallback(async () => {
     if (!refreshing.current) {
-      refreshing.current = fetchForm(job)
+      refreshing.current = fetchForm(job, subject)
         .then((f) => {
           tokenRef.current = f.formToken
           tokenAtRef.current = Date.now()
@@ -167,7 +169,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
     patchItem(q.key, id, { status: 'uploading', progress: 0, error: undefined })
     try {
       const grant = await withToken((token) =>
-        mintUpload({ formToken: token, job, questionKey: q.key, fileName: file.name, mimeType: mimeOf(file), byteSize: file.size }),
+        mintUpload({ formToken: token, job, subject, questionKey: q.key, fileName: file.name, mimeType: mimeOf(file), byteSize: file.size }),
       )
       await putFile(grant, file, (fraction) => {
         const p = Math.round(fraction * 100)
@@ -175,7 +177,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
         pct.current.set(id, p)
         patchItem(q.key, id, { progress: fraction })
       })
-      await withToken((token) => completeUpload(grant.uploadId, token, job))
+      await withToken((token) => completeUpload(grant.uploadId, token, job, subject))
       files.current.delete(id)
       patchItem(q.key, id, { status: 'done', progress: 1, uploadId: grant.uploadId })
     } catch (e) {
@@ -301,7 +303,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
     }
     setSubmitting(true)
     const payload = buildPayload(questions, committed)
-    const attempt = () => submitApplication({ formToken: tokenRef.current, job, website: honeypot, answers: payload })
+    const attempt = () => submitApplication({ formToken: tokenRef.current, job, subject, website: honeypot, answers: payload })
     try {
       let result
       try {
@@ -443,6 +445,7 @@ export function ApplyPage({ job }: { job?: string } = {}) {
             else goNext()
           }}
         >
+          {form.subject && <p className="ap-subject" data-testid="apply-subject">{COPY.subjectLine(form.subject.label)}</p>}
           <div className="ap-progress">
             <div className="ap-progress__top">
               <span>{COPY.progress(step, total)}</span>

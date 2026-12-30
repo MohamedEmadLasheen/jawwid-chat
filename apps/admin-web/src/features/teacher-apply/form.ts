@@ -153,7 +153,7 @@ export function formatSize(bytes: number): string {
 
 /** One saved draft per job (the teachers' form has none): a half-written designer form never leaks into another job's. */
 let jobScope = ''
-export const setDraftScope = (job: string | undefined) => { jobScope = job ? `.${job}` : '' }
+export const setDraftScope = (job: string | undefined, subject?: string) => { jobScope = job ? `.${job}` : subject ? `.subject-${subject}` : '' }
 const draftKey = () => `jawwid.apply.draft.v1${jobScope}`
 const doneKey = () => `jawwid.apply.done.v1${jobScope}`
 

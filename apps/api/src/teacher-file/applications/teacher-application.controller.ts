@@ -22,13 +22,17 @@ export class TeacherApplicationController {
 
   // the form and the saved texts (before :id so they are never read as an id)
   @SelfService() @Get('form/questions')
-  form(@ActorId() actorId: string) { return this.service.form(actorId); }
+  form(@ActorId() actorId: string, @Query('subject') subject?: string) { return this.service.form(actorId, subject); }
+
+  // PD-98: the five subjects with their direct links and the size of each subject's form
+  @SelfService() @Get('form/subjects')
+  subjectForms(@ActorId() actorId: string) { return this.service.subjectForms(actorId); }
 
   @SelfService() @Post('form/questions')
-  createQuestion(@ActorId() actorId: string, @Body() body: Record<string, unknown>) { return this.service.createQuestion(actorId, body ?? {}); }
+  createQuestion(@ActorId() actorId: string, @Body() body: Record<string, unknown>, @Query('subject') subject?: string) { return this.service.createQuestion(actorId, body ?? {}, subject); }
 
   @SelfService() @Post('form/questions/reorder')
-  reorder(@ActorId() actorId: string, @Body() body: Record<string, unknown>) { return this.service.reorder(actorId, body ?? {}); }
+  reorder(@ActorId() actorId: string, @Body() body: Record<string, unknown>, @Query('subject') subject?: string) { return this.service.reorder(actorId, body ?? {}, subject); }
 
   @SelfService() @Patch('form/questions/:questionId')
   updateQuestion(@ActorId() actorId: string, @Param('questionId') id: string, @Body() body: Record<string, unknown>) { return this.service.updateQuestion(actorId, id, body ?? {}); }

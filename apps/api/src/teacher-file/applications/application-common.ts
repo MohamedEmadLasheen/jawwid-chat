@@ -4,6 +4,7 @@ import { PrismaService } from '../../platform/prisma.service';
 import type { QuestionCondition, QuestionKind, QuestionRow } from './application-answers';
 import type { Texts } from './application-messages';
 import type { Audience } from './hiring-catalog';
+import { SUBJECTS, type Subject } from './application-stages';
 import { HIRING_RENAMES_V3, HIRING_DEPARTMENTS, HIRING_JOBS, HIRING_QUESTIONS, HIRING_TASK_SEEDS, HIRING_TEXT_SEEDS, SEED_MARKER_KEY, taskBody } from './hiring-catalog';
 
 /** PD-92 shared helpers: the organization, the form rows, the saved texts, the tracking token. */
@@ -71,7 +72,19 @@ const toRow = (r: QRaw): QuestionRow => ({
   options: r.options ?? [], required: r.required, locked: r.locked, sortOrder: r.sort_order, condition: r.condition ?? null,
 });
 
-export type FormAudience = 'teacher' | 'staff' | 'marketing' | 'manager';
+export type SubjectAudience = `teacher_${Subject}`;
+export type FormAudience = 'teacher' | 'staff' | 'marketing' | 'manager' | SubjectAudience;
+
+/** PD-98: each teaching subject has its own form rows (audience `teacher_<subject>`), copied from the general teachers' form. */
+export const subjectAudience = (s: Subject): SubjectAudience => `teacher_${s}`;
+export const SUBJECT_AUDIENCES: readonly SubjectAudience[] = SUBJECTS.map(subjectAudience);
+export const isSubjectAudience = (a: string): a is SubjectAudience => (SUBJECT_AUDIENCES as readonly string[]).includes(a);
+/** A request's subject, or null when none was given; a value that is not one of the five is a validation error. */
+export function readSubject(raw: unknown): Subject | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw === 'string' && (SUBJECTS as readonly string[]).includes(raw)) return raw as Subject;
+  throw validation('subject', 'مادة غير صحيحة');
+}
 
 /** PD-95: the audiences whose questions make up a job's form: everyone's, marketing's samples, a manager's extra questions. */
 export function audiencesForJob(job: { department_key: string; level: 'employee' | 'manager' }): FormAudience[] {
@@ -84,8 +97,9 @@ export function audiencesForJob(job: { department_key: string; level: 'employee'
 export async function loadQuestions(
   prisma: PrismaService, org: string, includeArchived = false, audiences: readonly FormAudience[] = ['teacher'],
 ): Promise<Array<QuestionRow & { archived: boolean; audience: FormAudience }>> {
-  if (audiences.includes('teacher')) await ensureDefaults(prisma, org);
-  if (audiences.some((a) => a !== 'teacher')) await ensureHiringDefaults(prisma, org);
+  if (audiences.includes('teacher') || audiences.some(isSubjectAudience)) await ensureDefaults(prisma, org);
+  if (audiences.some(isSubjectAudience)) await prisma.$executeRaw`SELECT chat.seed_teacher_subject_forms(${org}::uuid)`;
+  if (audiences.some((a) => a === 'staff' || a === 'marketing' || a === 'manager')) await ensureHiringDefaults(prisma, org);
   const list = [...audiences];
   const rows = await prisma.$queryRaw<QRaw[]>`
     SELECT id::text AS id, key, step::int AS step, kind, label_ar, help_ar, label_en, help_en, options, required, locked, sort_order,

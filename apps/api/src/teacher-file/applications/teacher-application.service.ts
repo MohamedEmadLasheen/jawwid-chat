@@ -10,9 +10,9 @@ import { TeacherOnboardingService } from '../teacher-onboarding.service';
 import { TeacherFileService } from '../teacher-file.service';
 import { applicationGate, type ApplicationAccess } from './teacher-application-gate';
 import { ApplicationMailer } from './application-mail';
-import { ACCOUNT_STAGES, INTERVIEW_STAGES, STAGES, STAGE_LABEL_AR, moveRule, movesFrom, type Stage, type Subject } from './application-stages';
+import { ACCOUNT_STAGES, INTERVIEW_STAGES, STAGES, STAGE_LABEL_AR, moveRule, movesFrom, SUBJECTS, type Stage, type Subject } from './application-stages';
 import { formatInterview, isValidTimeZone, outgoingText, renderStageMessage, whatsappLink, type Texts } from './application-messages';
-import { conflict, denied, loadQuestions, loadTexts, notFound, trackingUrl, validation } from './application-common';
+import { SUBJECT_AUDIENCES, applyBaseUrl, conflict, denied, loadQuestions, loadTexts, notFound, readSubject, subjectAudience, trackingUrl, validation } from './application-common';
 import * as formAdmin from './application-form-admin';
 import { assignMeeting, isMeetingHolder, loadEvaluation, saveEvaluation, saveMeetingNote } from './application-meeting';
 import { StaffRole } from '../../communication/contracts/vocab';
@@ -456,34 +456,62 @@ export class TeacherApplicationService {
 
   // --------------------------------------------------- the form and the texts
 
-  async form(actorId: string) {
+  /**
+   * `subject` (PD-98) picks one of the five subject forms; without it this is the general teachers' form, as before.
+   * Each subject's questions are rows of their own, so what is changed here never reaches another form.
+   */
+  async form(actorId: string, subjectRaw?: unknown) {
     const g = await this.gate(actorId);
-    return formAdmin.form(this.prisma, g.org, ['teacher']);
+    const subject = readSubject(subjectRaw);
+    const base = await formAdmin.form(this.prisma, g.org, [subject ? subjectAudience(subject) : 'teacher']);
+    // the subject question is answered by the link itself in a subject's form, so it is not an editable row there
+    return { subject, questions: subject ? base.questions.filter((q) => q.key !== 'subject') : base.questions };
   }
 
-  async createQuestion(actorId: string, body: Record<string, unknown>) {
+  /** GET form/subjects: the five subjects with their direct links and how many questions each form has. */
+  async subjectForms(actorId: string) {
     const g = await this.gate(actorId);
-    await formAdmin.createQuestion(this.prisma, g.org, 'teacher', body);
-    return this.form(actorId);
+    const base = applyBaseUrl();
+    const subjects = await Promise.all(SUBJECTS.map(async (subject) => {
+      const qs = (await loadQuestions(this.prisma, g.org, false, [subjectAudience(subject)])).filter((q) => q.key !== 'subject');
+      return { subject, path: `/apply/subjects/${subject}`, url: base ? `${base}/apply/subjects/${subject}` : null, questionCount: qs.length };
+    }));
+    return { subjects, general: { path: '/apply', url: base ? `${base}/apply` : null } };
+  }
+
+  private async subjectOfQuestion(org: string, id: string): Promise<Subject | null> {
+    const rows = await this.prisma.$queryRaw<Array<{ audience: string }>>`
+      SELECT audience FROM chat.teacher_application_question WHERE id::text = ${id} AND organization_id = ${org}::uuid`;
+    const a = rows[0]?.audience ?? '';
+    return a.startsWith('teacher_') ? readSubject(a.slice('teacher_'.length)) : null;
+  }
+
+  async createQuestion(actorId: string, body: Record<string, unknown>, subjectRaw?: unknown) {
+    const g = await this.gate(actorId);
+    const subject = readSubject(subjectRaw);
+    await formAdmin.createQuestion(this.prisma, g.org, subject ? subjectAudience(subject) : 'teacher', body);
+    return this.form(actorId, subject);
   }
 
   async updateQuestion(actorId: string, id: string, body: Record<string, unknown>) {
     const g = await this.gate(actorId);
-    await formAdmin.updateQuestion(this.prisma, g.org, ['teacher'], id, body);
-    return this.form(actorId);
+    await formAdmin.updateQuestion(this.prisma, g.org, ['teacher', ...SUBJECT_AUDIENCES], id, body);
+    return this.form(actorId, await this.subjectOfQuestion(g.org, id));
   }
 
   async removeQuestion(actorId: string, id: string) {
     const g = await this.gate(actorId);
-    await formAdmin.removeQuestion(this.prisma, g.org, ['teacher'], id);
-    return this.form(actorId);
+    const subject = await this.subjectOfQuestion(g.org, id);
+    await formAdmin.removeQuestion(this.prisma, g.org, ['teacher', ...SUBJECT_AUDIENCES], id);
+    return this.form(actorId, subject);
   }
 
-  /** { order: [{ id, step }] } in the new order, every active question. */
-  async reorder(actorId: string, body: Record<string, unknown>) {
+  /** { order: [{ id, step }] } in the new order, every active question of that one form. */
+  async reorder(actorId: string, body: Record<string, unknown>, subjectRaw?: unknown) {
     const g = await this.gate(actorId);
-    await formAdmin.reorder(this.prisma, g.org, ['teacher'], body);
-    return this.form(actorId);
+    const subject = readSubject(subjectRaw);
+    await formAdmin.reorder(this.prisma, g.org, [subject ? subjectAudience(subject) : 'teacher'], body);
+    return this.form(actorId, subject);
   }
 
   // ------------------------------------------- PD-95: the management meeting (لقاء الإدارة) and what the owner reads before it
