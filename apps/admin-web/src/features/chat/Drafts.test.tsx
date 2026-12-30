@@ -92,6 +92,32 @@ describe('the chat list', () => {
     expect(screen.getByText('🎤 تسجيل صوتي')).toBeInTheDocument()
   })
 
+  describe('order (a chat holding a draft rises, like WhatsApp)', () => {
+    const mk = (id: string, title: string, last: string, extra: Partial<ChatConversation> = {}): ChatConversation => ({ ...conv, id, title, lastActivityAt: last, ...extra })
+    const chats = [
+      mk('n1', 'Newest', '2026-12-10T10:00:00.000Z'),
+      mk('o1', 'Older with draft', '2026-12-01T10:00:00.000Z'),
+      mk('o2', 'Oldest with newer draft', '2026-11-01T10:00:00.000Z'),
+      mk('p1', 'Pinned old', '2026-10-01T10:00:00.000Z', { viewerState: { pinned: true } as ChatConversation['viewerState'] }),
+    ]
+    const titles = () => screen.getAllByText(/^(Newest|Older with draft|Oldest with newer draft|Pinned old)$/).map((e) => e.textContent)
+    const render = (m: Map<string, MessageDraft[]>) =>
+      renderWithProviders(<ConversationList conversations={chats} selectedId={null} onSelect={() => {}} draftsByChat={m} />, { staff: ADMIN })
+    it('puts pinned first, then draft chats (newest draft first), then the rest by newest message', async () => {
+      render(new Map([
+        ['o1', [draft({ conversationId: 'o1', mine: true, updatedAt: '2026-12-20T10:00:00.000Z' })]],
+        ['o2', [draft({ conversationId: 'o2', mine: true, updatedAt: '2026-12-25T10:00:00.000Z' })]],
+      ]))
+      await screen.findByText('Newest')
+      expect(titles()).toEqual(['Pinned old', 'Oldest with newer draft', 'Older with draft', 'Newest'])
+    })
+    it('returns to the normal order once there is no draft', async () => {
+      render(new Map())
+      await screen.findByText('Newest')
+      expect(titles()).toEqual(['Pinned old', 'Newest', 'Older with draft', 'Oldest with newer draft'])
+    })
+  })
+
   it('shows the ordinary last-message line when there is no draft', async () => {
     renderList([])
     await screen.findByText('Group one')

@@ -587,3 +587,16 @@ abstract final class RewardPalette {
 
   static const confetti = [gold, red, blue, green, purple, orange];
 }
+
+/// The palette the admin web uses for a label (`.cw-tone--1..8`), so a label looks the same on both.
+const labelTones = <String, Color>{
+  '1': Color(0xFFA4532F),
+  '2': Color(0xFF3B6E95),
+  '3': Color(0xFF4B7A4F),
+  '4': Color(0xFF7A5A8C),
+  '5': Color(0xFF9A5476),
+  '6': Color(0xFF2F7470),
+  '7': Color(0xFF8A6A2A),
+  '8': Color(0xFF5A619C),
+};
+

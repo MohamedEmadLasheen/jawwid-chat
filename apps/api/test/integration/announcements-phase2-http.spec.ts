@@ -148,7 +148,12 @@ afterAll(async () => {
 const AMOUNTS = ['4321.17', '4321', '87.65'];
 const noPay = (label: string, v: unknown) => {
   const text = typeof v === 'string' ? v : JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? String(x) : x));
-  for (const a of AMOUNTS) expect({ label, leaks: text.includes(a) ? a : null }).toEqual({ label, leaks: null });
+  // An amount counts as a leak only as a whole token: "4321" inside a random id or a timestamp (…-4321-…, …:43.21…)
+  // is chance, not a pay figure. The decimal forms ("4321.17", "87.65") are still matched anywhere.
+  for (const a of AMOUNTS) {
+    const hit = /^\d+$/.test(a) ? new RegExp(`(?<![0-9A-Za-z.\\-])${a}(?![0-9A-Za-z.\\-])`).exec(text) : text.includes(a) ? ([a] as RegExpExecArray) : null;
+    expect({ label, leaks: hit ? a : null }).toEqual({ label, leaks: null });
+  }
   for (const w of ['monthly_amount', 'hourly_rate', 'currency']) expect({ label, leaks: text.includes(w) ? w : null }).toEqual({ label, leaks: null });
 };
 
