@@ -1,5 +1,5 @@
 import type { Pair } from '@/features/organization/copy'
-import type { QuestionKind, Stage, SubjectKey } from './api'
+import type { QuestionKind, Stage } from './api'
 
 export { useCopy, type Pair } from '@/features/organization/copy'
 
@@ -15,12 +15,28 @@ export const STAGE_LABEL: Record<Stage, Pair> = {
   rejected: { en: 'Not accepted', ar: 'لم يتم القبول' },
 }
 
-export const SUBJECT_LABEL: Record<SubjectKey, Pair> = {
-  quran: { en: 'Quran', ar: 'القرآن الكريم' },
-  arabic: { en: 'Arabic', ar: 'اللغة العربية' },
-  math: { en: 'Math', ar: 'الرياضيات' },
-  english: { en: 'English', ar: 'اللغة الإنجليزية' },
+/** The known name of each built-in subject (the server sends the names of every subject; these cover the gap while it loads). */
+export const SUBJECT_LABEL: Record<string, Pair> = {
+  quran: { en: 'Holy Quran', ar: 'القرآن الكريم' },
+  arabic: { en: 'Arabic Language', ar: 'اللغة العربية' },
+  islamic_studies: { en: 'Islamic Studies', ar: 'التربية الإسلامية' },
+  math: { en: 'Mathematics', ar: 'الرياضيات' },
+  english: { en: 'English Language', ar: 'اللغة الإنجليزية' },
   science: { en: 'Science', ar: 'العلوم' },
+  biology: { en: 'Biology', ar: 'الأحياء' },
+  chemistry: { en: 'Chemistry', ar: 'الكيمياء' },
+  physics: { en: 'Physics', ar: 'الفيزياء' },
+  geography: { en: 'Geography', ar: 'الجغرافيا' },
+  history: { en: 'History', ar: 'التاريخ' },
+  national_education: { en: 'National Education', ar: 'التربية الوطنية' },
+}
+/** A subject's name: the one the server sent, else the built-in one, else its key. */
+export const subjectPair = (key: string, names?: Pair | null): Pair => names ?? SUBJECT_LABEL[key] ?? { en: key, ar: key }
+
+export const AUDIENCE_LABEL: Record<'arabs' | 'non_arabs' | 'both', Pair> = {
+  arabs: { en: 'Arabs', ar: 'عرب' },
+  non_arabs: { en: 'Non-Arabs', ar: 'أعاجم (غير العرب)' },
+  both: { en: 'Both', ar: 'الاثنان' },
 }
 
 export const KIND_LABEL: Record<QuestionKind, Pair> = {
@@ -32,6 +48,7 @@ export const KIND_LABEL: Record<QuestionKind, Pair> = {
   yesno: { en: 'Yes / no', ar: 'نعم / لا' },
   files: { en: 'Files or links', ar: 'ملفات أو روابط' },
   video: { en: 'Video', ar: 'فيديو' },
+  audio: { en: 'Voice recording', ar: 'تسجيل صوتي' },
 }
 
 export const STEP_LABEL: Record<number, Pair> = {
@@ -58,6 +75,12 @@ export const T = {
   all: { en: 'All', ar: 'الكل' },
   stageFilter: { en: 'Stage', ar: 'المرحلة' },
   subjectFilter: { en: 'Subject', ar: 'المادة' },
+  audienceFilter: { en: 'Arabs or non-Arabs', ar: 'عرب أو أعاجم' },
+  allAudiences: { en: 'Arabs and non-Arabs', ar: 'عرب وأعاجم' },
+  audienceArabsOpt: { en: 'Arabs (includes those who chose both)', ar: 'عرب (ويشمل من اختار الاثنين)' },
+  audienceNonArabsOpt: { en: 'Non-Arabs (includes those who chose both)', ar: 'أعاجم (ويشمل من اختار الاثنين)' },
+  audienceLabel: { en: 'Teaches', ar: 'يدرّس' },
+  audienceNone: { en: '—', ar: '—' },
   allSubjects: { en: 'All subjects', ar: 'كل المواد' },
   settings: { en: 'Form and texts', ar: 'النموذج والنصوص' },
   backToList: { en: 'New teachers', ar: 'المعلمون الجدد' },
@@ -191,6 +214,18 @@ export const T = {
   tabSubjects: { en: 'Subject links and forms', ar: 'روابط المواد ونماذجها' },
   subjectsHint: { en: 'Each subject has its own link and its own form. Editing one never changes another. The subject is already chosen when the applicant opens its link.', ar: 'لكل مادة رابط مباشر ونموذج خاص بها. تعديل نموذج مادة لا يغيّر نموذج غيرها. المادة تكون مختارة تلقائيًا لمن يفتح رابطها.' },
   copyLink: { en: 'Copy link', ar: 'نسخ الرابط' },
+  // PD-99: ready links and adding a subject
+  copyArabsLink: { en: 'Copy link: Arabs', ar: 'نسخ رابط العرب' },
+  copyNonArabsLink: { en: 'Copy link: non-Arabs', ar: 'نسخ رابط الأعاجم' },
+  arabsLinkHint: { en: 'Opens the form with "Arabs" already chosen (the applicant can change it)', ar: 'يفتح النموذج و«عرب» مختارة (ويستطيع المتقدم تغييرها)' },
+  nonArabsLinkHint: { en: 'Opens the form with "Non-Arabs" already chosen (the applicant can change it)', ar: 'يفتح النموذج و«أعاجم» مختارة (ويستطيع المتقدم تغييرها)' },
+  addSubject: { en: 'Add a subject', ar: 'إضافة مادة' },
+  addSubjectHint: { en: 'Its link and its form (a copy of the general form) are made at once. Write the known name of the subject in each language.', ar: 'يُنشأ رابطها ونموذجها (نسخة من النموذج العام) فورًا. اكتب الاسم المعروف للمادة في كل لغة.' },
+  subjectNameAr: { en: 'Arabic name', ar: 'الاسم بالعربية' },
+  subjectNameEn: { en: 'English name', ar: 'الاسم بالإنجليزية' },
+  createSubject: { en: 'Add the subject', ar: 'إضافة المادة' },
+  subjectAdded: { en: 'The subject was added. Its link is in the list.', ar: 'أُضيفت المادة. رابطها في القائمة.' },
+  subjectFailed: { en: 'Could not add the subject. Try again.', ar: 'تعذّرت إضافة المادة. حاول مرة أخرى.' },
   editForm: { en: 'Edit form', ar: 'تعديل النموذج' },
   generalForm: { en: 'General form (the applicant picks the subject)', ar: 'النموذج العام (المتقدم يختار المادة)' },
   generalFormHint: { en: 'Edit it from "Form questions"', ar: 'يُعدَّل من «أسئلة النموذج»' },
@@ -216,7 +251,7 @@ export const T = {
   optionN: { en: 'Choice {n}', ar: 'الخيار {n}' },
   addOption: { en: 'Add a choice', ar: 'إضافة خيار' },
   removeOption: { en: 'Remove the choice', ar: 'حذف الخيار' },
-  subjectOptionsFixed: { en: 'The five subjects are fixed: they match the trial lesson texts.', ar: 'المواد الخمس ثابتة لأنها مرتبطة بنصوص الحصة التجريبية.' },
+  subjectOptionsFixed: { en: 'The subjects are fixed here: add one from "Subject links and forms".', ar: 'المواد ثابتة هنا: أضف مادة من «روابط المواد ونماذجها».' },
   saveQuestion: { en: 'Save', ar: 'حفظ' },
   confirmRemove: { en: 'Remove this question from the form? Old applications keep it with their answers.', ar: 'حذف هذا السؤال من النموذج؟ الطلبات القديمة تحتفظ به مع إجاباتها.' },
   confirmRemoveBtn: { en: 'Remove the question', ar: 'حذف السؤال' },

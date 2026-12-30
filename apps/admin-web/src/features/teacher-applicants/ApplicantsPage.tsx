@@ -10,8 +10,8 @@ import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
 import { TeachersTabs } from '@/features/supervision/TeachersTabs'
 import { ApplicantSettings } from './ApplicantSettings'
-import { STAGES, SUBJECTS, type ApplicantRow, type Stage } from './api'
-import { STAGE_LABEL, STAGE_TONE, SUBJECT_LABEL, T, useCopy } from './copy'
+import { STAGES, type ApplicantRow, type Stage, type TeachingAudience } from './api'
+import { AUDIENCE_LABEL, STAGE_LABEL, STAGE_TONE, SUBJECT_LABEL, T, subjectPair, useCopy } from './copy'
 import { useApplicantAccess, useApplicants } from './hooks'
 import { formatInterviewShort } from './time'
 import './teacher-applicants.css'
@@ -24,6 +24,8 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
   const stageParam = params.get('stage') ?? ''
   const stage = (STAGES as readonly string[]).includes(stageParam) ? (stageParam as Stage) : ''
   const subject = params.get('subject') ?? ''
+  const audienceParam = params.get('audience') ?? ''
+  const audience = audienceParam === 'arabs' || audienceParam === 'non_arabs' ? audienceParam : ''
   const settings = params.get('view') === 'settings'
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
@@ -32,7 +34,7 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
     return () => clearTimeout(id)
   }, [query])
   const access = useApplicantAccess()
-  const list = useApplicants({ stage, subject, q })
+  const list = useApplicants({ stage, subject, audience, q })
 
   const set = (key: string, value: string) =>
     setParams((p) => {
@@ -80,7 +82,23 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
                     aria-label={tx(T.subjectFilter)}
                     value={subject}
                     onValueChange={(v) => set('subject', v)}
-                    options={[{ value: '', label: tx(T.allSubjects) }, ...SUBJECTS.map((s) => ({ value: s, label: tx(SUBJECT_LABEL[s]) }))]}
+                    options={[
+                      { value: '', label: tx(T.allSubjects) },
+                      ...(list.data?.subjects ?? Object.keys(SUBJECT_LABEL).map((k) => ({ key: k, nameAr: SUBJECT_LABEL[k]!.ar, nameEn: SUBJECT_LABEL[k]!.en })))
+                        .map((s) => ({ value: s.key, label: tx({ ar: s.nameAr, en: s.nameEn }) })),
+                    ]}
+                  />
+                </div>
+                <div className="tap-subject" data-testid="audience-filter">
+                  <SearchableSelect
+                    aria-label={tx(T.audienceFilter)}
+                    value={audience}
+                    onValueChange={(v) => set('audience', v)}
+                    options={[
+                      { value: '', label: tx(T.allAudiences) },
+                      { value: 'arabs', label: tx(T.audienceArabsOpt) },
+                      { value: 'non_arabs', label: tx(T.audienceNonArabsOpt) },
+                    ]}
                   />
                 </div>
               </div>
@@ -115,7 +133,7 @@ export function ApplicantsPage({ basePath }: { basePath: string }) {
 
 function ApplicantItem({ row, to, date, number }: { row: ApplicantRow; to: string; date: (iso: string) => string; number: (n: number) => string }) {
   const tx = useCopy()
-  const subjectPair = (SUBJECT_LABEL as Record<string, { en: string; ar: string }>)[row.subject]
+  const subjectNames = subjectPair(row.subject, row.subjectName)
   const showDays = row.daysInProbation !== null
   return (
     <li className="tap-item">
@@ -128,8 +146,14 @@ function ApplicantItem({ row, to, date, number }: { row: ApplicantRow; to: strin
       <dl className="tap-facts">
         <div>
           <dt>{tx(T.subject)}</dt>
-          <dd>{subjectPair ? tx(subjectPair) : row.subject}</dd>
+          <dd>{tx(subjectNames)}</dd>
         </div>
+        {row.teachingAudience && (
+          <div data-testid="row-audience">
+            <dt>{tx(T.audienceLabel)}</dt>
+            <dd>{tx(AUDIENCE_LABEL[row.teachingAudience as TeachingAudience])}</dd>
+          </div>
+        )}
         <div>
           <dt>{tx(T.expLabel)}</dt>
           <dd>{row.experienceYears === null ? tx(T.noExperience) : tx(T.experience, { n: number(row.experienceYears) })}</dd>

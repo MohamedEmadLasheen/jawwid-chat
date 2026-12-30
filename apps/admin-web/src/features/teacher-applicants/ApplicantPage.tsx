@@ -13,7 +13,7 @@ import { MessagesPanel } from './MessagesPanel'
 import { TeacherMeetingCard } from './TeacherMeetingCard'
 import { MoveDialog } from './MoveDialog'
 import type { ApplicantDetail, ApplicantMove } from './api'
-import { STAGE_LABEL, STAGE_TONE, SUBJECT_LABEL, T, useCopy } from './copy'
+import { AUDIENCE_LABEL, STAGE_LABEL, STAGE_TONE, T, subjectPair, useCopy } from './copy'
 import { useAddNote, useApplicant, useDisableAccount } from './hooks'
 import { formatInterview } from './time'
 import './teacher-applicants.css'
@@ -44,7 +44,7 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
   const [moving, setMoving] = useState<ApplicantMove | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const disable = useDisableAccount(detail.id)
-  const subjectLabel = tx(SUBJECT_LABEL[detail.subject] ?? { en: detail.subject, ar: detail.subject })
+  const subjectLabel = tx(subjectPair(detail.subject, detail.subjectName))
   const areaBase = basePath.replace(/\/applicants$/, '')
 
   const labels: Record<Section, string> = {
@@ -69,7 +69,7 @@ function ApplicantBody({ detail, basePath }: { detail: ApplicantDetail; basePath
             </Badge>
           </>
         }
-        subtitle={`${subjectLabel} · ${tx(T.appliedOn)} ${date(detail.createdAt)}`}
+        subtitle={`${subjectLabel}${detail.teachingAudience ? ` · ${tx(T.audienceLabel)}: ${tx(AUDIENCE_LABEL[detail.teachingAudience])}` : ''} · ${tx(T.appliedOn)} ${date(detail.createdAt)}`}
         tabs={
           <FilterChips<Section>
             variant="tabs"

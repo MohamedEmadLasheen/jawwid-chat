@@ -24,7 +24,7 @@ const member = makeStaff({ id: 's-1', name: 'Member One', role: 'admin' })
 const manager = makeStaff({ id: 'm-1', name: 'Manager One', role: 'manager' })
 
 const row = (o: Partial<ApplicantRow> = {}): ApplicantRow => ({
-  id: 'a-1', name: 'سارة أحمد', subject: 'quran', experienceYears: 4, hasVideo: true, stage: 'received', stageLabel: 'في انتظار المراجعة',
+  id: 'a-1', name: 'سارة أحمد', subject: 'quran', subjectName: { ar: 'القرآن الكريم', en: 'Holy Quran' }, teachingAudience: null, experienceYears: 4, hasVideo: true, stage: 'received', stageLabel: 'في انتظار المراجعة',
   interviewAt: null, interviewTimeZone: null, daysInProbation: null, inProbation: false, hasAccount: false, createdAt: '2026-12-20T10:00:00Z', ...o,
 })
 const COUNTS = { received: 2, first_interview: 1, second_interview: 0, training: 0, probation: 1, contract: 0, rejected: 0 }
@@ -35,7 +35,7 @@ const mv = (to: ApplicantMove['to'], label: string, o: Partial<ApplicantMove> = 
 
 function detail(o: Partial<ApplicantDetail> = {}): ApplicantDetail {
   return {
-    id: 'a-1', name: 'سارة أحمد', email: 'sara@example.test', whatsapp: '+201005550147', subject: 'quran', country: 'مصر', experienceYears: 4,
+    id: 'a-1', name: 'سارة أحمد', email: 'sara@example.test', whatsapp: '+201005550147', subject: 'quran', subjectName: { ar: 'القرآن الكريم', en: 'Holy Quran' }, teachingAudience: null, country: 'مصر', experienceYears: 4,
     stage: 'received', stageLabel: 'في انتظار المراجعة', stageEnteredAt: '2026-12-20T10:00:00Z', createdAt: '2026-12-20T10:00:00Z',
     interview: null, teacherId: null, hasAccount: false, disablePending: false, daysInProbation: null, rejection: null,
     answers: [
@@ -334,24 +334,57 @@ describe('the settings', () => {
   })
 })
 
-describe('the subject links and forms (PD-98)', () => {
-  const SUBJECTS = ['quran', 'arabic', 'math', 'english', 'science'].map((subject) => ({ subject, path: `/apply/subjects/${subject}`, url: `https://apply.test/apply/subjects/${subject}`, questionCount: 6 }))
+const NAMES: Record<string, [string, string]> = {
+  quran: ['القرآن الكريم', 'Holy Quran'], arabic: ['اللغة العربية', 'Arabic Language'], islamic_studies: ['التربية الإسلامية', 'Islamic Studies'], math: ['الرياضيات', 'Mathematics'],
+  english: ['اللغة الإنجليزية', 'English Language'], science: ['العلوم', 'Science'], biology: ['الأحياء', 'Biology'], chemistry: ['الكيمياء', 'Chemistry'], physics: ['الفيزياء', 'Physics'],
+  geography: ['الجغرافيا', 'Geography'], history: ['التاريخ', 'History'], national_education: ['التربية الوطنية', 'National Education'],
+}
+const AUDIENCE_SUBJECTS = ['quran', 'arabic', 'islamic_studies']
+const subjectRows = (extra: Array<[string, string, string]> = []) => [...Object.entries(NAMES).map(([subject, [ar, en]]) => [subject, ar, en, true] as const), ...extra.map(([k, ar, en]) => [k, ar, en, false] as const)]
+  .map(([subject, nameAr, nameEn, builtin]) => ({
+    subject, nameAr, nameEn, builtin, path: `/apply/subjects/${subject}`, url: `https://apply.test/apply/subjects/${subject}`, questionCount: 18,
+    audienceLinks: AUDIENCE_SUBJECTS.includes(subject)
+      ? [{ audience: 'arabs', path: `/apply/subjects/${subject}/arabs`, url: `https://apply.test/apply/subjects/${subject}/arabs` }, { audience: 'non_arabs', path: `/apply/subjects/${subject}/non-arabs`, url: `https://apply.test/apply/subjects/${subject}/non-arabs` }]
+      : [],
+  }))
+
+describe('the subject links and forms (PD-98, PD-99)', () => {
   beforeEach(() => {
-    on('GET', /\/teacher-applications\/form\/subjects$/, () => json({ subjects: SUBJECTS, general: { path: '/apply', url: 'https://apply.test/apply' } }))
+    on('GET', /\/teacher-applications\/form\/subjects$/, () => json({ subjects: subjectRows(), general: { path: '/apply', url: 'https://apply.test/apply' } }))
     on('GET', /\/teacher-applications\/form\/questions\?subject=math$/, () => json({ subject: 'math', questions: QUESTIONS.filter((x) => x.key !== 'subject') }))
   })
-  it('lists the five subjects and the general form, each with a copy-link button', async () => {
+  it('lists the twelve subjects by their known names and the general form, each with a copy-link button', async () => {
     const user = userEvent.setup()
     const write = vi.fn(async () => undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
     render('/teachers/applicants?view=settings')
     await user.click(await screen.findByRole('button', { name: 'روابط المواد ونماذجها' }))
-    for (const s of ['quran', 'arabic', 'math', 'english', 'science', 'general']) expect(await screen.findByTestId(`subject-${s}`)).toBeInTheDocument()
+    for (const s of [...Object.keys(NAMES), 'general']) expect(await screen.findByTestId(`subject-${s}`)).toBeInTheDocument()
+    for (const [k, [ar]] of Object.entries(NAMES)) expect(within(screen.getByTestId(`subject-${k}`)).getByText(ar)).toBeInTheDocument()
+    expect(screen.queryByText('بيولوجي')).toBeNull()
     await user.click(within(screen.getByTestId('subject-math')).getByRole('button', { name: /نسخ الرابط/ }))
     expect(write).toHaveBeenCalledWith('https://apply.test/apply/subjects/math')
+    await user.click(within(screen.getByTestId('subject-biology')).getByRole('button', { name: /نسخ الرابط/ }))
+    expect(write).toHaveBeenLastCalledWith('https://apply.test/apply/subjects/biology')
     await user.click(within(screen.getByTestId('subject-general')).getByRole('button', { name: /نسخ الرابط/ }))
     expect(write).toHaveBeenLastCalledWith('https://apply.test/apply')
     expect(within(screen.getByTestId('subject-general')).queryByRole('button', { name: /تعديل النموذج/ })).toBeNull()
+  })
+  it('Quran, Arabic and Islamic Studies each have two more copy buttons (Arabs, non-Arabs); the others have none', async () => {
+    const user = userEvent.setup()
+    const write = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+    render('/teachers/applicants?view=settings')
+    await user.click(await screen.findByRole('button', { name: 'روابط المواد ونماذجها' }))
+    for (const s of AUDIENCE_SUBJECTS) {
+      const row = await screen.findByTestId(`subject-${s}`)
+      await user.click(within(row).getByRole('button', { name: /نسخ رابط العرب/ }))
+      expect(write).toHaveBeenLastCalledWith(`https://apply.test/apply/subjects/${s}/arabs`)
+      await user.click(within(row).getByRole('button', { name: /نسخ رابط الأعاجم/ }))
+      expect(write).toHaveBeenLastCalledWith(`https://apply.test/apply/subjects/${s}/non-arabs`)
+    }
+    expect(within(screen.getByTestId('subject-math')).queryByRole('button', { name: /نسخ رابط/ })).toBeNull()
+    expect(within(screen.getByTestId('subject-math')).queryByText(/non-arabs/)).toBeNull()
   })
   it('edits one subject\'s form with the subject in every call, never the general one', async () => {
     const user = userEvent.setup()
@@ -364,6 +397,95 @@ describe('the subject links and forms (PD-98)', () => {
     await user.click(within(screen.getByTestId('question-age')).getByRole('button', { name: /^تحريك لأعلى/ }))
     await waitFor(() => expect(calls('POST', /reorder\?subject=math$/)).toHaveLength(1))
     expect(calls('POST', /reorder$/)).toHaveLength(0)
+  })
+  it('"إضافة مادة" asks for the Arabic and the English name and creates the subject; its link appears', async () => {
+    const user = userEvent.setup()
+    let created = false
+    on('GET', /\/teacher-applications\/form\/subjects$/, () => json({ subjects: subjectRows(created ? [['french_language', 'اللغة الفرنسية', 'French Language']] : []), general: { path: '/apply', url: 'https://apply.test/apply' } }))
+    on('POST', /\/teacher-applications\/form\/subjects$/, () => {
+      created = true
+      return json({ subjects: subjectRows([['french_language', 'اللغة الفرنسية', 'French Language']]), general: { path: '/apply', url: 'https://apply.test/apply' } }, 201)
+    })
+    render('/teachers/applicants?view=settings')
+    await user.click(await screen.findByRole('button', { name: 'روابط المواد ونماذجها' }))
+    await user.click(await screen.findByRole('button', { name: 'إضافة مادة' }))
+    const dialog = await screen.findByRole('dialog')
+    const create = within(dialog).getByRole('button', { name: 'إضافة المادة' })
+    expect(create).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('الاسم بالعربية'), 'اللغة الفرنسية')
+    expect(create).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('الاسم بالإنجليزية'), 'French Language')
+    await user.click(create)
+    await waitFor(() => expect(calls('POST', /form\/subjects$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /form\/subjects$/)[0]!)).toEqual({ nameAr: 'اللغة الفرنسية', nameEn: 'French Language' })
+    expect(await screen.findByTestId('subject-french_language')).toHaveTextContent('اللغة الفرنسية')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+  it('a refused subject (a name already used) shows the server\'s message and keeps the dialog', async () => {
+    const user = userEvent.setup()
+    on('POST', /\/teacher-applications\/form\/subjects$/, () => json({ error: { code: 'TEACHER_APPLICATION_CONFLICT', message: 'هذه المادة موجودة بالفعل' } }, 409))
+    render('/teachers/applicants?view=settings')
+    await user.click(await screen.findByRole('button', { name: 'روابط المواد ونماذجها' }))
+    await user.click(await screen.findByRole('button', { name: 'إضافة مادة' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('الاسم بالعربية'), 'الأحياء')
+    await user.type(within(dialog).getByLabelText('الاسم بالإنجليزية'), 'Biology')
+    await user.click(within(dialog).getByRole('button', { name: 'إضافة المادة' }))
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
+
+describe('Arabs or non-Arabs (PD-99)', () => {
+  it('the list shows each applicant\'s answer and filters Arabs / non-Arabs (asked of the server)', async () => {
+    const user = userEvent.setup()
+    on('GET', /\/teacher-applications(\?.*)?$/, () => json({
+      items: [row({ id: 'a-1', name: 'سارة أحمد', teachingAudience: 'arabs' }), row({ id: 'a-2', name: 'منى علي', teachingAudience: 'non_arabs' }), row({ id: 'a-3', name: 'ليلى حسن', teachingAudience: 'both' }), row({ id: 'a-4', name: 'هدى', subject: 'math', subjectName: { ar: 'الرياضيات', en: 'Mathematics' } })],
+      counts: COUNTS, total: 4, canManage: false,
+      subjects: Object.entries(NAMES).map(([key, [nameAr, nameEn]]) => ({ key, nameAr, nameEn })),
+    }))
+    render('/teachers/applicants')
+    await screen.findByText('سارة أحمد')
+    const audiences = screen.getAllByTestId('row-audience').map((e) => e.textContent)
+    expect(audiences).toEqual(['يدرّسعرب', 'يدرّسأعاجم (غير العرب)', 'يدرّسالاثنان'])
+    await chooseOption(user, screen.getByRole('combobox', { name: 'عرب أو أعاجم' }), 'arabs')
+    await waitFor(() => expect(calls('GET', /\/teacher-applications\?.*audience=arabs/).length).toBeGreaterThan(0))
+    await chooseOption(user, screen.getByRole('combobox', { name: 'عرب أو أعاجم' }), 'non_arabs')
+    await waitFor(() => expect(calls('GET', /audience=non_arabs/).length).toBeGreaterThan(0))
+  })
+  it('the subject filter lists the twelve subjects by name', async () => {
+    const user = userEvent.setup()
+    on('GET', /\/teacher-applications(\?.*)?$/, () => json({ items: [row()], counts: COUNTS, total: 1, canManage: false, subjects: Object.entries(NAMES).map(([key, [nameAr, nameEn]]) => ({ key, nameAr, nameEn })) }))
+    render('/teachers/applicants')
+    await screen.findByText('سارة أحمد')
+    await user.click(screen.getByRole('combobox', { name: 'المادة' }))
+    for (const [, [ar]] of Object.entries(NAMES)) expect(await screen.findByRole('option', { name: ar })).toBeInTheDocument()
+  })
+  it('the applicant\'s file shows the answer, the recordings and the Quran notes under their questions', async () => {
+    on('GET', /\/teacher-applications\/a-1$/, () => json(detail({
+      teachingAudience: 'both',
+      answers: [
+        { key: 'audience_pref', label: 'لمن تفضّل أن تدرّس؟', kind: 'choice', step: 2, value: 'both' },
+        { key: 'also_arabic', label: 'هل تدرّس اللغة العربية أيضًا؟', kind: 'yesno', step: 2, value: true },
+        { key: 'also_arabic_note', label: 'ملاحظة عن تدريس اللغة العربية (اختياري)', kind: 'text', step: 2, value: 'مع الأطفال الصغار فقط' },
+        { key: 'also_islamic', label: 'هل تدرّس التربية الإسلامية أيضًا؟', kind: 'yesno', step: 2, value: false },
+        { key: 'quran_voice', label: 'تسجيل صوتي لسورة هود', kind: 'audio', step: 3, value: { files: 1, links: 0 }, files: [{ fileId: 'f-9', kind: 'audio', name: 'hud.m4a', mimeType: 'audio/mp4', byteSize: 4096 }], links: [] },
+        { key: 'intro_voice_en', label: 'تسجيل صوتي بالإنجليزية', kind: 'audio', step: 3, value: { files: 1, links: 0 }, files: [{ fileId: 'f-10', kind: 'audio', name: 'intro.webm', mimeType: 'audio/webm', byteSize: 4096 }], links: [] },
+      ],
+    })))
+    on('GET', /\/teacher-applications\/a-1\/files\/f-\d+\/url$/, () => json({ url: 'https://files.test/x', mimeType: 'audio/mp4', name: 'hud.m4a', expiresInSeconds: 300 }))
+    const user = userEvent.setup()
+    render('/teachers/applicants/a-1')
+    await screen.findByTestId('answer-audience_pref')
+    expect(within(screen.getByTestId('answer-audience_pref')).getByText('الاثنان')).toBeInTheDocument()
+    expect(within(screen.getByTestId('answer-also_arabic')).getByText('نعم')).toBeInTheDocument()
+    // the note sits under its own question, not as a row of its own
+    expect(within(screen.getByTestId('answer-also_arabic')).getByTestId('answer-also_arabic_note')).toHaveTextContent('مع الأطفال الصغار فقط')
+    expect(within(screen.getByTestId('answer-also_islamic')).getByText('لا')).toBeInTheDocument()
+    expect(screen.getByText(/يدرّس: الاثنان/)).toBeInTheDocument()
+    // a recording is playable
+    await user.click(within(screen.getByTestId('answer-intro_voice_en')).getByRole('button', { name: /تشغيل|Play/ }))
+    expect(await screen.findAllByTestId('answer-audio')).toHaveLength(1)
   })
 })
 

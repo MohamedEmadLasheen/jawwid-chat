@@ -10,8 +10,11 @@ import { api } from '@/core/api/client'
 export type Stage = 'received' | 'first_interview' | 'second_interview' | 'training' | 'management_meeting' | 'probation' | 'contract' | 'rejected'
 export const STAGES: readonly Stage[] = ['received', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract', 'rejected']
 export const TRACK: readonly Stage[] = ['received', 'first_interview', 'second_interview', 'training', 'probation', 'contract']
-export type SubjectKey = 'quran' | 'arabic' | 'math' | 'english' | 'science'
-export const SUBJECTS: readonly SubjectKey[] = ['quran', 'arabic', 'math', 'english', 'science']
+/** PD-99: a subject is a key of the organization's subjects (twelve built in, staff can add more); the server sends its names. */
+export type SubjectKey = string
+export type TeachingAudience = 'arabs' | 'non_arabs' | 'both'
+export interface SubjectName { ar: string; en: string }
+export interface SubjectOption { key: string; nameAr: string; nameEn: string }
 
 export interface ApplicantAccess {
   canView: boolean
@@ -23,6 +26,9 @@ export interface ApplicantRow {
   id: string
   name: string
   subject: string
+  subjectName: SubjectName
+  /** Arabs / non-Arabs / both (Quran, Arabic, Islamic Studies); null for the others and for older applications. */
+  teachingAudience: TeachingAudience | null
   experienceYears: number | null
   hasVideo: boolean
   stage: Stage
@@ -40,6 +46,7 @@ export interface ApplicantList {
   counts: Record<string, number>
   total: number
   canManage: boolean
+  subjects: SubjectOption[]
 }
 
 export interface StoredFile {
@@ -50,7 +57,7 @@ export interface StoredFile {
   byteSize: number
 }
 
-export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video'
+export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video' | 'audio'
 
 export interface StoredAnswer {
   key: string
@@ -106,6 +113,8 @@ export interface ApplicantDetail {
   email: string
   whatsapp: string
   subject: SubjectKey
+  subjectName: SubjectName
+  teachingAudience: TeachingAudience | null
   country: string | null
   experienceYears: number | null
   stage: Stage
@@ -194,7 +203,7 @@ const base = '/teacher-applications'
 
 export const applicantKeys = {
   access: ['teacher-applications', 'access'] as const,
-  list: (stage: string, subject: string, q: string) => ['teacher-applications', 'list', stage, subject, q] as const,
+  list: (stage: string, subject: string, audience: string, q: string) => ['teacher-applications', 'list', stage, subject, audience, q] as const,
   all: ['teacher-applications'] as const,
   detail: (id: string) => ['teacher-applications', 'detail', id] as const,
   form: (subject?: string) => ['teacher-applications', 'form', subject ?? 'general'] as const,
@@ -203,15 +212,20 @@ export const applicantKeys = {
   byTeacher: (teacherId: string) => ['teacher-applications', 'by-teacher', teacherId] as const,
 }
 
-/** PD-98: one of the five subjects' own forms; without it, the general teachers' form. */
+/** PD-98: one subject's own form; without it, the general teachers' form. */
 const subjectQuery = (subject?: string) => (subject ? `?subject=${encodeURIComponent(subject)}` : '')
 
-export interface SubjectFormRow { subject: string; path: string; url: string | null; questionCount: number }
+export interface AudienceLink { audience: 'arabs' | 'non_arabs'; path: string; url: string | null }
+export interface SubjectFormRow {
+  subject: string; nameAr: string; nameEn: string; builtin: boolean; path: string; url: string | null; questionCount: number
+  /** Quran, Arabic and Islamic Studies: the same form with Arabs / non-Arabs already chosen. */
+  audienceLinks: AudienceLink[]
+}
 export interface SubjectForms { subjects: SubjectFormRow[]; general: { path: string; url: string | null } }
 
 export const applicantApi = {
   access: () => api.get<ApplicantAccess>(`${base}/access`),
-  list: (q: { stage?: string; subject?: string; q?: string }) => api.get<ApplicantList>(base, q),
+  list: (q: { stage?: string; subject?: string; audience?: string; q?: string }) => api.get<ApplicantList>(base, q),
   detail: (id: string) => api.get<ApplicantDetail>(`${base}/${id}`),
   fileUrl: (id: string, fileId: string) => api.get<{ url: string; mimeType: string; name: string | null; expiresInSeconds: number }>(`${base}/${id}/files/${fileId}/url`),
   addNote: (id: string, body: string) => api.post<ApplicantDetail>(`${base}/${id}/notes`, { body }),
@@ -225,6 +239,7 @@ export const applicantApi = {
   byTeacher: (teacherId: string) => api.get<{ id: string }>(`${base}/by-teacher/${teacherId}`),
   form: (subject?: string) => api.get<{ questions: FormQuestion[] }>(`${base}/form/questions${subjectQuery(subject)}`),
   subjectForms: () => api.get<SubjectForms>(`${base}/form/subjects`),
+  createSubject: (b: { nameAr: string; nameEn: string }) => api.post<SubjectForms>(`${base}/form/subjects`, b),
   createQuestion: (b: QuestionBody, subject?: string) => api.post<{ questions: FormQuestion[] }>(`${base}/form/questions${subjectQuery(subject)}`, b),
   updateQuestion: (id: string, b: QuestionBody) => api.patch<{ questions: FormQuestion[] }>(`${base}/form/questions/${id}`, b),
   removeQuestion: (id: string) => api.delete<{ questions: FormQuestion[] }>(`${base}/form/questions/${id}`),
