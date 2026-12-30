@@ -58,6 +58,24 @@ export class LessonGroupsController {
   }
 
   @Requires('billing.record')
+  @Post(':id/subjects')
+  addSubject(@ActorId() actorId: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.groups.addSubject(actorId, id, body ?? {});
+  }
+
+  @Requires('billing.record')
+  @Patch(':id/subjects/:subjectId')
+  updateSubject(@ActorId() actorId: string, @Param('id') id: string, @Param('subjectId') subjectId: string, @Body() body: Record<string, unknown>) {
+    return this.groups.updateSubject(actorId, id, subjectId, body ?? {});
+  }
+
+  @Requires('billing.record')
+  @Delete(':id/subjects/:subjectId')
+  removeSubject(@ActorId() actorId: string, @Param('id') id: string, @Param('subjectId') subjectId: string) {
+    return this.groups.removeSubject(actorId, id, subjectId);
+  }
+
+  @Requires('billing.record')
   @Get(':id/join-preview')
   joinPreview(@ActorId() actorId: string, @Param('id') id: string, @Query() query: { learnerId?: string; joinOn?: string; renewalOn?: string }) {
     return this.groups.joinPreviewFor(actorId, id, query ?? {});

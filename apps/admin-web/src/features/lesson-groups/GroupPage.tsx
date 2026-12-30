@@ -63,7 +63,11 @@ export function GroupBody({ group }: { group: GroupDetail }) {
         back={{ to: LESSON_GROUPS_PATH, label: tx(G.backToList) }}
         title={group.name}
         status={<Badge tone="gold">{tx(KIND_TEXT[group.kind])}</Badge>}
-        subtitle={`${group.subject} · ${group.teacher.name} · ${tx(G.supervisor)}: ${group.supervisor.name}`}
+        subtitle={
+          (group.subjects?.length ?? 1) > 1
+            ? `${group.subjects?.map((x) => x.subject).join(' · ')} · ${tx(G.supervisorsTitle)}: ${(group.supervisors ?? []).map((x) => x.name).join('، ')}`
+            : `${group.subject} · ${group.teacher.name} · ${tx(G.supervisor)}: ${group.supervisor.name}`
+        }
         actions={
           <>
             <button type="button" className="btn" onClick={() => setEditing(true)}>{tx(G.editGroup)}</button>
@@ -98,10 +102,35 @@ export function GroupBody({ group }: { group: GroupDetail }) {
             {group.kind === 'course' && group.startsOn && group.endsOn && (
               <div className="kv"><dt className="kv__k">{tx(G.courseDates)}</dt><dd className="kv__v">{dayLabel(group.startsOn, locale, { day: 'numeric', month: 'short' })} – {dayLabel(group.endsOn, locale, { day: 'numeric', month: 'short', year: 'numeric' })}{group.lessonsTotal ? ` · ${tx(G.lessonsOfTotal, { n: number(group.lessonsTotal) })}` : ''}</dd></div>
             )}
+            {(group.subjects?.length ?? 1) > 1 && (
+              <div className="kv" data-testid="lg-subjects">
+                <dt className="kv__k">{tx(G.subjectsTitle)}</dt>
+                <dd className="kv__v">
+                  {group.subjects?.map((x) => (
+                    <span key={x.id ?? 'first'} className="lg-time" data-testid="lg-subject">
+                      <strong dir="auto">{x.subject}</strong> · {x.teacher.name}{x.substitute ? ` (${tx(G.substituteOf, { name: x.substitute.name })})` : ''} ·{' '}
+                      {sortSlots(x.slots).map((t) => `${tx(WEEKDAYS.find((d) => d.iso === t.weekday)!.label)} ${minuteLabel(t.startMinute, locale)}`).join('، ')}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            )}
+            {(group.supervisors?.length ?? 1) > 1 && (
+              <div className="kv" data-testid="lg-supervisors">
+                <dt className="kv__k">{tx(G.supervisorsTitle)}</dt>
+                <dd className="kv__v">
+                  {group.supervisors?.map((x) => (
+                    <span key={x.staffId} className="lg-time" data-testid="lg-supervisor">
+                      <strong dir="auto">{x.name}</strong>{x.responsibility ? ` — ${x.responsibility}` : ''}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            )}
             <div className="kv">
               <dt className="kv__k">{tx(G.weeklyTimes)}</dt>
               <dd className="kv__v">
-                {sortSlots(group.slots).map((s, i) => (
+                {sortSlots((group.subjects ?? []).flatMap((x) => x.slots).concat(group.subjects ? [] : group.slots)).map((s, i) => (
                   <span key={i} className="lg-time">{tx(WEEKDAYS.find((d) => d.iso === s.weekday)!.label)} {minuteLabel(s.startMinute, locale)}</span>
                 ))}
               </dd>
