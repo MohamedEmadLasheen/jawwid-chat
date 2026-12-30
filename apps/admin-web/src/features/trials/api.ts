@@ -2,6 +2,7 @@ import type { TrialDayDto } from './TrialTimePicker'
 import type { TeacherReadiness } from '@/features/teacher-files/readiness'
 import { api } from '@/core/api/client'
 import type { TransferResult } from '@/features/organization/api'
+import type { SubjectInput } from '@/features/registration-subjects/model'
 
 /**
  * PD-11 T4 and the trial journey -- trial lessons, each trial's one outcome,
@@ -85,6 +86,8 @@ export interface SubscriptionFormInput {
     packagePrice: number
     lessonPrice: number
     schedule: ScheduleSlot[]
+    /** PD-97: more subjects registered with the student (each: its own teacher, package, price, times). */
+    subjects?: SubjectInput[]
   }>
   payment: { currency: string; method: PaymentMethod }
 }
@@ -113,6 +116,15 @@ export interface NewStudentDto {
     packagePrice: number
     lessonPrice: number
     schedule: ScheduleSlot[]
+    /** PD-97: absent for a student with one subject. */
+    subjects?: Array<{
+      course: string
+      teacher: { id: string; name: string }
+      supervisorId: string | null
+      lessons: number | null
+      packagePrice: number
+      schedule: ScheduleSlot[]
+    }>
   }>
   payment: { currency: string; method: PaymentMethod }
   /** PD-16: null until the Operations manager assigns the student. */
@@ -146,6 +158,32 @@ export interface SignupAttempts {
   locked: boolean
 }
 
+export interface RegistrationPaymentLine {
+  subjectId: string | null
+  courseName: string | null
+  requestId: string
+  priceMinor: number
+  amountMinor: number
+  paidMinor: number
+  owedMinor: number
+  paymentId: string | null
+}
+
+export interface RegistrationPaymentView {
+  learnerId: string
+  lines: Array<{ subjectId: string | null; courseName: string | null; requestId: string; lessons: number | null; currency: string; priceMinor: number; paidMinor: number; owedMinor: number }>
+}
+
+export interface RegistrationPaymentBody {
+  method: 'bank_transfer'
+  paidOn: string
+  reference?: string
+  currency: string
+  totalMinor: number
+  lines: Array<{ subjectId: string | null; priceMinor: number; lessons?: number }>
+  allocations?: Array<{ subjectId: string | null; amountMinor: number }>
+}
+
 export interface AssignResult {
   familyId: string
   learnerIds: string[]
@@ -153,6 +191,8 @@ export interface AssignResult {
   /** PD-42 PR-3: added to the family the parent is already in (a trial sibling). */
   attached?: boolean
   group?: 'joined' | 'none' | 'not_joined'
+  /** PD-97: the extra subjects created with the students (absent when none). */
+  subjects?: Array<{ learnerId: string; subjectId: string; courseName: string; teacherId: string; conversationId: string | null; lessons: number | null; packagePrice: number }>
 }
 
 /** What the "+ -> Trial" card needs in one trial group. */
@@ -208,7 +248,12 @@ export const trialsApi = {
   /** New families and students per period, per month and per supervisor, within what the viewer may see. */
   newStudentStats: (query: NewStudentStatsQuery) => api.get<NewStudentStatsDto>('/trials/new-students/stats', { ...query }),
   /** PD-16: the Operations manager assigns the supervisor; Chat creates the family. */
-  assignNewStudent: (trialId: string, body: { supervisorId?: string; email?: string; familyId?: string }) =>
+  /** PD-97: the student's packages with what each costs and has paid; and one payment split across them. */
+  registrationPayment: (learnerId: string) => api.get<RegistrationPaymentView>(`/learners/${id(learnerId)}/registration-payment`),
+  recordRegistrationPayment: (learnerId: string, body: RegistrationPaymentBody) =>
+    api.post<{ learnerId: string; totalMinor: number; lines: RegistrationPaymentLine[] }>(`/learners/${id(learnerId)}/registration-payment`, body),
+  learnerSubjects: (learnerId: string) => api.get<Array<{ id: string | null; isPrimary: boolean; course: { id: string; name: string } | null }>>(`/learners/${id(learnerId)}/subjects`),
+  assignNewStudent: (trialId: string, body: { supervisorId?: string; email?: string; familyId?: string; subjectSupervisors?: Array<{ child: number; subject: number; supervisorId: string }> }) =>
     api.post<AssignResult>(`/trials/new-students/${id(trialId)}/assign`, body),
   /** PD-24: the Operations manager changes the supervisor; the children, their group and records move. */
   changeNewStudentSupervisor: (trialId: string, body: { supervisorId: string; reason: string }) =>

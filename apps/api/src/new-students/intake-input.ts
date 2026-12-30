@@ -5,6 +5,7 @@ import { PAYMENT_METHODS, type ScheduleSlot } from './new-students.service';
 import { normaliseEmailForKey } from './contact-key';
 import { parseLocation, type LocationValue } from '../geo/location';
 import { parseOccasionDates } from '../occasions/occasion-dates';
+import { parseRegistrationSubjects, registrationClash, type RegistrationSubject } from '../student-subjects/registration-subjects';
 
 /**
  * PD-42: what a supervisor types to enter a family by hand, validated. Jawwid
@@ -42,6 +43,8 @@ export interface IntakeChild {
   schedule: ScheduleSlot[];
   durationMinutes: number;
   carriedOver: CarriedOverInput | null;
+  /** PD-97: more subjects registered with the child in the same save (each: teacher, course, lessons, supervisor, weekly times). */
+  subjects: RegistrationSubject[];
 }
 
 export interface IntakeParent {
@@ -198,11 +201,15 @@ function child(raw: unknown, i: number): IntakeChild {
   if (schedule.length > 0 && !teacherId) throw invalid(`${at('schedule')}: weekly times need the child's teacher`);
   if (c.isArab !== undefined && c.isArab !== null && typeof c.isArab !== 'boolean') throw invalid(`${at('isArab')}: true (Arab), false (non-Arab) or empty`);
   const isArab = typeof c.isArab === 'boolean' ? c.isArab : null;
+  const course = text(c.course, at('course'), 120, false);
   const durationMinutes = c.durationMinutes === undefined || c.durationMinutes === null || c.durationMinutes === '' ? 30 : whole(c.durationMinutes, at('durationMinutes'), 15, 240);
+  const subjects = parseRegistrationSubjects(c.subjects, at('subjects'), invalid);
+  const clash = subjects.length > 0 ? registrationClash({ course, schedule }, subjects, durationMinutes) : null;
+  if (clash) throw invalid(`${at('subjects')}: ${clash}`);
   return {
     name: text(c.name, at('name'), 120, true) as string,
     teacherId,
-    course: text(c.course, at('course'), 120, false),
+    course,
     age,
     birthDate,
     joinedOn: parseOccasionDates({ joinedOn: c.joinedOn ?? null }).joinedOn ?? null,
@@ -210,6 +217,7 @@ function child(raw: unknown, i: number): IntakeChild {
     schedule,
     durationMinutes,
     carriedOver: c.carriedOver === undefined || c.carriedOver === null ? null : parseCarriedOver(c.carriedOver, at('carriedOver')),
+    subjects,
   };
 }
 

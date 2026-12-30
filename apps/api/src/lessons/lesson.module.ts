@@ -34,6 +34,7 @@ import { LessonReasonService } from './lesson-reason.service';
 import { LessonPanelService } from './lesson-panel.service';
 import { NewStudentEnrolmentService } from '../new-students/enrolment.service';
 import { FamilyIntakeService } from '../new-students/intake.service';
+import { RegistrationSubjectsService } from '../student-subjects/registration-subjects.service';
 import { SignupCodeIssuer } from '../new-students/signup-code-issuer';
 import { FIRST_LOGIN_MAILER, selectMailSender } from '../account-recovery/recovery-delivery';
 import { FamilyIntakeController } from '../new-students/intake.controller';
@@ -70,6 +71,7 @@ import { ReportDigestService } from './report-digest.service';
     NewStudentEnrolmentService,
     // PD-42: entering families by hand (the intake from Jawwid Core), beside PD-16.
     FamilyIntakeService,
+    RegistrationSubjectsService, // PD-97: extra subjects registered with a new student (used by Assign and the intake)
     SignupCodeIssuer,
     { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() },
     // PD-29: a report's practice and memorization marks, written in the

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { useSession } from '@/core/auth/SessionProvider'
@@ -416,7 +416,8 @@ function FamilyRecord({
               </thead>
               <tbody>
                 {s.children.map((c, i) => (
-                  <tr key={i}>
+                  <Fragment key={i}>
+                  <tr>
                     <th scope="row" className="ns-c-name"><bdi>{c.name}</bdi></th>
                     <td className="ns-num ns-c-age" data-unit={yearsWord(c.age, locale)}>{number(c.age)}</td>
                     <td className="ns-c-course"><bdi>{c.course}</bdi></td>
@@ -434,6 +435,27 @@ function FamilyRecord({
                       </ul>
                     </td>
                   </tr>
+                  {(c.subjects ?? []).map((x, k) => (
+                    <tr key={`s${k}`} className="ns-subject-row" data-testid={`ns-subject-${i}-${k}`}>
+                      <th scope="row" className="ns-c-name"><span aria-hidden="true">↳ </span><bdi>{c.name}</bdi></th>
+                      <td className="ns-num ns-c-age" />
+                      <td className="ns-c-course"><bdi>{x.course}</bdi></td>
+                      <td className="ns-c-teacher"><bdi>{x.teacher.name}</bdi></td>
+                      <td className="ns-num ns-c-price" data-label={tx(TR.packagePrice)}>{money(x.packagePrice)}</td>
+                      <td className="ns-num ns-c-price" data-label={tx(TR.lessonPrice)}>{x.lessons ? money(x.packagePrice / x.lessons) : '—'}</td>
+                      <td className="ns-c-slots">
+                        <ul className="ns-slots">
+                          {x.schedule.map((y) => (
+                            <li key={`${y.weekday}@${y.time}`} className="ns-slot">
+                              <span>{tx(WEEKDAY[y.weekday] ?? { en: String(y.weekday), ar: String(y.weekday) })}</span>
+                              <span className="ns-slot__time">{formatClock(y.time, locale)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
