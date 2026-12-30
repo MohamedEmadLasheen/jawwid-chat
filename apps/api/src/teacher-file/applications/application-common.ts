@@ -4,7 +4,7 @@ import { PrismaService } from '../../platform/prisma.service';
 import type { QuestionCondition, QuestionKind, QuestionRow } from './application-answers';
 import type { Texts } from './application-messages';
 import type { Audience } from './hiring-catalog';
-import { HIRING_DEPARTMENTS, HIRING_JOBS, HIRING_QUESTIONS, HIRING_TASK_SEEDS, HIRING_TEXT_SEEDS, SEED_MARKER_KEY, taskBody } from './hiring-catalog';
+import { HIRING_RENAMES_V3, HIRING_DEPARTMENTS, HIRING_JOBS, HIRING_QUESTIONS, HIRING_TASK_SEEDS, HIRING_TEXT_SEEDS, SEED_MARKER_KEY, taskBody } from './hiring-catalog';
 
 /** PD-92 shared helpers: the organization, the form rows, the saved texts, the tracking token. */
 
@@ -62,12 +62,12 @@ export async function ensureDefaults(prisma: PrismaService, org: string): Promis
 }
 
 interface QRaw {
-  id: string; key: string; step: number; kind: QuestionKind; label_ar: string; help_ar: string | null;
+  id: string; key: string; step: number; kind: QuestionKind; label_ar: string; help_ar: string | null; label_en: string | null; help_en: string | null;
   options: Array<{ value: string; label: string }>; required: boolean; locked: boolean; sort_order: number; archived: boolean;
   audience: Audience; condition: QuestionCondition | null;
 }
 const toRow = (r: QRaw): QuestionRow => ({
-  id: r.id, key: r.key, step: r.step, kind: r.kind, labelAr: r.label_ar, helpAr: r.help_ar,
+  id: r.id, key: r.key, step: r.step, kind: r.kind, labelAr: r.label_ar, helpAr: r.help_ar, labelEn: r.label_en, helpEn: r.help_en,
   options: r.options ?? [], required: r.required, locked: r.locked, sortOrder: r.sort_order, condition: r.condition ?? null,
 });
 
@@ -88,7 +88,7 @@ export async function loadQuestions(
   if (audiences.some((a) => a !== 'teacher')) await ensureHiringDefaults(prisma, org);
   const list = [...audiences];
   const rows = await prisma.$queryRaw<QRaw[]>`
-    SELECT id::text AS id, key, step::int AS step, kind, label_ar, help_ar, options, required, locked, sort_order,
+    SELECT id::text AS id, key, step::int AS step, kind, label_ar, help_ar, label_en, help_en, options, required, locked, sort_order,
            (archived_at IS NOT NULL) AS archived, audience, condition
       FROM chat.teacher_application_question
      WHERE organization_id = ${org}::uuid AND audience = ANY(${list}::text[]) AND (${includeArchived} OR archived_at IS NULL)
@@ -146,17 +146,30 @@ export async function ensureHiringDefaults(prisma: PrismaService, org: string): 
       if (body === null) continue;
       await tx.$executeRaw`INSERT INTO chat.teacher_application_text (organization_id, key, body_ar) VALUES (${org}::uuid, ${key}, ${body}) ON CONFLICT (organization_id, key) DO NOTHING`;
     }
+    // v3 renames: only a row that still has its old seed name.
+    for (const r of HIRING_RENAMES_V3.jobs) {
+      await tx.$executeRaw`UPDATE chat.hiring_job SET title_ar = ${r.to} WHERE organization_id = ${org}::uuid AND slug = ${r.slug} AND title_ar = ${r.from}`;
+    }
+    for (const r of HIRING_RENAMES_V3.departments) {
+      await tx.$executeRaw`UPDATE chat.hiring_department SET label_ar = ${r.to} WHERE organization_id = ${org}::uuid AND key = ${r.key} AND label_ar = ${r.from}`;
+    }
+    for (const r of HIRING_RENAMES_V3.questions) {
+      await tx.$executeRaw`UPDATE chat.teacher_application_question SET help_ar = ${r.to} WHERE organization_id = ${org}::uuid AND audience <> 'teacher' AND key = ${r.key} AND help_ar = ${r.from}`;
+    }
+    for (const r of HIRING_RENAMES_V3.texts) {
+      await tx.$executeRaw`UPDATE chat.teacher_application_text SET body_ar = ${r.to} WHERE organization_id = ${org}::uuid AND key = ${r.key} AND body_ar = ${r.from}`;
+    }
     await tx.$executeRaw`INSERT INTO chat.teacher_application_text (organization_id, key, body_ar) VALUES (${org}::uuid, ${SEED_MARKER_KEY}, 'seeded') ON CONFLICT (organization_id, key) DO NOTHING`;
   });
 }
 
 export interface JobRow {
-  id: string; slug: string; department_key: string; department_label: string; level: 'employee' | 'manager'; title_ar: string; is_open: boolean; sort_order: number;
+  id: string; slug: string; department_key: string; department_label: string; level: 'employee' | 'manager'; title_ar: string; title_en: string | null; department_label_en: string | null; is_open: boolean; sort_order: number;
 }
 export async function loadJobs(prisma: PrismaService, org: string): Promise<JobRow[]> {
   await ensureHiringDefaults(prisma, org);
   return prisma.$queryRaw<JobRow[]>`
-    SELECT j.id::text AS id, j.slug, j.department_key, d.label_ar AS department_label, j.level, j.title_ar, j.is_open, j.sort_order
+    SELECT j.id::text AS id, j.slug, j.department_key, d.label_ar AS department_label, d.label_en AS department_label_en, j.level, j.title_ar, j.title_en, j.is_open, j.sort_order
       FROM chat.hiring_job j JOIN chat.hiring_department d ON d.organization_id = j.organization_id AND d.key = j.department_key
      WHERE j.organization_id = ${org}::uuid ORDER BY d.sort_order, j.level, j.sort_order`;
 }

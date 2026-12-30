@@ -600,4 +600,14 @@ describe('6. review of #202', () => {
     const row = await g.prisma.family.findUniqueOrThrow({ where: { id: r.familyId } });
     expect({ c: row.countryCode, s: row.subdivisionCode, by: row.locationUpdatedBy }).toEqual({ c: 'EG', s: 'EG-C', by: salesA });
   });
+  it('the Arab / non-Arab choice on the form is the student\'s one Arab mark: written with the student, logged, left empty when not chosen', async () => {
+    const f = form({ children: [{ name: 'c_arab', isArab: true }, { name: 'c_non', isArab: false }, { name: 'c_none' }] });
+    const r = await intake.enter(s.ownerId, f);
+    const marks = await g.prisma.$queryRawUnsafe<{ name: string; is_arab: boolean; set_by: string }[]>(
+      `select l.name, m.is_arab, m.set_by::text from chat.learner_arab_mark m join chat.learner l on l.id = m.learner_id where l.family_id = $1::uuid order by l.name`, r.familyId);
+    expect(marks).toEqual([{ name: 'c_arab', is_arab: true, set_by: s.ownerId }, { name: 'c_non', is_arab: false, set_by: s.ownerId }]);
+    const log = await g.prisma.$queryRawUnsafe<{ n: number }[]>(`select count(*)::int as n from chat.payroll_event where action = 'arab_mark_set' and detail->>'learnerId' = any($1::text[])`, r.learnerIds);
+    expect(log[0].n).toBe(2);
+    expect(await code(intake.enter(s.ownerId, form({ children: [{ name: 'bad', isArab: 'arab' }] })))).toBe(CommErrorCode.INTAKE_INVALID);
+  });
 });

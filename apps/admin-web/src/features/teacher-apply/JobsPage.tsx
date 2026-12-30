@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { COPY } from './copy'
 import { fetchJobs, type JobSummary } from './api'
 import { Hero } from './ApplyPage'
+import { useApplyLang } from './lang'
 
 /** PD-96: the public jobs page. Open jobs only; each one links to its own form at /apply/jobs/<slug>. */
 export function JobsPage() {
   const [jobs, setJobs] = useState<JobSummary[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const lang = useApplyLang()
   const load = useCallback(async () => {
     setFailed(false)
     try {
@@ -15,7 +17,7 @@ export function JobsPage() {
     } catch {
       setFailed(true)
     }
-  }, [])
+  }, [lang])
   useEffect(() => {
     void load()
   }, [load])
@@ -25,7 +27,7 @@ export function JobsPage() {
     return () => {
       document.title = t
     }
-  }, [])
+  }, [lang])
 
   // Group by department so a long list stays easy to scan on a phone.
   const groups = new Map<string, { label: string; jobs: JobSummary[] }>()

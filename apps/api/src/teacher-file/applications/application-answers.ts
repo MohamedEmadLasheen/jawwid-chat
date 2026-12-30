@@ -5,6 +5,12 @@ import { SUBJECTS, type Subject } from './application-stages';
  * the application. The record carries each question's label and kind, so editing or removing a question later never
  * changes an old application. Pure: no database.
  */
+/** Questions that need more than zero: years with Gulf students are at least one (owner, 2026-12-29). */
+export const MIN_NUMBER: Record<string, number> = { gulf_experience_years: 1 };
+export const MIN_NUMBER_MESSAGE: Record<string, string> = {
+  gulf_experience_years: 'نشترط خبرة سنة واحدة على الأقل مع الطلاب الخليجيين',
+};
+
 export const QUESTION_KINDS = ['text', 'textarea', 'number', 'choice', 'multichoice', 'yesno', 'files', 'video', 'audio'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
@@ -15,6 +21,8 @@ export interface QuestionRow {
   kind: QuestionKind;
   labelAr: string;
   helpAr: string | null;
+  labelEn?: string | null;
+  helpEn?: string | null;
   options: Array<{ value: string; label: string }>;
   required: boolean;
   locked: boolean;
@@ -132,6 +140,7 @@ export function buildAnswers(
         case 'number': {
           const n = typeof raw === 'number' ? raw : Number(String(raw).trim());
           if (!Number.isFinite(n) || n < 0 || n > 1000) throw new AnswerError(q.key, 'اكتب رقمًا صحيحًا');
+          if (n < (MIN_NUMBER[q.key] ?? 0)) throw new AnswerError(q.key, MIN_NUMBER_MESSAGE[q.key]);
           entry.value = n;
           break;
         }

@@ -5,7 +5,6 @@ import { FilterChips } from '@/shared/components/FilterChips'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { SearchField } from '@/shared/components/SearchField'
 import { EmptyState, QueryBoundary } from '@/shared/components/States'
-import { TeachersTabs } from '@/features/supervision/TeachersTabs'
 import { formatInterviewShort } from '@/features/teacher-applicants/time'
 import { H_STAGES, H_STAGE_LABEL, type HStage, type HiringRow } from './api'
 import { useHiringAccess, useHiringList, useJobs } from './hooks'
@@ -13,7 +12,7 @@ import { HiringSettings } from './HiringSettings'
 import './hiring.css'
 
 const TONE: Record<HStage, 'info' | 'waiting' | 'ok' | 'danger' | 'gold' | 'warn'> = {
-  received: 'waiting', first_interview: 'info', second_interview: 'info', training: 'warn', management_meeting: 'gold', probation: 'gold', contract: 'ok', rejected: 'danger',
+  received: 'waiting', practical_task: 'info', first_interview: 'info', second_interview: 'info', training: 'warn', management_meeting: 'gold', probation: 'gold', contract: 'ok', rejected: 'danger',
 }
 
 /** `basePath` is `/teachers/hiring` (the Teachers area) or `/admin/teachers/hiring` (the super admin's home). */
@@ -39,13 +38,12 @@ export function HiringPage({ basePath }: { basePath: string }) {
       else n.delete(key)
       return n
     }, { replace: true })
-  const tabsBase = basePath.replace(/\/hiring$/, '')
 
   if (access.data && !access.data.canView) {
     return (
       <div className="page">
         <div className="page__inner">
-          <PageHeader title="وظائف جَوِّد" tabs={<TeachersTabs basePath={tabsBase} />} />
+          <PageHeader title="الموظفين الجدد" />
           <EmptyState title="هذه الصفحة للمالك ولمديري الأقسام" hint="لا تملك صلاحية فتح طلبات التوظيف." icon="lock" />
         </div>
       </div>
@@ -56,7 +54,7 @@ export function HiringPage({ basePath }: { basePath: string }) {
     <div className="page hr-page">
       <div className="page__inner">
         <PageHeader
-          title="وظائف جَوِّد"
+          title="الموظفين الجدد"
           subtitle="طلبات التوظيف: كل متقدم ومرحلته"
           actions={
             access.data?.canManage || view === 'settings' ? (
@@ -65,7 +63,7 @@ export function HiringPage({ basePath }: { basePath: string }) {
               </button>
             ) : undefined
           }
-          tabs={<TeachersTabs basePath={tabsBase} />}
+         
         />
         {view === 'settings' ? (
           <HiringSettings canManage={access.data?.canManage === true} />

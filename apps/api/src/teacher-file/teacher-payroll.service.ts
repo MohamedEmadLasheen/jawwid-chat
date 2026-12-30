@@ -572,8 +572,9 @@ export class TeacherPayrollService {
         LEFT JOIN chat.trial_prospect tp ON tp.id = l.prospect_id
         LEFT JOIN LATERAL (SELECT p.hourly_rate, p.currency FROM chat.lesson_group_pay p
                             WHERE p.group_id = coalesce(l.group_id, tp.lesson_group_id)
+                              AND (p.teacher_id IS NULL OR p.teacher_id = l.teacher_id)
                               AND p.effective_from <= (l.starts_at AT TIME ZONE ${ACADEMY_ZONE})::date
-                            ORDER BY p.effective_from DESC, p.created_at DESC LIMIT 1) gp ON true
+                            ORDER BY (p.teacher_id IS NOT NULL) DESC, p.effective_from DESC, p.created_at DESC LIMIT 1) gp ON true
        WHERE l.teacher_id = ${teacherId}::uuid
          AND coalesce(l.group_id, tp.lesson_group_id) IS NOT NULL
          AND l.starts_at >= (${monthDate(from)}::date - interval '1 day')

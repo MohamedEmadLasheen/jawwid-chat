@@ -164,6 +164,8 @@ export interface FormQuestion {
   kind: QuestionKind
   labelAr: string
   helpAr: string | null
+  labelEn?: string | null
+  helpEn?: string | null
   options: QuestionOption[]
   required: boolean
   locked: boolean
@@ -175,6 +177,8 @@ export interface QuestionBody {
   step: number
   label: string
   help?: string | null
+  labelEn?: string | null
+  helpEn?: string | null
   required: boolean
   options?: Array<{ value: string; label: string }>
 }

@@ -200,7 +200,7 @@ export class CalendarService {
            AND (NOT ${supervisor}::boolean
                 OR m.teacher_id = ANY (${named}::uuid[])
                 OR m.learner_id = ANY (${own}::uuid[])
-                OR m.group_supervisor_id = ${scope.staffId}::uuid)`;
+                OR ${scope.staffId}::uuid = ANY (m.group_supervisor_ids))`;
       tiles.push(
         dashboardTile('lessons.today_upcoming', r?.upcoming ?? 0),
         dashboardTile('lessons.today_unreported', r?.unreported ?? 0, r?.unreported_oldest ?? null),
@@ -336,7 +336,7 @@ export class CalendarService {
       kind: string; st: string; outcome: string | null; payment_hold: boolean; starts_at: string; ends_at: string;
       moved_from: string | null; matches: boolean; color_key: string | null; within_hours: boolean;
       pause_id: string | null; pause_active: boolean | null; pause_return_on: string | null; pause_note: string | null; returning: boolean;
-      group_id: string | null; group_name: string | null; group_supervisor_id: string | null; student_count: number | null; student_clash: boolean | null;
+      group_id: string | null; group_name: string | null; group_supervisor_id: string | null; group_supervisor_ids: string[] | null; student_count: number | null; student_clash: boolean | null;
     };
     // Owner, 2026-12-15: the pause note, 'returning' and the supervisor colors show to every viewer of the calendar.
     const mayEdit = await this.lessons.timesEditor(actor);
@@ -360,7 +360,7 @@ export class CalendarService {
                   to_char(sp.return_on, 'YYYY-MM-DD') AS pause_return_on, sp.note AS pause_note,
                   (rt.yes IS TRUE) AS returning,
                   -- PD-94: a group lesson's students are counted once, and a student with another live lesson at the same time is flagged.
-                  m.group_id::text AS group_id, m.group_name, m.group_supervisor_id::text AS group_supervisor_id,
+                  m.group_id::text AS group_id, m.group_name, m.group_supervisor_id::text AS group_supervisor_id, m.group_supervisor_ids::text[] AS group_supervisor_ids,
                   CASE WHEN m.group_id IS NOT NULL THEN (SELECT count(*) FROM chat.lesson_group_members_at(m.group_id, m.starts_at))::int END AS student_count,
                   CASE WHEN m.group_id IS NOT NULL THEN (m.outcome IS NULL AND EXISTS (SELECT 1 FROM chat.lesson_group_clashes(m.group_id, m.starts_at, m.ends_at))) END AS student_clash
              FROM m
@@ -403,8 +403,8 @@ export class CalendarService {
       lessons: lessons.map((l) => {
         const named =
           scope.kind !== 'supervisor' || scope.namedTeachers.has(l.teacher_id) || (l.learner_id !== null && scope.ownLearners.has(l.learner_id))
-          // PD-94: the group's one supervisor sees the group as theirs.
-          || (l.group_id !== null && l.group_supervisor_id === scope.staffId);
+          // PD-94: every supervisor of the group sees the group as theirs.
+          || (l.group_id !== null && (l.group_supervisor_ids ?? [l.group_supervisor_id]).includes(scope.staffId));
         const shift = categoryOf.get(l.teacher_id) === 'full_shift' || categoryOf.get(l.teacher_id) === 'part_shift';
         if (l.group_id !== null) return this.groupBlock(l, named, mayEdit, shift);
         return {
@@ -825,10 +825,11 @@ export class CalendarService {
                l.starts_at, l.ends_at, l.moved_from, chat.calendar_status(l.kind, l.outcome) AS st, ls.supervisor_id,
                -- PD-94: a group lesson is ONE row with no single learner; its supervisor is the group's one (never a colour).
                l.group_id, lg.name AS group_name, lg.supervisor_id AS group_supervisor_id,
+               CASE WHEN l.group_id IS NOT NULL THEN chat.lesson_group_supervisor_ids(l.group_id) END AS group_supervisor_ids,
                (chat.calendar_status(l.kind, l.outcome) = ANY (${statuses}::text[])
                 AND (${f.supervisorIds}::uuid[] IS NULL AND NOT ${f.withoutSupervisor}::boolean
                      OR ls.supervisor_id = ANY (coalesce(${f.supervisorIds}::uuid[], '{}'))
-                     OR (l.group_id IS NOT NULL AND lg.supervisor_id = ANY (coalesce(${f.supervisorIds}::uuid[], '{}')))
+                     OR (l.group_id IS NOT NULL AND chat.lesson_group_supervisor_ids(l.group_id) && coalesce(${f.supervisorIds}::uuid[], '{}'))
                      OR (${f.withoutSupervisor}::boolean AND l.learner_id IS NOT NULL AND ls.supervisor_id IS NULL))
                 AND (${f.learnerIds}::uuid[] IS NULL OR l.learner_id = ANY (${f.learnerIds}::uuid[])
                      OR (l.group_id IS NOT NULL AND EXISTS (
