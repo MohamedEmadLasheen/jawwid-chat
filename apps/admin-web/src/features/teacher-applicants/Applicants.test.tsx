@@ -293,10 +293,23 @@ describe('the applicant page', () => {
 describe('the settings', () => {
   beforeEach(() => {
     on('GET', /\/teacher-applications\/form\/questions$/, () => json({ questions: QUESTIONS }))
+    on('GET', /\/teacher-applications\/form\/subjects$/, () => json({ subjects: subjectRows(), general: { path: '/apply', url: 'https://apply.test/apply' } }))
+  })
+  // the general form is edited from its card on «روابط المواد ونماذجها» (the first and only form tab)
+  const openGeneralForm = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(within(await screen.findByTestId('subject-general')).getByRole('button', { name: /تعديل النموذج/ }))
+  }
+  it('has no «أسئلة النموذج» tab; the subject links are the first tab and open by default', async () => {
+    render('/teachers/applicants?view=settings')
+    expect(await screen.findByTestId('subject-general')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'أسئلة النموذج' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'روابط المواد ونماذجها' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'نصوص الرسائل' })).toBeInTheDocument()
   })
   it('locks the four essential questions: no remove button, kind and required fixed', async () => {
     const user = userEvent.setup()
     render('/teachers/applicants?view=settings')
+    await openGeneralForm(user)
     const name = await screen.findByTestId('question-name')
     expect(within(name).queryByRole('button', { name: /^حذف/ })).not.toBeInTheDocument()
     expect(within(screen.getByTestId('question-subject')).queryByRole('button', { name: /^حذف/ })).not.toBeInTheDocument()
@@ -310,6 +323,7 @@ describe('the settings', () => {
     const user = userEvent.setup()
     on('POST', /\/form\/questions\/reorder$/, () => json({ questions: QUESTIONS }))
     render('/teachers/applicants?view=settings')
+    await openGeneralForm(user)
     await screen.findByTestId('question-age')
     await user.click(within(screen.getByTestId('question-age')).getByRole('button', { name: /^تحريك لأعلى/ }))
     await waitFor(() => expect(calls('POST', /reorder$/)).toHaveLength(1))
@@ -320,6 +334,7 @@ describe('the settings', () => {
     on('DELETE', /\/form\/questions\/q-3$/, () => json({ questions: QUESTIONS.filter((q) => q.id !== 'q-3') }))
     on('PUT', /\/form\/texts\/stage\.received$/, () => json({ texts: TEXTS }))
     render('/teachers/applicants?view=settings')
+    await openGeneralForm(user)
     await user.click(within(await screen.findByTestId('question-age')).getByRole('button', { name: /^حذف/ }))
     await user.click(await screen.findByRole('button', { name: 'حذف السؤال' }))
     await waitFor(() => expect(calls('DELETE', /q-3$/)).toHaveLength(1))
@@ -368,7 +383,7 @@ describe('the subject links and forms (PD-98, PD-99)', () => {
     expect(write).toHaveBeenLastCalledWith('https://apply.test/apply/subjects/biology')
     await user.click(within(screen.getByTestId('subject-general')).getByRole('button', { name: /نسخ الرابط/ }))
     expect(write).toHaveBeenLastCalledWith('https://apply.test/apply')
-    expect(within(screen.getByTestId('subject-general')).queryByRole('button', { name: /تعديل النموذج/ })).toBeNull()
+    expect(within(screen.getByTestId('subject-general')).getByRole('button', { name: /تعديل النموذج/ })).toBeInTheDocument()
   })
   it('Quran, Arabic and Islamic Studies each have two more copy buttons (Arabs, non-Arabs); the others have none', async () => {
     const user = userEvent.setup()
