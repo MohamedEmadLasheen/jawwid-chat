@@ -125,6 +125,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     final l10n = L10n.of(context);
     final tokens = JawwidTokens.of(context);
     final state = ref.watch(conversationsControllerProvider);
+    // The chats holding an unsent draft rise (just below the pinned ones), the draft written last on top.
+    final drafts = ref.watch(draftPreviewsProvider);
     final role = ref.watch(currentRoleProvider);
 
     final sections = state.value ?? const <ConversationSection>[];
@@ -212,6 +214,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                     sections: value,
                     filter: filter,
                     query: _query,
+                    draftsWrittenAt: {for (final e in drafts.entries) e.key: e.value.writtenAt},
                   ),
                   messageKind: _kind,
                   messageDay: _day,
