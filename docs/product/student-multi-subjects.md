@@ -82,6 +82,7 @@ No migration: it reuses the #877 tables (`learner_subject`, `subject_package`, `
 - All of it is created in the same transaction as the enrolment/intake. A time the teacher cannot take, or a clash between subjects, refuses the whole save. The first subject's own times stay best-effort, as today.
 - A subject taught by the student's own teacher shares the student's chat (one group, a package each). Other teachers get their own group (#877).
 - A supervisor equal to the student's is stored as "follows the student".
+- Each added subject has its own supervisor in both routes (trial Assign dialog, and the manual Add family / Add child screen); the default is the student's own. The manual screen offers the academy's Operations supervisors (`supervisors` in the intake options) and the server refuses any other id.
 - The added subjects' package is a `subject_package`, so no commission and never a renewal. A trial-path package opens when it is paid in full; an intake package opens at once.
 - Payment is a separate step after Assign. A subject whose package is already paid in full refuses a second registration payment.
 - Counting: one enrolment per student, so one new student in the #879 statistics.
