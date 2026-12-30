@@ -332,7 +332,7 @@ export function SubscriptionForm({
               subjects={c.subjects}
               onChange={(subjects) => setChild(i, { subjects })}
               teachers={(teachers.data?.teachers ?? []).map((t) => ({ id: t.id, name: t.name, note: readinessNote(t.readiness, locale) || undefined }))}
-              defaultTeacherId=""
+              defaultTeacherId={c.teacherId}
               priced
               errors={errors}
               primary={{ course: c.course, schedule: c.schedule }}

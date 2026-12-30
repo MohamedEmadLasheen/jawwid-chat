@@ -100,6 +100,10 @@ export function RegistrationPaymentDialog({ s, childIndex, learnerId, onClose }:
         allocations: alloc,
       })
       setDone(r.lines)
+      // What was typed is now recorded: start the next payment from the new standing (the table shows what is still owed).
+      setTotal('')
+      setParts({})
+      setReference('')
       void qc.invalidateQueries({ queryKey: ['reg-payment', learnerId] })
       void qc.invalidateQueries({ queryKey: trialKeys.newStudents })
       setPending(null)
@@ -163,6 +167,7 @@ export function RegistrationPaymentDialog({ s, childIndex, learnerId, onClose }:
           </div>
         )}
       </div>
+      <div className="rs-table-wrap">
       <table className="rs-table" aria-label={t(RS.split)}>
         <thead>
           <tr>
@@ -214,6 +219,7 @@ export function RegistrationPaymentDialog({ s, childIndex, learnerId, onClose }:
           </tr>
         </tfoot>
       </table>
+      </div>
       {mode === 'together' && totalMinor !== null && sum !== totalMinor && <p className="field__error" role="alert">{t(RS.splitOff)}</p>}
       {!ready && <p className="field__hint">…</p>}
       {done && <p className="banner banner--ok" role="status">{t(RS.saved)}</p>}

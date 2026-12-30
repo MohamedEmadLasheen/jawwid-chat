@@ -411,6 +411,7 @@ export function IntakeDialog({
                     subjects={c.subjects}
                     onChange={(subjects) => setChild(i, { subjects })}
                     teachers={options.teachers}
+                    defaultTeacherId={c.teacherId}
                     supervisors={options.supervisors}
                     priced={false}
                     errors={new Set(tried ? problems : [])}
