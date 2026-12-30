@@ -8,6 +8,12 @@ const BASE_URL: string = (import.meta.env?.VITE_API_BASE_URL as string | undefin
 
 export type QuestionKind = 'text' | 'textarea' | 'number' | 'choice' | 'multichoice' | 'yesno' | 'files' | 'video' | 'audio'
 
+/** PD-99: `{key, equals}`, `{key, in}` (any of) or `{all}` (every one). */
+export type Condition =
+  | { key: string; equals: string | number | boolean }
+  | { key: string; in: Array<string | number | boolean> }
+  | { all: Condition[] }
+
 export interface Question {
   id: string
   key: string
@@ -19,7 +25,7 @@ export interface Question {
   required: boolean
   locked: boolean
   /** PD-96: asked only when another answer equals a value. */
-  condition?: { key: string; equals: string | number | boolean } | null
+  condition?: Condition | null
 }
 
 export interface UploadLimits {
@@ -86,6 +92,8 @@ export interface StatusView {
   limits?: UploadLimits | null
   name: string
   subject: string | null
+  /** PD-99: the subject's name in the page's language (the same one the admin pages use). */
+  subjectName?: string | null
   submittedAt: string
   stage: string
   stageLabel: string

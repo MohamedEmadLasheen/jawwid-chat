@@ -1,4 +1,5 @@
 import type { Stage, Subject } from './application-stages';
+import { AUDIENCE_SUBJECTS, type TeachingAudience } from './application-subjects';
 
 /**
  * PD-92: the text the applicant reads at each stage. The saved texts (chat.teacher_application_text) hold the owner's
@@ -76,9 +77,20 @@ export function renderStageMessage(input: RenderInput): string {
     .trim();
 }
 
-/** The trial lesson instructions sent with the first interview: the subject's, the all-subjects one, and the dialect rule (not English). */
-export function trialInstructions(texts: Texts, subject: Subject): string {
-  const parts = [texts[`trial.${subject}`], texts['trial.all'], subject === 'english' ? '' : texts['trial.dialect']];
+/**
+ * The trial lesson instructions sent with the first interview: the subject's, the all-subjects one, and the language rule.
+ * The rule is the dialect one (Khaliji or Fusha only; not for English). PD-99: for Quran, Arabic and Islamic Studies a teacher
+ * who teaches non-Arabs gives the lesson in English instead of that rule; one who teaches both keeps it and is told that part of
+ * the lesson is in English.
+ */
+export function trialInstructions(texts: Texts, subject: Subject, audience: TeachingAudience | null = null): string {
+  const byAudience = AUDIENCE_SUBJECTS.includes(subject) ? audience : null;
+  const language =
+    subject === 'english' ? [] :
+    byAudience === 'non_arabs' ? [texts['trial.non_arabs']] :
+    byAudience === 'both' ? [texts['trial.dialect'], texts['trial.both']] :
+    [texts['trial.dialect']];
+  const parts = [texts[`trial.${subject}`], texts['trial.all'], ...language];
   return parts.filter((p): p is string => typeof p === 'string' && p.trim().length > 0).join('\n');
 }
 
@@ -87,6 +99,8 @@ export function outgoingText(opts: {
   message: string;
   stage: Stage;
   subject: Subject | null;
+  /** PD-99: the teacher's Arabs / non-Arabs answer (Quran, Arabic, Islamic Studies). */
+  audience?: TeachingAudience | null;
   texts: Texts;
   meetingLink?: string | null;
   trackingUrl?: string | null;
@@ -96,7 +110,7 @@ export function outgoingText(opts: {
 }): string {
   const out = opts.message.trim() ? [opts.message] : [];
   if (opts.stage === 'first_interview' && opts.subject) {
-    const t = trialInstructions(opts.texts, opts.subject);
+    const t = trialInstructions(opts.texts, opts.subject, opts.audience ?? null);
     if (t) out.push(`تفاصيل الحصة التجريبية:\n${t}`);
   }
   if (opts.tasks?.length) {

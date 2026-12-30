@@ -10,7 +10,7 @@ import {
   AnswerError, buildAnswers, sniffMatches, uploadKindOf, UPLOAD_LIMITS, UPLOADS_FOR, MAX_FILES_PER_QUESTION, MAX_LINKS_PER_QUESTION,
   type UploadRef,
 } from './application-answers';
-import { STAGES, STAGE_LABEL_AR, HIRING_STAGE_LABEL_AR, SUBJECTS, trackFor, type HiringLevel, type Stage, type Subject } from './application-stages';
+import { STAGES, STAGE_LABEL_AR, HIRING_STAGE_LABEL_AR, trackFor, type HiringLevel, type Stage, type Subject } from './application-stages';
 import { HIRE_PREFIX, formatInterview, outgoingText, renderStageMessage, trialInstructions } from './application-messages';
 import { ApplicationMailer } from './application-mail';
 import {
@@ -18,10 +18,9 @@ import {
   newTrackingToken, notFound, publicOrganizationId, readSubject, subjectAudience, trackingUrl, validation, type FormAudience, type JobRow,
 } from './application-common';
 import { HIRING_STEPS } from './hiring-catalog';
+import { loadSubjects, nameOf, type SubjectRow, type TeachingAudience } from './application-subjects';
 import { CLOSED_EN, DEPT_EN, HIRING_STEPS_EN, JOB_EN, Lang, OPTIONS_EN, STAGE_EN, STAFF_Q_EN, STEPS_EN, TEACHER_Q_EN, langOf } from './application-english';
 
-const SUBJECT_AR: Record<Subject, string> = { quran: 'القرآن الكريم', arabic: 'اللغة العربية', math: 'الرياضيات', english: 'اللغة الإنجليزية', science: 'العلوم' };
-const SUBJECT_EN: Record<Subject, string> = { quran: 'The Holy Quran', arabic: 'Arabic language', math: 'Mathematics', english: 'English language', science: 'Science' };
 const UPLOAD_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_PENDING_DRAFTS = 3000;
 const MAX_SUBMISSIONS_PER_TASK = 10;
@@ -94,7 +93,8 @@ export class TeacherApplicationPublicService {
       if (!job) throw notFound();
       if (!job.is_open) return { job: this.jobView(job, lang), closed: true, closedMessage: en ? CLOSED_EN : JOB_CLOSED_MESSAGE };
     }
-    const subject = this.subjectOf(job, subjectRaw);
+    const subject = await this.subjectOf(org, job, subjectRaw);
+    const subjects = await loadSubjects(this.prisma, org);
     const questions = (await loadQuestions(this.prisma, org, false, this.audiences(job, subject)))
       .filter((q) => !(subject && q.key === 'subject')); // PD-98: the link already chose the subject, so it is not asked
     return {
@@ -102,10 +102,10 @@ export class TeacherApplicationPublicService {
       minFillMs: APPLY_MIN_FILL_MS,
       steps: en ? (job ? HIRING_STEPS : STEPS).map((s) => ({ step: s.step, title: (job ? HIRING_STEPS_EN : STEPS_EN)[s.step] ?? s.title })) : job ? HIRING_STEPS : STEPS,
       job: job ? this.jobView(job, lang) : null,
-      subject: subject ? { value: subject, label: (en ? SUBJECT_EN : SUBJECT_AR)[subject] } : null,
+      subject: subject ? { value: subject, label: nameOf(subjects, subject, lang) } : null,
       closed: false,
       questions: questions.map((q) => ({
-        id: q.id, key: q.key, step: q.step, kind: q.kind, ...this.questionText(q, lang, !!job), options: en ? this.optionsEn(q) : q.options,
+        id: q.id, key: q.key, step: q.step, kind: q.kind, ...this.questionText(q, lang, !!job), options: this.optionsFor(q, lang, subjects),
         required: q.required, locked: q.locked, condition: q.condition ?? null,
       })),
       limits: this.limits(),
@@ -113,8 +113,8 @@ export class TeacherApplicationPublicService {
   }
 
   /** PD-98: `subject` names one of the five subject forms; it never goes with a staff job. */
-  private subjectOf(job: JobRow | null, raw: unknown): Subject | null {
-    const subject = readSubject(raw);
+  private async subjectOf(org: string, job: JobRow | null, raw: unknown): Promise<Subject | null> {
+    const subject = await readSubject(this.prisma, org, raw);
     if (subject && job) throw validation('subject', 'مادة غير صحيحة');
     return subject;
   }
@@ -130,7 +130,10 @@ export class TeacherApplicationPublicService {
     return { label: q.labelEn?.trim() || seed?.label || q.labelAr, help: q.helpEn?.trim() || (q.helpEn === null || q.helpEn === undefined ? seed?.help : undefined) || q.helpAr };
   }
 
-  private optionsEn(q: { key: string; options: Array<{ value: string; label: string }> }) {
+  /** The choices of a question in the form's language. The subject choice always reads the subjects' current names (PD-99). */
+  private optionsFor(q: { key: string; options: Array<{ value: string; label: string }> }, lang: Lang, subjects: readonly SubjectRow[]) {
+    if (q.key === 'subject') return (q.options ?? []).map((o) => ({ ...o, label: nameOf(subjects, o.value, lang) }));
+    if (lang !== 'en') return q.options;
     const map = OPTIONS_EN[q.key];
     return (q.options ?? []).map((o) => ({ ...o, label: map?.[o.value] ?? o.label }));
   }
@@ -165,7 +168,7 @@ export class TeacherApplicationPublicService {
     if (byteSize > UPLOAD_LIMITS[kind].maxBytes) throw validation('byteSize', `الملف أكبر من الحد المسموح (${Math.round(UPLOAD_LIMITS[kind].maxBytes / 1048576)} ميجابايت)`);
     const org = await publicOrganizationId(this.prisma);
     const job = await this.openJob(org, body.job);
-    const subject = this.subjectOf(job, body.subject);
+    const subject = await this.subjectOf(org, job, body.subject);
     const questions = await loadQuestions(this.prisma, org, false, this.audiences(job, subject));
     const q = questions.find((x) => x.key === questionKey);
     if (!q || (q.kind !== 'files' && q.kind !== 'video' && q.kind !== 'audio')) throw validation('questionKey', 'سؤال غير صحيح');
@@ -228,7 +231,8 @@ export class TeacherApplicationPublicService {
     await ensureDefaults(this.prisma, org);
     const job = await this.openJob(org, body.job);
     const circle = job ? 'hiring' : 'teacher';
-    const subject = this.subjectOf(job, body.subject);
+    const subject = await this.subjectOf(org, job, body.subject);
+    const subjects = await loadSubjects(this.prisma, org);
     const questions = await loadQuestions(this.prisma, org, false, this.audiences(job, subject));
     // PD-98: on a subject's own link the subject is the link's, whatever the body says.
     if (subject) answers.subject = subject;
@@ -247,7 +251,7 @@ export class TeacherApplicationPublicService {
 
     let built;
     try {
-      built = buildAnswers(questions, answers, uploads, circle);
+      built = buildAnswers(questions, answers, uploads, circle, subjects.map((x) => x.key));
     } catch (e) {
       if (e instanceof AnswerError) {
         throw new CommError(CommErrorCode.VALIDATION, e.message, 400, { field: e.field, fields: (e as unknown as { all?: unknown }).all });
@@ -262,10 +266,10 @@ export class TeacherApplicationPublicService {
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`
-          INSERT INTO chat.teacher_application (id, organization_id, token, name, email, whatsapp, subject, country, experience_years, has_video, answers, submit_ip_hash, circle, job_id)
+          INSERT INTO chat.teacher_application (id, organization_id, token, name, email, whatsapp, subject, country, experience_years, has_video, answers, submit_ip_hash, circle, job_id, teaching_audience)
           VALUES (${applicationId}::uuid, ${org}::uuid, ${token}, ${built.core.name}, ${built.core.email}, ${built.core.whatsapp}, ${built.core.subject},
                   ${built.core.country}, ${built.core.experienceYears},
-                  ${built.stored.some((a) => a.kind === 'video')}, ${JSON.stringify(built.stored)}::jsonb, ${hashIp(ip)}, ${circle}, ${job ? job.id : null}::uuid)`;
+                  ${built.stored.some((a) => a.kind === 'video')}, ${JSON.stringify(built.stored)}::jsonb, ${hashIp(ip)}, ${circle}, ${job ? job.id : null}::uuid, ${built.core.audience})`;
         if (built.usedUploadIds.length) {
           const n = await tx.$executeRaw`
             UPDATE chat.teacher_application_file f SET application_id = ${applicationId}::uuid
@@ -286,7 +290,7 @@ export class TeacherApplicationPublicService {
     // The e-mail with the tracking link: after the commit, best effort (the page itself always works).
     const url = trackingUrl(token);
     void this.mail
-      .send(built.core.email, 'جَوِّد | وصلنا طلبك', outgoingText({ message, stage: 'received', subject: built.core.subject, texts, trackingUrl: url }), `${applicationId}:received`)
+      .send(built.core.email, 'جَوِّد | وصلنا طلبك', outgoingText({ message, stage: 'received', subject: built.core.subject, audience: built.core.audience, texts, trackingUrl: url }), `${applicationId}:received`)
       .then((sent) =>
         this.prisma.$executeRaw`UPDATE chat.teacher_application_message SET emailed_at = CASE WHEN ${sent} THEN now() END, email_failed = ${!sent}
                                 WHERE application_id = ${applicationId}::uuid AND stage = 'received'`,
@@ -325,6 +329,8 @@ export class TeacherApplicationPublicService {
       kind: a.circle,
       name: a.name,
       subject: a.subject,
+      subjectName: a.subject ? nameOf(await loadSubjects(this.prisma, a.organization_id), a.subject, lang) : null,
+      teachingAudience: a.teaching_audience,
       jobTitle: lang === 'en' ? (a.job_title_en?.trim() || (a.job_slug ? JOB_EN[a.job_slug] : undefined) || a.job_title) : a.job_title,
       submittedAt: a.created_at.toISOString(),
       stage: a.stage,
@@ -340,7 +346,7 @@ export class TeacherApplicationPublicService {
       interview: showInterview && a.interview_at && a.interview_time_zone
         ? { at: a.interview_at.toISOString(), timeZone: a.interview_time_zone, meetingLink: a.meeting_link }
         : null,
-      trialInstructions: !hiring && a.subject && a.stage === 'first_interview' ? trialInstructions(texts, a.subject) : null,
+      trialInstructions: !hiring && a.subject && a.stage === 'first_interview' ? trialInstructions(texts, a.subject, a.teaching_audience) : null,
       tasks: hiring ? await this.tasksView(a.id, !rejected && a.stage !== 'contract') : [],
       limits: hiring ? this.limits() : null,
       // The applicant's own reason (written for them), never the management-only one.
@@ -352,10 +358,10 @@ export class TeacherApplicationPublicService {
     const [a] = await this.prisma.$queryRaw<Array<{
       id: string; organization_id: string; name: string; subject: Subject | null; stage: Stage; stage_entered_at: Date; created_at: Date;
       interview_at: Date | null; interview_time_zone: string | null; meeting_link: string | null; visible_reason: string | null; rejected_from_stage: string | null;
-      circle: 'teacher' | 'hiring'; level: HiringLevel | null; job_title: string | null; job_title_en: string | null; job_slug: string | null;
+      circle: 'teacher' | 'hiring'; teaching_audience: TeachingAudience | null; level: HiringLevel | null; job_title: string | null; job_title_en: string | null; job_slug: string | null;
     }>>`
       SELECT a.id::text AS id, a.organization_id::text AS organization_id, a.name, a.subject, a.stage, a.stage_entered_at, a.created_at, a.interview_at,
-             a.interview_time_zone, a.meeting_link, a.visible_reason, a.rejected_from_stage, a.circle, j.level AS level, j.title_ar AS job_title, j.title_en AS job_title_en, j.slug AS job_slug
+             a.interview_time_zone, a.meeting_link, a.visible_reason, a.rejected_from_stage, a.circle, a.teaching_audience, j.level AS level, j.title_ar AS job_title, j.title_en AS job_title_en, j.slug AS job_slug
         FROM chat.teacher_application a LEFT JOIN chat.hiring_job j ON j.id = a.job_id WHERE a.token = ${token}`;
     if (!a) throw notFound();
     return a;
@@ -488,4 +494,4 @@ export class TeacherApplicationPublicService {
   }
 }
 
-export { STAGES, SUBJECTS, formatInterview };
+export { STAGES, formatInterview };

@@ -9,10 +9,10 @@ export function useApplicantAccess() {
   return useQuery({ queryKey: applicantKeys.access, queryFn: applicantApi.access, enabled: Boolean(staff), staleTime: 5 * 60_000, retry: false })
 }
 
-export function useApplicants(filter: { stage: string; subject: string; q: string }) {
+export function useApplicants(filter: { stage: string; subject: string; audience: string; q: string }) {
   return useQuery({
-    queryKey: applicantKeys.list(filter.stage, filter.subject, filter.q),
-    queryFn: () => applicantApi.list({ stage: filter.stage || undefined, subject: filter.subject || undefined, q: filter.q || undefined }),
+    queryKey: applicantKeys.list(filter.stage, filter.subject, filter.audience, filter.q),
+    queryFn: () => applicantApi.list({ stage: filter.stage || undefined, subject: filter.subject || undefined, audience: filter.audience || undefined, q: filter.q || undefined }),
     staleTime: 15_000,
     placeholderData: (prev) => prev,
   })
@@ -87,9 +87,21 @@ export function useFormQuestions(subject?: string) {
   return useQuery({ queryKey: applicantKeys.form(subject), queryFn: () => applicantApi.form(subject), staleTime: 30_000 })
 }
 
-/** PD-98: the five subjects with their direct links. */
+/** PD-98: the subjects with their direct links. */
 export function useSubjectForms() {
   return useQuery({ queryKey: applicantKeys.subjectForms, queryFn: applicantApi.subjectForms, staleTime: 30_000 })
+}
+
+/** PD-99: add a subject (Arabic and English name); its link and form exist at once. */
+export function useCreateSubject() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { nameAr: string; nameEn: string }) => applicantApi.createSubject(b),
+    onSuccess: (r) => {
+      qc.setQueryData(applicantKeys.subjectForms, r)
+      void qc.invalidateQueries({ queryKey: applicantKeys.all })
+    },
+  })
 }
 
 export function useFormMutations(subject?: string) {

@@ -134,7 +134,7 @@ const AR = {
     rejectedState: 'لم يكتب لنا التعاون هذه المرة',
     refreshed: 'تتحدث هذه الصفحة تلقائيًا عند تغير مرحلة طلبك.',
   },
-  subjects: { quran: 'القرآن الكريم', arabic: 'اللغة العربية', math: 'الرياضيات', english: 'اللغة الإنجليزية', science: 'العلوم' } as Record<string, string>,
+  subjects: { quran: 'القرآن الكريم', arabic: 'اللغة العربية', islamic_studies: 'التربية الإسلامية', math: 'الرياضيات', english: 'اللغة الإنجليزية', science: 'العلوم', biology: 'الأحياء', chemistry: 'الكيمياء', physics: 'الفيزياء', geography: 'الجغرافيا', history: 'التاريخ', national_education: 'التربية الوطنية' } as Record<string, string>,
   footer: 'جَوِّد · أكاديمية التعليم عن بُعد',
 }
 
@@ -276,7 +276,7 @@ const EN: Dict = {
     rejectedState: 'We will not be working together this time',
     refreshed: 'This page updates by itself when your application moves to another stage.',
   },
-  subjects: { quran: 'The Holy Quran', arabic: 'Arabic language', math: 'Mathematics', english: 'English language', science: 'Science' },
+  subjects: { quran: 'Holy Quran', arabic: 'Arabic Language', islamic_studies: 'Islamic Studies', math: 'Mathematics', english: 'English Language', science: 'Science', biology: 'Biology', chemistry: 'Chemistry', physics: 'Physics', geography: 'Geography', history: 'History', national_education: 'National Education' },
   footer: 'Jawwid · Online learning academy',
 }
 

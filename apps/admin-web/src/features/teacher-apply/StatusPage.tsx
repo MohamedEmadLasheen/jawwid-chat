@@ -116,7 +116,7 @@ export function StatusPage() {
             {view.kind === 'hiring' ? (
               <div><dt>{COPY.status.job}</dt><dd>{view.jobTitle}</dd></div>
             ) : (
-              <div><dt>{COPY.status.subject}</dt><dd>{COPY.subjects[view.subject ?? ''] ?? view.subject}</dd></div>
+              <div><dt>{COPY.status.subject}</dt><dd data-testid="status-subject">{view.subjectName ?? COPY.subjects[view.subject ?? ''] ?? view.subject}</dd></div>
             )}
             <div><dt>{COPY.status.submittedAt}</dt><dd>{dateOnly(view.submittedAt)}</dd></div>
           </dl>
