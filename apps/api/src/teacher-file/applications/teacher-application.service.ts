@@ -10,9 +10,10 @@ import { TeacherOnboardingService } from '../teacher-onboarding.service';
 import { TeacherFileService } from '../teacher-file.service';
 import { applicationGate, type ApplicationAccess } from './teacher-application-gate';
 import { ApplicationMailer } from './application-mail';
-import { ACCOUNT_STAGES, INTERVIEW_STAGES, STAGES, STAGE_LABEL_AR, moveRule, movesFrom, SUBJECTS, type Stage, type Subject } from './application-stages';
+import { ACCOUNT_STAGES, INTERVIEW_STAGES, STAGES, STAGE_LABEL_AR, moveRule, movesFrom, type Stage, type Subject } from './application-stages';
 import { formatInterview, isValidTimeZone, outgoingText, renderStageMessage, whatsappLink, type Texts } from './application-messages';
-import { SUBJECT_AUDIENCES, applyBaseUrl, conflict, denied, loadQuestions, loadTexts, notFound, readSubject, subjectAudience, trackingUrl, validation } from './application-common';
+import { AUDIENCE_LINK, AUDIENCE_SUBJECTS, addSubject, isTeachingAudience, loadSubjects, nameOf, type TeachingAudience } from './application-subjects';
+import { applyBaseUrl, conflict, denied, loadQuestions, loadTexts, notFound, readSubject, subjectAudience, trackingUrl, validation, type FormAudience } from './application-common';
 import * as formAdmin from './application-form-admin';
 import { assignMeeting, isMeetingHolder, loadEvaluation, saveEvaluation, saveMeetingNote } from './application-meeting';
 import { StaffRole } from '../../communication/contracts/vocab';
@@ -25,7 +26,7 @@ interface AppRow {
   has_video: boolean; answers: unknown; stage: Stage; stage_entered_at: Date; interview_at: Date | null; interview_time_zone: string | null;
   meeting_link: string | null; teacher_id: string | null; planned_teacher_id: string; probation_started_at: Date | null; contract_at: Date | null;
   rejected_from_stage: string | null; rejected_at: Date | null; visible_reason: string | null; internal_reason: string | null;
-  disable_pending: boolean; created_at: Date; token: string;
+  disable_pending: boolean; created_at: Date; token: string; teaching_audience: TeachingAudience | null;
 }
 
 const text = (field: string, v: unknown, max: number, required = false): string | null => {
@@ -104,17 +105,21 @@ export class TeacherApplicationService {
     const g = await this.gate(actorId);
     const stage = typeof q.stage === 'string' && (STAGES as readonly string[]).includes(q.stage) ? q.stage : null;
     const subject = typeof q.subject === 'string' && q.subject ? q.subject : null;
+    // PD-99: "Arabs" also lists those who chose both, "non-Arabs" too (someone who chose both appears under each).
+    const audience = isTeachingAudience(q.audience) && q.audience !== 'both' ? q.audience : null;
+    const subjects = await loadSubjects(this.prisma, g.org);
     const search = typeof q.q === 'string' && q.q.trim() ? `%${q.q.trim().replace(/[%_\\]/g, '\\$&')}%` : null;
     const rows = await this.prisma.$queryRaw<Array<{
       id: string; name: string; subject: string; experience_years: number | null; has_video: boolean; stage: Stage; interview_at: Date | null;
       interview_time_zone: string | null; probation_started_at: Date | null; contract_at: Date | null; rejected_at: Date | null; created_at: Date;
-      teacher_id: string | null; stage_entered_at: Date;
+      teacher_id: string | null; stage_entered_at: Date; teaching_audience: TeachingAudience | null;
     }>>`
       SELECT id::text AS id, name, subject, experience_years::float8 AS experience_years, has_video, stage, interview_at, interview_time_zone,
-             probation_started_at, contract_at, rejected_at, created_at, teacher_id::text AS teacher_id, stage_entered_at
+             probation_started_at, contract_at, rejected_at, created_at, teacher_id::text AS teacher_id, stage_entered_at, teaching_audience
         FROM chat.teacher_application
        WHERE organization_id = ${g.org}::uuid AND circle = 'teacher'
          AND (${subject}::text IS NULL OR subject = ${subject})
+         AND (${audience}::text IS NULL OR teaching_audience IN (${audience}, 'both'))
          AND (${search}::text IS NULL OR name ILIKE ${search} OR email ILIKE ${search} OR whatsapp ILIKE ${search})
        ORDER BY created_at DESC LIMIT 1000`;
     const counts: Record<string, number> = Object.fromEntries(STAGES.map((s) => [s, 0]));
@@ -126,6 +131,8 @@ export class TeacherApplicationService {
         id: r.id,
         name: r.name,
         subject: r.subject,
+        subjectName: { ar: nameOf(subjects, r.subject, 'ar'), en: nameOf(subjects, r.subject, 'en') },
+        teachingAudience: r.teaching_audience,
         experienceYears: r.experience_years,
         hasVideo: r.has_video,
         stage: r.stage,
@@ -137,7 +144,7 @@ export class TeacherApplicationService {
         hasAccount: r.teacher_id !== null,
         createdAt: r.created_at.toISOString(),
       }));
-    return { items, counts, total: rows.length, canManage: g.isManager };
+    return { items, counts, total: rows.length, canManage: g.isManager, subjects: subjects.map((x) => ({ key: x.key, nameAr: x.nameAr, nameEn: x.nameEn })) };
   }
 
   // ------------------------------------------------------------ one applicant
@@ -147,7 +154,7 @@ export class TeacherApplicationService {
     const [a] = await this.prisma.$queryRaw<AppRow[]>`
       SELECT id::text AS id, name, email, whatsapp, subject, country, experience_years::float8 AS experience_years, has_video, answers, stage, stage_entered_at,
              interview_at, interview_time_zone, meeting_link, teacher_id::text AS teacher_id, planned_teacher_id::text AS planned_teacher_id,
-             probation_started_at, contract_at, rejected_from_stage, rejected_at, visible_reason, internal_reason, disable_pending, created_at, token
+             probation_started_at, contract_at, rejected_from_stage, rejected_at, visible_reason, internal_reason, disable_pending, created_at, token, teaching_audience
         FROM chat.teacher_application WHERE id = ${id}::uuid AND organization_id = ${g.org}::uuid AND circle = 'teacher'`;
     if (!a) throw notFound();
     return a;
@@ -172,7 +179,7 @@ export class TeacherApplicationService {
     const current = messages.find((m) => m.stage === a.stage) ?? null;
     const baseText = current?.body ?? renderStageMessage({ stage: a.stage, name: a.name, texts, interviewAt: a.interview_at, timeZone: a.interview_time_zone, visibleReason: a.visible_reason });
     const track = trackingUrl(a.token);
-    const out = outgoingText({ message: baseText, stage: a.stage, subject: a.subject, texts, meetingLink: a.meeting_link, trackingUrl: track });
+    const out = outgoingText({ message: baseText, stage: a.stage, subject: a.subject, audience: a.teaching_audience, texts, meetingLink: a.meeting_link, trackingUrl: track });
     const moves = (g.role === 'holder' ? [] : movesFrom(a.stage, g.isManager)).map((to) => ({
       to,
       label: STAGE_LABEL_AR[to],
@@ -189,6 +196,8 @@ export class TeacherApplicationService {
       email: a.email,
       whatsapp: a.whatsapp,
       subject: a.subject,
+      subjectName: { ar: nameOf(await loadSubjects(this.prisma, g.org), a.subject, 'ar'), en: nameOf(await loadSubjects(this.prisma, g.org), a.subject, 'en') },
+      teachingAudience: a.teaching_audience,
       country: a.country,
       experienceYears: a.experience_years,
       stage: a.stage,
@@ -432,7 +441,7 @@ export class TeacherApplicationService {
   private async deliver(a: AppRow, stage: Stage, messageId: string, message: string, texts: Texts, interviewAt: Date | null, meetingLink: string | null): Promise<boolean> {
     void interviewAt;
     const url = trackingUrl(a.token);
-    const out = outgoingText({ message, stage, subject: a.subject, texts, meetingLink, trackingUrl: url });
+    const out = outgoingText({ message, stage, subject: a.subject, audience: a.teaching_audience, texts, meetingLink, trackingUrl: url });
     const sent = await this.mail.send(a.email, 'جَوِّد | تحديث على طلب انضمامك', out, `${a.id}:${stage}`);
     await this.prisma.$executeRaw`UPDATE chat.teacher_application_message SET emailed_at = CASE WHEN ${sent} THEN now() ELSE emailed_at END, email_failed = ${!sent} WHERE id = ${messageId}::uuid`;
     return sent;
@@ -457,59 +466,77 @@ export class TeacherApplicationService {
   // --------------------------------------------------- the form and the texts
 
   /**
-   * `subject` (PD-98) picks one of the five subject forms; without it this is the general teachers' form, as before.
+   * `subject` (PD-98) picks one subject's form; without it this is the general teachers' form, as before.
    * Each subject's questions are rows of their own, so what is changed here never reaches another form.
    */
   async form(actorId: string, subjectRaw?: unknown) {
     const g = await this.gate(actorId);
-    const subject = readSubject(subjectRaw);
+    const subject = await readSubject(this.prisma, g.org, subjectRaw);
     const base = await formAdmin.form(this.prisma, g.org, [subject ? subjectAudience(subject) : 'teacher']);
     // the subject question is answered by the link itself in a subject's form, so it is not an editable row there
     return { subject, questions: subject ? base.questions.filter((q) => q.key !== 'subject') : base.questions };
   }
 
-  /** GET form/subjects: the five subjects with their direct links and how many questions each form has. */
+  /** GET form/subjects: every subject with its direct link(s) and how many questions its form has (PD-99: the names too). */
   async subjectForms(actorId: string) {
     const g = await this.gate(actorId);
     const base = applyBaseUrl();
-    const subjects = await Promise.all(SUBJECTS.map(async (subject) => {
-      const qs = (await loadQuestions(this.prisma, g.org, false, [subjectAudience(subject)])).filter((q) => q.key !== 'subject');
-      return { subject, path: `/apply/subjects/${subject}`, url: base ? `${base}/apply/subjects/${subject}` : null, questionCount: qs.length };
+    const subjects = await loadSubjects(this.prisma, g.org);
+    const rows = await Promise.all(subjects.map(async (s) => {
+      const qs = (await loadQuestions(this.prisma, g.org, false, [subjectAudience(s.key)])).filter((q) => q.key !== 'subject');
+      const path = `/apply/subjects/${s.key}`;
+      // Quran, Arabic and Islamic Studies also have two ready links with the Arabs / non-Arabs answer already chosen
+      const audienceLinks = AUDIENCE_SUBJECTS.includes(s.key)
+        ? (['arabs', 'non_arabs'] as const).map((a) => ({ audience: a, path: `${path}/${AUDIENCE_LINK[a]}`, url: base ? `${base}${path}/${AUDIENCE_LINK[a]}` : null }))
+        : [];
+      return { subject: s.key, nameAr: s.nameAr, nameEn: s.nameEn, builtin: s.builtin, path, url: base ? `${base}${path}` : null, questionCount: qs.length, audienceLinks };
     }));
-    return { subjects, general: { path: '/apply', url: base ? `${base}/apply` : null } };
+    return { subjects: rows, general: { path: '/apply', url: base ? `${base}/apply` : null } };
+  }
+
+  /** POST form/subjects { nameAr, nameEn }: adds a subject; its link and its form (a copy of the general form) exist at once. */
+  async createSubject(actorId: string, body: Record<string, unknown>) {
+    const g = await this.gate(actorId);
+    await addSubject(this.prisma, g.org, body);
+    return this.subjectForms(actorId);
   }
 
   private async subjectOfQuestion(org: string, id: string): Promise<Subject | null> {
     const rows = await this.prisma.$queryRaw<Array<{ audience: string }>>`
       SELECT audience FROM chat.teacher_application_question WHERE id::text = ${id} AND organization_id = ${org}::uuid`;
     const a = rows[0]?.audience ?? '';
-    return a.startsWith('teacher_') ? readSubject(a.slice('teacher_'.length)) : null;
+    return a.startsWith('teacher_') ? a.slice('teacher_'.length) : null;
+  }
+
+  /** The audiences of the teachers' forms: the general one and one per subject. */
+  private async teacherAudiences(org: string): Promise<FormAudience[]> {
+    return ['teacher', ...(await loadSubjects(this.prisma, org)).map((s) => subjectAudience(s.key))];
   }
 
   async createQuestion(actorId: string, body: Record<string, unknown>, subjectRaw?: unknown) {
     const g = await this.gate(actorId);
-    const subject = readSubject(subjectRaw);
+    const subject = await readSubject(this.prisma, g.org, subjectRaw);
     await formAdmin.createQuestion(this.prisma, g.org, subject ? subjectAudience(subject) : 'teacher', body);
     return this.form(actorId, subject);
   }
 
   async updateQuestion(actorId: string, id: string, body: Record<string, unknown>) {
     const g = await this.gate(actorId);
-    await formAdmin.updateQuestion(this.prisma, g.org, ['teacher', ...SUBJECT_AUDIENCES], id, body);
+    await formAdmin.updateQuestion(this.prisma, g.org, await this.teacherAudiences(g.org), id, body);
     return this.form(actorId, await this.subjectOfQuestion(g.org, id));
   }
 
   async removeQuestion(actorId: string, id: string) {
     const g = await this.gate(actorId);
     const subject = await this.subjectOfQuestion(g.org, id);
-    await formAdmin.removeQuestion(this.prisma, g.org, ['teacher', ...SUBJECT_AUDIENCES], id);
+    await formAdmin.removeQuestion(this.prisma, g.org, await this.teacherAudiences(g.org), id);
     return this.form(actorId, subject);
   }
 
   /** { order: [{ id, step }] } in the new order, every active question of that one form. */
   async reorder(actorId: string, body: Record<string, unknown>, subjectRaw?: unknown) {
     const g = await this.gate(actorId);
-    const subject = readSubject(subjectRaw);
+    const subject = await readSubject(this.prisma, g.org, subjectRaw);
     await formAdmin.reorder(this.prisma, g.org, [subject ? subjectAudience(subject) : 'teacher'], body);
     return this.form(actorId, subject);
   }
@@ -566,13 +593,12 @@ export class TeacherApplicationService {
       { key: 'stage.contract', label: 'تم التعاقد', hint: '{الاسم}' },
       { key: 'stage.rejected', label: 'لم يتم القبول', hint: '{الاسم} {الملاحظة}' },
       { key: 'stage.rejected.note', label: 'ملاحظة الرفض (تظهر فقط إذا كُتب سبب للمتقدم)', hint: '{السبب}' },
-      { key: 'trial.quran', label: 'تعليمات الحصة التجريبية: القرآن' },
-      { key: 'trial.arabic', label: 'تعليمات الحصة التجريبية: العربية' },
-      { key: 'trial.math', label: 'تعليمات الحصة التجريبية: الرياضيات' },
-      { key: 'trial.english', label: 'تعليمات الحصة التجريبية: الإنجليزية' },
-      { key: 'trial.science', label: 'تعليمات الحصة التجريبية: العلوم' },
+      // one per subject, under its Arabic name (PD-99: the twelve built-in subjects and the ones staff add)
+      ...(await loadSubjects(this.prisma, g.org)).map((x) => ({ key: `trial.${x.key}`, label: `تعليمات الحصة التجريبية: ${x.nameAr}` })),
       { key: 'trial.all', label: 'تُضاف لكل المواد' },
-      { key: 'trial.dialect', label: 'تُضاف لكل المواد ما عدا الإنجليزية' },
+      { key: 'trial.dialect', label: 'تُضاف لكل المواد ما عدا الإنجليزية (اللهجة الخليجية أو الفصحى فقط)' },
+      { key: 'trial.non_arabs', label: 'القرآن والعربية والتربية الإسلامية: لمن يدرّس غير العرب (بدل شرط اللهجة)' },
+      { key: 'trial.both', label: 'القرآن والعربية والتربية الإسلامية: لمن يدرّس العرب وغير العرب (تُضاف بعد شرط اللهجة)' },
     ];
     return { texts: meta.map((m) => ({ ...m, body: texts[m.key] ?? '' })) };
   }

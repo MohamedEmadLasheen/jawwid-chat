@@ -27,6 +27,13 @@ export const TEACHER_Q_EN: Record<string, Q> = {
   taught_online: { label: 'Have you taught online before?' },
   dialect: { label: 'Which style do you teach in?' },
   quran_voice: { label: 'Voice recording of Surat Hud', help: 'Record Surat Hud, starting from the verse “وقال اركبوا فيها بسم الله مجريها ومرساها” to the end of that page' },
+  audience_pref: { label: 'Who do you prefer to teach?' },
+  intro_voice_ar: { label: 'Voice recording in Arabic', help: 'Record your voice in Arabic: introduce yourself and explain a simple idea from your subject to a child (about a minute).' },
+  intro_voice_en: { label: 'Voice recording in English', help: 'Record your voice in English: introduce yourself and explain a simple idea from your subject to a child (about a minute).' },
+  also_arabic: { label: 'Do you also teach Arabic Language?' },
+  also_arabic_note: { label: 'Note about teaching Arabic Language (optional)', help: 'Example: young children only' },
+  also_islamic: { label: 'Do you also teach Islamic Studies?' },
+  also_islamic_note: { label: 'Note about teaching Islamic Studies (optional)', help: 'Example: young children only' },
   video: { label: 'A short video of you teaching', help: 'One to five minutes. Upload the video or paste its link' },
   interactive_tools: { label: 'The modern interactive tools you use in your sessions or lessons', help: 'List the tools and how you use them with the child' },
   work_type: { label: 'The kind of work that suits you' },
@@ -57,7 +64,9 @@ export const STAFF_Q_EN: Record<string, Q> = {
 };
 /** Choice labels by question key then value. */
 export const OPTIONS_EN: Record<string, Record<string, string>> = {
-  subject: { quran: 'The Holy Quran', arabic: 'Arabic language', math: 'Mathematics', english: 'English language', science: 'Science' },
+  // the subject choice reads the subjects table (application-subjects.ts); this is only the fallback
+  subject: { quran: 'Holy Quran', arabic: 'Arabic Language', islamic_studies: 'Islamic Studies', math: 'Mathematics', english: 'English Language', science: 'Science', biology: 'Biology', chemistry: 'Chemistry', physics: 'Physics', geography: 'Geography', history: 'History', national_education: 'National Education' },
+  audience_pref: { arabs: 'Arabs', non_arabs: 'Non-Arabs', both: 'Both' },
   dialect: { khaliji: 'Gulf dialect', fusha: 'Modern Standard Arabic' },
   work_type: { full_time: 'Full time', part_time: 'Part time', hourly: 'By the hour' },
 };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import lockupOnDark from '@/assets/brand/jawwid-lockup-on-dark.png'
 import { COPY } from './copy'
 import { useApplyLang } from './lang'
@@ -43,10 +43,11 @@ export function Hero({ compact, jobTitle, text }: { compact?: boolean; jobTitle?
 
 /** `job` is the slug of a staff job (PD-96); without it this is the teachers' form, exactly as before. */
 /** `subject` (PD-98) is one of the five subjects: that subject's own form, the subject already chosen. */
-export function ApplyPage({ job, subject }: { job?: string; subject?: string } = {}) {
+export function ApplyPage({ job, subject, audience }: { job?: string; subject?: string; audience?: 'arabs' | 'non_arabs' } = {}) {
   setDraftScope(job, subject)
   const [form, setForm] = useState<FormDefinition | null>(null)
   const [loadError, setLoadError] = useState(false)
+  const [unknownSubject, setUnknownSubject] = useState(false)
   const [answers, setAnswers] = useState<Answers>({})
   const [step, setStep] = useState(1)
   const [errors, setErrors] = useState<Errors>({})
@@ -98,14 +99,17 @@ export function ApplyPage({ job, subject }: { job?: string; subject?: string } =
       const kept: Answers = {}
       for (const [k, a] of Object.entries(draft?.answers ?? {})) if (keys.has(k)) kept[k] = a
       if (f.subject) kept.subject = f.subject.value // the link chose it; it only drives the questions that depend on it
+      // PD-99: a ready link (Arabs / non-Arabs) chooses that answer; the applicant can still change it
+      if (audience && keys.has('audience_pref')) kept.audience_pref = audience
       restored.current = true
       setAnswers(kept)
       setStep(Math.min(Math.max(draft?.step ?? 1, 1), f.steps.length || 1))
       setForm({ ...f, formToken: tokenRef.current })
-    } catch {
-      setLoadError(true)
+    } catch (e) {
+      if (subject && e instanceof ApplyError && e.status === 400) setUnknownSubject(true)
+      else setLoadError(true)
     }
-  }, [job, subject])
+  }, [job, subject, audience])
   useEffect(() => {
     if (donePath === undefined) void load()
   }, [load, donePath])
@@ -392,6 +396,8 @@ export function ApplyPage({ job, subject }: { job?: string; subject?: string } =
       </div>
     )
   }
+
+  if (unknownSubject) return <Navigate to="/apply" replace />
 
   if (!form) {
     return (

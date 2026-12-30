@@ -6,9 +6,9 @@ import { FilterChips } from '@/shared/components/FilterChips'
 import { Icon } from '@/shared/components/Icon'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { QueryBoundary } from '@/shared/components/States'
-import type { FormQuestion, QuestionBody, QuestionKind, SavedText, SubjectKey } from './api'
-import { KIND_LABEL, STEP_LABEL, SUBJECT_LABEL, T, useCopy } from './copy'
-import { useFormMutations, useFormQuestions, useSavedTexts, useSaveText, useSubjectForms } from './hooks'
+import type { AudienceLink, FormQuestion, QuestionBody, QuestionKind, SavedText } from './api'
+import { KIND_LABEL, STEP_LABEL, T, subjectPair, useCopy } from './copy'
+import { useCreateSubject, useFormMutations, useFormQuestions, useSavedTexts, useSaveText, useSubjectForms } from './hooks'
 
 type Tab = 'questions' | 'subjects' | 'texts'
 
@@ -42,11 +42,12 @@ function errorText(e: unknown, locale: 'ar' | 'en', fallback: string): string {
   return e instanceof ApiError ? e.localized(locale) : fallback
 }
 
-/** PD-98: each subject has its own direct link and its own form; the general form keeps its link too. */
+/** PD-98: each subject has its own direct link and its own form; the general form keeps its link too. PD-99: more subjects, ready links, add one. */
 function SubjectForms() {
   const tx = useCopy()
   const list = useSubjectForms()
-  const [editing, setEditing] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ key: string; title: string } | null>(null)
+  const [adding, setAdding] = useState(false)
   const [copied, setCopied] = useState('')
   const copy = async (key: string, path: string, url: string | null) => {
     try {
@@ -60,40 +61,105 @@ function SubjectForms() {
       <div className="tap-settings__body" data-testid="subject-form-editor">
         <div className="tap-buttons">
           <button type="button" className="btn" onClick={() => setEditing(null)}>{tx(T.backToSubjects)}</button>
-          <strong>{tx(T.subjectFormOf)} {tx(SUBJECT_LABEL[editing as SubjectKey])}</strong>
+          <strong>{tx(T.subjectFormOf)} {editing.title}</strong>
         </div>
-        <QuestionsEditor subject={editing} />
+        <QuestionsEditor subject={editing.key} />
       </div>
     )
   }
-  const rows: Array<{ key: string; title: string; path: string; url: string | null; hint: string; subject?: string }> = [
-    ...(list.data?.subjects ?? []).map((s) => ({ key: s.subject, title: tx(SUBJECT_LABEL[s.subject as SubjectKey] ?? { ar: s.subject, en: s.subject }), path: s.path, url: s.url, hint: `${s.questionCount} ${tx(T.questionsCount)}`, subject: s.subject })),
-    ...(list.data ? [{ key: 'general', title: tx(T.generalForm), path: list.data.general.path, url: list.data.general.url, hint: tx(T.generalFormHint) }] : []),
+  const rows = [
+    ...(list.data?.subjects ?? []).map((s) => ({ key: s.subject, title: tx(subjectPair(s.subject, { ar: s.nameAr, en: s.nameEn })), path: s.path, url: s.url, hint: `${s.questionCount} ${tx(T.questionsCount)}`, subject: s.subject, audienceLinks: s.audienceLinks })),
+    ...(list.data ? [{ key: 'general', title: tx(T.generalForm), path: list.data.general.path, url: list.data.general.url, hint: tx(T.generalFormHint), subject: undefined, audienceLinks: [] as AudienceLink[] }] : []),
   ]
   return (
     <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
       <div className="tap-settings__body">
-        <p className="field__hint">{tx(T.subjectsHint)}</p>
+        <div className="tap-buttons">
+          <p className="field__hint">{tx(T.subjectsHint)}</p>
+          <button type="button" className="btn btn--primary" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} />
+            {tx(T.addSubject)}
+          </button>
+        </div>
         <ul className="tap-qlist">
           {rows.map((r) => (
             <li key={r.key} className="tap-q" data-testid={`subject-${r.key}`}>
               <div className="tap-q__main">
                 <span className="tap-q__label" dir="auto">{r.title}</span>
                 <span className="rw-sub" dir="ltr">{r.url ?? r.path} · <span dir="auto">{r.hint}</span></span>
+                {r.audienceLinks.map((a) => (
+                  <span key={a.audience} className="rw-sub" dir="ltr" data-testid={`subject-${r.key}-${a.audience}-link`}>{a.url ?? a.path}</span>
+                ))}
               </div>
               <div className="tap-q__actions">
                 <button type="button" className="btn btn--sm" aria-label={`${tx(T.copyLink)}: ${r.title}`} onClick={() => void copy(r.key, r.path, r.url)}>
                   {copied === r.key ? tx(T.copied) : tx(T.copyLink)}
                 </button>
+                {r.audienceLinks.map((a) => {
+                  const k = `${r.key}-${a.audience}`
+                  const label = a.audience === 'arabs' ? tx(T.copyArabsLink) : tx(T.copyNonArabsLink)
+                  return (
+                    <button key={k} type="button" className="btn btn--sm" aria-label={`${label}: ${r.title}`} title={a.audience === 'arabs' ? tx(T.arabsLinkHint) : tx(T.nonArabsLinkHint)} onClick={() => void copy(k, a.path, a.url)}>
+                      {copied === k ? tx(T.copied) : label}
+                    </button>
+                  )
+                })}
                 {r.subject ? (
-                  <button type="button" className="btn btn--sm" aria-label={`${tx(T.editForm)}: ${r.title}`} onClick={() => setEditing(r.subject!)}>{tx(T.editForm)}</button>
+                  <button type="button" className="btn btn--sm" aria-label={`${tx(T.editForm)}: ${r.title}`} onClick={() => setEditing({ key: r.subject!, title: r.title })}>{tx(T.editForm)}</button>
                 ) : null}
               </div>
             </li>
           ))}
         </ul>
       </div>
+      {adding && <AddSubjectDialog onClose={() => setAdding(false)} />}
     </QueryBoundary>
+  )
+}
+
+/** PD-99: "إضافة مادة": the Arabic and the English name; the link and a copy of the general form are made at once. */
+function AddSubjectDialog({ onClose }: { onClose: () => void }) {
+  const tx = useCopy()
+  const { locale } = useI18n()
+  const create = useCreateSubject()
+  const [nameAr, setNameAr] = useState('')
+  const [nameEn, setNameEn] = useState('')
+  const ready = nameAr.trim().length > 0 && nameEn.trim().length > 0
+  return (
+    <Dialog
+      title={tx(T.addSubject)}
+      onClose={onClose}
+      footer={
+        <>
+          <DialogCancelButton onClick={onClose} disabled={create.isPending} />
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!ready || create.isPending}
+            onClick={() => create.mutate({ nameAr: nameAr.trim(), nameEn: nameEn.trim() }, { onSuccess: onClose })}
+          >
+            {tx(T.createSubject)}
+          </button>
+        </>
+      }
+    >
+      <div className="tap-dialog">
+        <p className="field__hint">{tx(T.addSubjectHint)}</p>
+        <label className="field">
+          <span className="field__label">{tx(T.subjectNameAr)}</span>
+          <input className="input" dir="rtl" lang="ar" maxLength={80} value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field__label">{tx(T.subjectNameEn)}</span>
+          <input className="input" dir="ltr" lang="en" maxLength={80} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
+        </label>
+        {create.error != null && (
+          <div className="field__error" role="alert">
+            {errorText(create.error, locale, tx(T.subjectFailed))}
+          </div>
+        )}
+      </div>
+    </Dialog>
   )
 }
 
@@ -207,7 +273,7 @@ function QuestionsEditor({ subject }: { subject?: string } = {}) {
   )
 }
 
-const KINDS: QuestionKind[] = ['text', 'textarea', 'number', 'choice', 'multichoice', 'yesno', 'files', 'video']
+const KINDS: QuestionKind[] = ['text', 'textarea', 'number', 'choice', 'multichoice', 'yesno', 'files', 'video', 'audio']
 const newValue = () => `opt_${Math.random().toString(36).slice(2, 8)}`
 
 function QuestionDialog({ question, subject, onClose }: { question: FormQuestion | null; subject?: string; onClose: () => void }) {

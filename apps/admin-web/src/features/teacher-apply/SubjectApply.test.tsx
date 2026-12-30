@@ -21,8 +21,8 @@ const FORM: FormDefinition = {
   limits: LIMITS,
   questions: [q('name', 'text', { label: 'الاسم الكامل' }), q('whatsapp', 'text', { label: 'واتساب' })],
 }
-const render = (subject = 'math') =>
-  renderWithProviders(<Routes><Route path="/apply/subjects/:subject" element={<SubjectApplyPage />} /><Route path="/apply" element={<p>general form</p>} /></Routes>, { locale: 'ar', route: `/apply/subjects/${subject}` })
+const render = (subject = 'math', rest = '') =>
+  renderWithProviders(<Routes><Route path="/apply/subjects/:subject" element={<SubjectApplyPage />} /><Route path="/apply/subjects/:subject/:audience" element={<SubjectApplyPage />} /><Route path="/apply" element={<p>general form</p>} /></Routes>, { locale: 'ar', route: `/apply/subjects/${subject}${rest}` })
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -56,8 +56,71 @@ describe('a subject link', () => {
     expect(JSON.parse(String((post[1] as RequestInit).body)).subject).toBe('math')
   })
 
-  it('an unknown subject goes to the general form', async () => {
-    render('history')
+  it('an unknown subject (the server says so) goes to the general form', async () => {
+    on('GET', /\/apply\/form\?subject=astrology$/, () => json({ error: { message: 'مادة غير صحيحة', detail: { field: 'subject' } } }, 400))
+    render('astrology')
     expect(await screen.findByText('general form')).toBeInTheDocument()
+  })
+})
+
+/** PD-99: Arabs / non-Arabs on the Quran, Arabic and Islamic Studies forms, and the two ready links. */
+describe('Arabs or non-Arabs', () => {
+  const AUD = [{ value: 'arabs', label: 'عرب' }, { value: 'non_arabs', label: 'أعاجم (غير العرب)' }, { value: 'both', label: 'الاثنان' }]
+  const QURAN: FormDefinition = {
+    ...FORM,
+    subject: { value: 'quran', label: 'القرآن الكريم' },
+    questions: [
+      q('name', 'text', { label: 'الاسم الكامل' }),
+      q('audience_pref', 'choice', { label: 'لمن تفضّل أن تدرّس؟', options: AUD, condition: { key: 'subject', in: ['quran', 'arabic', 'islamic_studies'] } }),
+      q('quran_voice', 'audio', { label: 'تسجيل سورة هود', condition: { all: [{ key: 'subject', equals: 'quran' }, { key: 'audience_pref', in: ['arabs', 'both'] }] } }),
+      q('intro_voice_en', 'audio', { label: 'تسجيل صوتي بالإنجليزية', condition: { all: [{ key: 'subject', in: ['quran', 'arabic', 'islamic_studies'] }, { key: 'audience_pref', in: ['non_arabs', 'both'] }] } }),
+    ],
+  }
+  const renderQuran = (rest = '') => {
+    on('GET', /\/apply\/form\?subject=quran$/, () => json(QURAN))
+    render('quran', rest)
+  }
+  const chosen = (name: string) => expect(screen.getByRole('radio', { name })).toBeChecked()
+  const asked = () => ['تسجيل سورة هود', 'تسجيل صوتي بالإنجليزية'].filter((l) => screen.queryByText(l, { exact: false }) !== null)
+
+  it('without a ready link nothing is chosen, and no recording is asked yet', async () => {
+    renderQuran()
+    expect(await screen.findByText('لمن تفضّل أن تدرّس؟')).toBeInTheDocument()
+    expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0)
+    expect(asked()).toEqual([])
+  })
+  it('/arabs opens the same form with Arabs chosen: only the recitation is asked; the applicant can still change it', async () => {
+    renderQuran('/arabs')
+    await screen.findByText('لمن تفضّل أن تدرّس؟')
+    chosen('عرب')
+    expect(asked()).toEqual(['تسجيل سورة هود'])
+    await userEvent.click(screen.getByRole('radio', { name: 'أعاجم (غير العرب)' }))
+    expect(asked()).toEqual(['تسجيل صوتي بالإنجليزية'])
+    await userEvent.click(screen.getByRole('radio', { name: 'الاثنان' }))
+    expect(asked()).toEqual(['تسجيل سورة هود', 'تسجيل صوتي بالإنجليزية'])
+  })
+  it('/non-arabs opens it with non-Arabs chosen: only the English recording is asked', async () => {
+    renderQuran('/non-arabs')
+    await screen.findByText('لمن تفضّل أن تدرّس؟')
+    chosen('أعاجم (غير العرب)')
+    expect(asked()).toEqual(['تسجيل صوتي بالإنجليزية'])
+  })
+  it('the answer travels with the application (the hidden recording is not sent)', async () => {
+    on('POST', /\/apply$/, () => json({ ok: true, trackingToken: 't', trackingPath: '/apply/status/t' }))
+    QURAN.questions.forEach((x) => { if (x.kind === 'audio') x.required = false })
+    renderQuran('/arabs')
+    fireEvent.change(await screen.findByLabelText(/الاسم الكامل/), { target: { value: 'كريم' } })
+    await userEvent.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => /\/apply$/.test(String(u)) && (i as RequestInit)?.method === 'POST')).toBe(true))
+    const post = fetchMock.mock.calls.find(([u, i]) => /\/apply$/.test(String(u)) && (i as RequestInit)?.method === 'POST')!
+    const body = JSON.parse(String((post[1] as RequestInit).body))
+    expect(body.subject).toBe('quran')
+    expect(body.answers.audience_pref).toBe('arabs')
+    expect(body.answers).not.toHaveProperty('intro_voice_en')
+  })
+  it('a ready link with an unknown ending goes to the subject\'s own form', async () => {
+    on('GET', /\/apply\/form\?subject=quran$/, () => json(QURAN))
+    renderWithProviders(<Routes><Route path="/apply/subjects/:subject" element={<p>subject form</p>} /><Route path="/apply/subjects/:subject/:audience" element={<SubjectApplyPage />} /></Routes>, { locale: 'ar', route: '/apply/subjects/quran/martians' })
+    expect(await screen.findByText('subject form')).toBeInTheDocument()
   })
 })
