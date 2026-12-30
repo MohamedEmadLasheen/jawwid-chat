@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-893 routes.
+894 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -883,6 +883,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/trials/new-students/:trialId/signup-attempts/reset` | new_students.manage | `lessons/trial.controller.ts#TrialController.resetSignupAttempts` |
 | POST | `/api/v1/trials/new-students/:trialId/signup-code/invalidate` | new_students.manage | `lessons/trial.controller.ts#TrialController.invalidateSignupCode` |
 | POST | `/api/v1/trials/new-students/:trialId/supervisor` | new_students.manage | `lessons/trial.controller.ts#TrialController.changeNewStudentSupervisor` |
+| GET | `/api/v1/trials/new-students/stats` | new_students.view | `lessons/trial.controller.ts#TrialController.newStudentStats` |
 | GET | `/api/v1/trials/prospects` | trials.view | `lessons/trial.controller.ts#TrialController.prospects` |
 | POST | `/api/v1/trials/prospects` | trials.manage | `lessons/trial.controller.ts#TrialController.createProspect` |
 | GET | `/api/v1/trials/slots` | trials.view | `lessons/trial.controller.ts#TrialController.slots` |

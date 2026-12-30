@@ -45,6 +45,8 @@ import { useNewStudents, useTrialOp } from './hooks'
 import { SubscriptionForm, draftFrom, formErrors, toInput, type SubscriptionDraft } from './SubscriptionForm'
 import { NewStudentSetup, type SetupIntent } from './NewStudentSetup'
 import { EnteredFamilies } from '@/features/intake/EnteredFamilies'
+import { NewStudentStats } from './NewStudentStats'
+import { SRC } from './sourceCopy'
 import '../teachers/teachers.css'
 import './trials.css'
 import './new-students.css'
@@ -189,9 +191,7 @@ export function NewStudentsPage() {
         selected={open?.trialId === s.trialId}
         onOpen={() => setOpenId(s.trialId)}
         quiet={status === 'signed_up' && !!group}
-        status={
-          undefined
-        }
+        status={<Badge tone="ok">{tx(SRC.trialAny.label)}</Badge>}
         fact={fact}
         age={<Age iso={since(s)} late={late} />}
         actions={<RowActions label={`${tx(NS.moreActions)}: ${s.parent.name}`} primary={primary} more={more(s)} />}
@@ -253,6 +253,7 @@ export function NewStudentsPage() {
                   s={open}
                   status={
                     <>
+                      <Badge tone="ok">{tx(SRC.trialAny.label)}</Badge>
                       <Badge tone={STATUS[openStatus].tone} dot>{tx(STATUS[openStatus].label)}</Badge>
                       <Age iso={since(open)} late={assignLate(open, openStatus)} />
                     </>
@@ -267,6 +268,7 @@ export function NewStudentsPage() {
             }
           }
         >
+          <NewStudentStats />
           <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
             {students.length === 0 ? (
               // The one empty state of the page: what will be here, and where it comes from.
