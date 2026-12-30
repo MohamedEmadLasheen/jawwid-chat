@@ -29,8 +29,8 @@ export class TeacherApplicationPublicController {
   @Public()
   @Get('form')
   @Header('Cache-Control', 'no-store')
-  form(@Query('job') job?: string, @Query('lang') lang?: string) {
-    return this.service.form(job, lang);
+  form(@Query('job') job?: string, @Query('lang') lang?: string, @Query('subject') subject?: string) {
+    return this.service.form(job, lang, subject);
   }
 
   @Public()

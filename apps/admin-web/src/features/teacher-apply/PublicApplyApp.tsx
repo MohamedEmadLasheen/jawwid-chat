@@ -7,6 +7,7 @@ import { ApplyPage } from './ApplyPage'
 import { StatusPage } from './StatusPage'
 import { JobsPage } from './JobsPage'
 import { JobApplyPage } from './JobApplyPage'
+import { SubjectApplyPage } from './SubjectApplyPage'
 import './apply.css'
 
 /** The public application pages are for people with no account: no sign-in, no session, no realtime, no calls. */
@@ -36,6 +37,7 @@ export function PublicApplyApp() {
           <Route path="/apply" element={<ApplyPage />} />
           <Route path="/apply/jobs" element={<JobsPage />} />
           <Route path="/apply/jobs/:slug" element={<JobApplyPage />} />
+          <Route path="/apply/subjects/:subject" element={<SubjectApplyPage />} />
           <Route path="/apply/status/:token" element={<StatusPage />} />
           <Route path="*" element={<Navigate to="/apply" replace />} />
         </Routes>

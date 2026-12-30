@@ -6,11 +6,11 @@ import { FilterChips } from '@/shared/components/FilterChips'
 import { Icon } from '@/shared/components/Icon'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { QueryBoundary } from '@/shared/components/States'
-import type { FormQuestion, QuestionBody, QuestionKind, SavedText } from './api'
-import { KIND_LABEL, STEP_LABEL, T, useCopy } from './copy'
-import { useFormMutations, useFormQuestions, useSavedTexts, useSaveText } from './hooks'
+import type { FormQuestion, QuestionBody, QuestionKind, SavedText, SubjectKey } from './api'
+import { KIND_LABEL, STEP_LABEL, SUBJECT_LABEL, T, useCopy } from './copy'
+import { useFormMutations, useFormQuestions, useSavedTexts, useSaveText, useSubjectForms } from './hooks'
 
-type Tab = 'questions' | 'texts'
+type Tab = 'questions' | 'subjects' | 'texts'
 
 /** The form's questions and the saved texts. Whoever can see the page can change them; the server decides again. */
 export function ApplicantSettings() {
@@ -28,11 +28,12 @@ export function ApplicantSettings() {
           onChange={setTab}
           options={[
             { value: 'questions', label: tx(T.tabQuestions) },
+            { value: 'subjects', label: tx(T.tabSubjects) },
             { value: 'texts', label: tx(T.tabTexts) },
           ]}
         />
       </div>
-      {tab === 'questions' ? <QuestionsEditor /> : <TextsEditor />}
+      {tab === 'questions' ? <QuestionsEditor /> : tab === 'subjects' ? <SubjectForms /> : <TextsEditor />}
     </section>
   )
 }
@@ -41,11 +42,66 @@ function errorText(e: unknown, locale: 'ar' | 'en', fallback: string): string {
   return e instanceof ApiError ? e.localized(locale) : fallback
 }
 
-function QuestionsEditor() {
+/** PD-98: each subject has its own direct link and its own form; the general form keeps its link too. */
+function SubjectForms() {
+  const tx = useCopy()
+  const list = useSubjectForms()
+  const [editing, setEditing] = useState<string | null>(null)
+  const [copied, setCopied] = useState('')
+  const copy = async (key: string, path: string, url: string | null) => {
+    try {
+      await navigator.clipboard.writeText(url ?? `${window.location.origin}${path}`)
+      setCopied(key)
+      setTimeout(() => setCopied(''), 2000)
+    } catch { /* the link is shown on the row */ }
+  }
+  if (editing) {
+    return (
+      <div className="tap-settings__body" data-testid="subject-form-editor">
+        <div className="tap-buttons">
+          <button type="button" className="btn" onClick={() => setEditing(null)}>{tx(T.backToSubjects)}</button>
+          <strong>{tx(T.subjectFormOf)} {tx(SUBJECT_LABEL[editing as SubjectKey])}</strong>
+        </div>
+        <QuestionsEditor subject={editing} />
+      </div>
+    )
+  }
+  const rows: Array<{ key: string; title: string; path: string; url: string | null; hint: string; subject?: string }> = [
+    ...(list.data?.subjects ?? []).map((s) => ({ key: s.subject, title: tx(SUBJECT_LABEL[s.subject as SubjectKey] ?? { ar: s.subject, en: s.subject }), path: s.path, url: s.url, hint: `${s.questionCount} ${tx(T.questionsCount)}`, subject: s.subject })),
+    ...(list.data ? [{ key: 'general', title: tx(T.generalForm), path: list.data.general.path, url: list.data.general.url, hint: tx(T.generalFormHint) }] : []),
+  ]
+  return (
+    <QueryBoundary isLoading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}>
+      <div className="tap-settings__body">
+        <p className="field__hint">{tx(T.subjectsHint)}</p>
+        <ul className="tap-qlist">
+          {rows.map((r) => (
+            <li key={r.key} className="tap-q" data-testid={`subject-${r.key}`}>
+              <div className="tap-q__main">
+                <span className="tap-q__label" dir="auto">{r.title}</span>
+                <span className="rw-sub" dir="ltr">{r.url ?? r.path} · <span dir="auto">{r.hint}</span></span>
+              </div>
+              <div className="tap-q__actions">
+                <button type="button" className="btn btn--sm" aria-label={`${tx(T.copyLink)}: ${r.title}`} onClick={() => void copy(r.key, r.path, r.url)}>
+                  {copied === r.key ? tx(T.copied) : tx(T.copyLink)}
+                </button>
+                {r.subject ? (
+                  <button type="button" className="btn btn--sm" aria-label={`${tx(T.editForm)}: ${r.title}`} onClick={() => setEditing(r.subject!)}>{tx(T.editForm)}</button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </QueryBoundary>
+  )
+}
+
+function QuestionsEditor({ subject }: { subject?: string } = {}) {
   const tx = useCopy()
   const { locale } = useI18n()
-  const form = useFormQuestions()
-  const m = useFormMutations()
+  const form = useFormQuestions(subject)
+  const m = useFormMutations(subject)
   const [editing, setEditing] = useState<FormQuestion | 'new' | null>(null)
   const [removing, setRemoving] = useState<FormQuestion | null>(null)
   const all = form.data?.questions ?? []
@@ -122,7 +178,7 @@ function QuestionsEditor() {
           )
         })}
       </div>
-      {editing && <QuestionDialog question={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <QuestionDialog question={editing === 'new' ? null : editing} subject={subject} onClose={() => setEditing(null)} />}
       {removing && (
         <Dialog
           title={tx(T.removeQuestion)}
@@ -154,10 +210,10 @@ function QuestionsEditor() {
 const KINDS: QuestionKind[] = ['text', 'textarea', 'number', 'choice', 'multichoice', 'yesno', 'files', 'video']
 const newValue = () => `opt_${Math.random().toString(36).slice(2, 8)}`
 
-function QuestionDialog({ question, onClose }: { question: FormQuestion | null; onClose: () => void }) {
+function QuestionDialog({ question, subject, onClose }: { question: FormQuestion | null; subject?: string; onClose: () => void }) {
   const tx = useCopy()
   const { locale } = useI18n()
-  const m = useFormMutations()
+  const m = useFormMutations(subject)
   const locked = question?.locked === true
   const [label, setLabel] = useState(question?.labelAr ?? '')
   const [help, setHelp] = useState(question?.helpAr ?? '')

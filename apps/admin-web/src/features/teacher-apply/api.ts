@@ -38,6 +38,8 @@ export interface FormDefinition {
   limits: UploadLimits
   /** PD-96: set for a staff job's form. A closed job answers `closed` with a message and no questions. */
   job?: JobSummary | null
+  /** PD-98: set on a subject's own link; the subject is already chosen and not asked. */
+  subject?: { value: string; label: string } | null
   closed?: boolean
   closedMessage?: string
 }
@@ -154,21 +156,21 @@ const langQuery = () => (getApplyLang() === 'en' ? 'lang=en' : '')
 /** A server-written message is Arabic; in English the page shows its own English line instead. */
 export const serverText = (e: { message: string }, fallback: string): string => (e.message || fallback)
 
-export const fetchForm = (job?: string) =>
-  call<FormDefinition>('GET', `/apply/form?${[job ? `job=${encodeURIComponent(job)}` : '', langQuery()].filter(Boolean).join('&')}`.replace(/\?$/, ''))
+export const fetchForm = (job?: string, subject?: string) =>
+  call<FormDefinition>('GET', `/apply/form?${[job ? `job=${encodeURIComponent(job)}` : '', subject ? `subject=${encodeURIComponent(subject)}` : '', langQuery()].filter(Boolean).join('&')}`.replace(/\?$/, ''))
 
 export const fetchJobs = () => call<{ jobs: JobSummary[] }>('GET', `/apply/jobs${langQuery() ? `?${langQuery()}` : ''}`)
 
-export const mintUpload = (input: { formToken: string; job?: string; questionKey: string; fileName: string; mimeType: string; byteSize: number }) =>
+export const mintUpload = (input: { formToken: string; job?: string; subject?: string; questionKey: string; fileName: string; mimeType: string; byteSize: number }) =>
   call<UploadGrant>('POST', '/apply/uploads', input)
 
-export const completeUpload = (uploadId: string, formToken: string, job?: string) =>
-  call<{ ok: boolean }>('POST', `/apply/uploads/${encodeURIComponent(uploadId)}/complete`, { formToken, ...(job ? { job } : {}) })
+export const completeUpload = (uploadId: string, formToken: string, job?: string, subject?: string) =>
+  call<{ ok: boolean }>('POST', `/apply/uploads/${encodeURIComponent(uploadId)}/complete`, { formToken, ...(job ? { job } : {}), ...(subject ? { subject } : {}) })
 
 export const deleteUpload = (uploadId: string, formToken: string) =>
   call<{ ok: boolean }>('DELETE', `/apply/uploads/${encodeURIComponent(uploadId)}?formToken=${encodeURIComponent(formToken)}`)
 
-export const submitApplication = (input: { formToken: string; job?: string; website: string; answers: Record<string, unknown> }) =>
+export const submitApplication = (input: { formToken: string; job?: string; subject?: string; website: string; answers: Record<string, unknown> }) =>
   call<{ ok: boolean; trackingToken: string; trackingPath: string | null }>('POST', '/apply', input)
 
 export const fetchStatus = (token: string) => call<StatusView>('GET', `/apply/status/${encodeURIComponent(token)}${langQuery() ? `?${langQuery()}` : ''}`)

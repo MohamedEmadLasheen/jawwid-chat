@@ -197,10 +197,17 @@ export const applicantKeys = {
   list: (stage: string, subject: string, q: string) => ['teacher-applications', 'list', stage, subject, q] as const,
   all: ['teacher-applications'] as const,
   detail: (id: string) => ['teacher-applications', 'detail', id] as const,
-  form: ['teacher-applications', 'form'] as const,
+  form: (subject?: string) => ['teacher-applications', 'form', subject ?? 'general'] as const,
+  subjectForms: ['teacher-applications', 'form-subjects'] as const,
   texts: ['teacher-applications', 'texts'] as const,
   byTeacher: (teacherId: string) => ['teacher-applications', 'by-teacher', teacherId] as const,
 }
+
+/** PD-98: one of the five subjects' own forms; without it, the general teachers' form. */
+const subjectQuery = (subject?: string) => (subject ? `?subject=${encodeURIComponent(subject)}` : '')
+
+export interface SubjectFormRow { subject: string; path: string; url: string | null; questionCount: number }
+export interface SubjectForms { subjects: SubjectFormRow[]; general: { path: string; url: string | null } }
 
 export const applicantApi = {
   access: () => api.get<ApplicantAccess>(`${base}/access`),
@@ -216,11 +223,12 @@ export const applicantApi = {
   assignees: () => api.get<{ items: Array<{ id: string; name: string; role: string }> }>(`${base}/meeting/assignees`),
   disable: (id: string) => api.post<ApplicantDetail>(`${base}/${id}/disable-account`),
   byTeacher: (teacherId: string) => api.get<{ id: string }>(`${base}/by-teacher/${teacherId}`),
-  form: () => api.get<{ questions: FormQuestion[] }>(`${base}/form/questions`),
-  createQuestion: (b: QuestionBody) => api.post<{ questions: FormQuestion[] }>(`${base}/form/questions`, b),
+  form: (subject?: string) => api.get<{ questions: FormQuestion[] }>(`${base}/form/questions${subjectQuery(subject)}`),
+  subjectForms: () => api.get<SubjectForms>(`${base}/form/subjects`),
+  createQuestion: (b: QuestionBody, subject?: string) => api.post<{ questions: FormQuestion[] }>(`${base}/form/questions${subjectQuery(subject)}`, b),
   updateQuestion: (id: string, b: QuestionBody) => api.patch<{ questions: FormQuestion[] }>(`${base}/form/questions/${id}`, b),
   removeQuestion: (id: string) => api.delete<{ questions: FormQuestion[] }>(`${base}/form/questions/${id}`),
-  reorder: (order: Array<{ id: string; step: number }>) => api.post<{ questions: FormQuestion[] }>(`${base}/form/questions/reorder`, { order }),
+  reorder: (order: Array<{ id: string; step: number }>, subject?: string) => api.post<{ questions: FormQuestion[] }>(`${base}/form/questions/reorder${subjectQuery(subject)}`, { order }),
   texts: () => api.get<{ texts: SavedText[] }>(`${base}/form/texts`),
   saveText: (key: string, body: string) => api.put<{ texts: SavedText[] }>(`${base}/form/texts/${encodeURIComponent(key)}`, { body }),
 }

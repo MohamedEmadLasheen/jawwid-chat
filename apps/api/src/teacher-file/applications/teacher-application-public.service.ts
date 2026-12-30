@@ -15,11 +15,13 @@ import { HIRE_PREFIX, formatInterview, outgoingText, renderStageMessage, trialIn
 import { ApplicationMailer } from './application-mail';
 import {
   audiencesForJob, conflict, ensureDefaults, ensureHiringDefaults, hashIp, JOB_CLOSED_MESSAGE, loadJobBySlug, loadJobs, loadQuestions, loadTexts,
-  newTrackingToken, notFound, publicOrganizationId, trackingUrl, validation, type JobRow,
+  newTrackingToken, notFound, publicOrganizationId, readSubject, subjectAudience, trackingUrl, validation, type FormAudience, type JobRow,
 } from './application-common';
 import { HIRING_STEPS } from './hiring-catalog';
 import { CLOSED_EN, DEPT_EN, HIRING_STEPS_EN, JOB_EN, Lang, OPTIONS_EN, STAGE_EN, STAFF_Q_EN, STEPS_EN, TEACHER_Q_EN, langOf } from './application-english';
 
+const SUBJECT_AR: Record<Subject, string> = { quran: 'القرآن الكريم', arabic: 'اللغة العربية', math: 'الرياضيات', english: 'اللغة الإنجليزية', science: 'العلوم' };
+const SUBJECT_EN: Record<Subject, string> = { quran: 'The Holy Quran', arabic: 'Arabic language', math: 'Mathematics', english: 'English language', science: 'Science' };
 const UPLOAD_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_PENDING_DRAFTS = 3000;
 const MAX_SUBMISSIONS_PER_TASK = 10;
@@ -82,7 +84,7 @@ export class TeacherApplicationPublicService {
    * GET /apply/form (teachers) and GET /apply/form?job=<slug> (staff hiring). A closed job answers `{ job: { open: false },
    * closedMessage }` and no questions; an unknown slug is a 404.
    */
-  async form(jobSlug?: unknown, langRaw?: unknown) {
+  async form(jobSlug?: unknown, langRaw?: unknown, subjectRaw?: unknown) {
     const lang = langOf(langRaw);
     const en = lang === 'en';
     const org = await publicOrganizationId(this.prisma);
@@ -92,12 +94,15 @@ export class TeacherApplicationPublicService {
       if (!job) throw notFound();
       if (!job.is_open) return { job: this.jobView(job, lang), closed: true, closedMessage: en ? CLOSED_EN : JOB_CLOSED_MESSAGE };
     }
-    const questions = await loadQuestions(this.prisma, org, false, job ? audiencesForJob(job) : ['teacher']);
+    const subject = this.subjectOf(job, subjectRaw);
+    const questions = (await loadQuestions(this.prisma, org, false, this.audiences(job, subject)))
+      .filter((q) => !(subject && q.key === 'subject')); // PD-98: the link already chose the subject, so it is not asked
     return {
       formToken: issueApplyToken(),
       minFillMs: APPLY_MIN_FILL_MS,
       steps: en ? (job ? HIRING_STEPS : STEPS).map((s) => ({ step: s.step, title: (job ? HIRING_STEPS_EN : STEPS_EN)[s.step] ?? s.title })) : job ? HIRING_STEPS : STEPS,
       job: job ? this.jobView(job, lang) : null,
+      subject: subject ? { value: subject, label: (en ? SUBJECT_EN : SUBJECT_AR)[subject] } : null,
       closed: false,
       questions: questions.map((q) => ({
         id: q.id, key: q.key, step: q.step, kind: q.kind, ...this.questionText(q, lang, !!job), options: en ? this.optionsEn(q) : q.options,
@@ -105,6 +110,17 @@ export class TeacherApplicationPublicService {
       })),
       limits: this.limits(),
     };
+  }
+
+  /** PD-98: `subject` names one of the five subject forms; it never goes with a staff job. */
+  private subjectOf(job: JobRow | null, raw: unknown): Subject | null {
+    const subject = readSubject(raw);
+    if (subject && job) throw validation('subject', 'مادة غير صحيحة');
+    return subject;
+  }
+
+  private audiences(job: JobRow | null, subject: Subject | null): FormAudience[] {
+    return job ? audiencesForJob(job) : subject ? [subjectAudience(subject)] : ['teacher'];
   }
 
   /** The wording of a question: the English staff typed, else the seeded English, else the Arabic (never blank). */
@@ -149,7 +165,8 @@ export class TeacherApplicationPublicService {
     if (byteSize > UPLOAD_LIMITS[kind].maxBytes) throw validation('byteSize', `الملف أكبر من الحد المسموح (${Math.round(UPLOAD_LIMITS[kind].maxBytes / 1048576)} ميجابايت)`);
     const org = await publicOrganizationId(this.prisma);
     const job = await this.openJob(org, body.job);
-    const questions = await loadQuestions(this.prisma, org, false, job ? audiencesForJob(job) : ['teacher']);
+    const subject = this.subjectOf(job, body.subject);
+    const questions = await loadQuestions(this.prisma, org, false, this.audiences(job, subject));
     const q = questions.find((x) => x.key === questionKey);
     if (!q || (q.kind !== 'files' && q.kind !== 'video' && q.kind !== 'audio')) throw validation('questionKey', 'سؤال غير صحيح');
     if (!UPLOADS_FOR[q.kind].includes(kind)) throw validation('mimeType', 'نوع الملف لا يناسب هذا السؤال');
@@ -211,7 +228,10 @@ export class TeacherApplicationPublicService {
     await ensureDefaults(this.prisma, org);
     const job = await this.openJob(org, body.job);
     const circle = job ? 'hiring' : 'teacher';
-    const questions = await loadQuestions(this.prisma, org, false, job ? audiencesForJob(job) : ['teacher']);
+    const subject = this.subjectOf(job, body.subject);
+    const questions = await loadQuestions(this.prisma, org, false, this.audiences(job, subject));
+    // PD-98: on a subject's own link the subject is the link's, whatever the body says.
+    if (subject) answers.subject = subject;
     const wanted = new Set<string>();
     for (const q of questions) {
       const v = answers[q.key] as { uploadIds?: unknown } | undefined;
