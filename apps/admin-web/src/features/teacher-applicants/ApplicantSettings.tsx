@@ -161,6 +161,8 @@ function QuestionDialog({ question, onClose }: { question: FormQuestion | null; 
   const locked = question?.locked === true
   const [label, setLabel] = useState(question?.labelAr ?? '')
   const [help, setHelp] = useState(question?.helpAr ?? '')
+  const [labelEn, setLabelEn] = useState(question?.labelEn ?? '')
+  const [helpEn, setHelpEn] = useState(question?.helpEn ?? '')
   const [kind, setKind] = useState<QuestionKind>(question?.kind ?? 'text')
   const [step, setStep] = useState(question?.step ?? 1)
   const [required, setRequired] = useState(locked ? true : (question?.required ?? false))
@@ -171,7 +173,7 @@ function QuestionDialog({ question, onClose }: { question: FormQuestion | null; 
   const error = m.create.error ?? m.update.error
 
   const save = () => {
-    const body: QuestionBody = { kind, step, label: label.trim(), help: help.trim() || null, required: locked ? true : required }
+    const body: QuestionBody = { kind, step, label: label.trim(), help: help.trim() || null, labelEn: labelEn.trim() || null, helpEn: helpEn.trim() || null, required: locked ? true : required }
     if (hasOptions) body.options = options.filter((o) => o.label.trim()).map((o) => ({ value: o.value, label: o.label.trim() }))
     if (question) m.update.mutate({ id: question.id, body }, { onSuccess: onClose })
     else m.create.mutate(body, { onSuccess: onClose })
@@ -198,6 +200,14 @@ function QuestionDialog({ question, onClose }: { question: FormQuestion | null; 
         <label className="field">
           <span className="field__label">{tx(T.questionHelp)}</span>
           <input className="input" dir="auto" maxLength={300} value={help} onChange={(e) => setHelp(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field__label">English text of the question (optional, shown on the English form)</span>
+          <input className="input" dir="ltr" maxLength={300} value={labelEn} onChange={(e) => setLabelEn(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field__label">English help line (optional)</span>
+          <input className="input" dir="ltr" maxLength={300} value={helpEn} onChange={(e) => setHelpEn(e.target.value)} />
         </label>
         <div className="field">
           <span className="field__label" id="tap-q-kind">{tx(T.questionKind)}</span>

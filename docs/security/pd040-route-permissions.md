@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-890 routes.
+894 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -365,6 +365,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | PATCH | `/api/v1/lesson-groups/:id/members/:learnerId` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.setRenewal` |
 | POST | `/api/v1/lesson-groups/:id/payment-requests` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.requestPayment` |
 | PUT | `/api/v1/lesson-groups/:id/slots` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.setSlots` |
+| POST | `/api/v1/lesson-groups/:id/subjects` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.addSubject` |
+| DELETE | `/api/v1/lesson-groups/:id/subjects/:subjectId` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.removeSubject` |
+| PATCH | `/api/v1/lesson-groups/:id/subjects/:subjectId` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.updateSubject` |
 | GET | `/api/v1/lesson-groups/:id/teacher-rate` | teacher_files.finance | `teacher-file/lesson-group-rate.controller.ts#LessonGroupRateController.read` |
 | PUT | `/api/v1/lesson-groups/:id/teacher-rate` | teacher_files.finance | `teacher-file/lesson-group-rate.controller.ts#LessonGroupRateController.set` |
 | POST | `/api/v1/lesson-groups/moves` | billing.record | `lesson-groups/lesson-groups.controller.ts#LessonGroupsController.confirmMove` |
@@ -742,6 +745,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/stripe/webhook` | public | `billing/stripe-webhook.controller.ts#StripeWebhookController.webhook` |
 | PUT | `/api/v1/student-arab-marks` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.set` |
 | GET | `/api/v1/student-arab-marks/access` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.access` |
+| PUT | `/api/v1/student-arab-marks/bulk` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.setMany` |
 | GET | `/api/v1/student-arab-marks/learners/:learnerId` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.ofLearner` |
 | GET | `/api/v1/student-arab-marks/teachers/:teacherId` | chat.use | `student-arab-mark/student-arab-mark.controller.ts#StudentArabMarkController.forTeacher` |
 | POST | `/api/v1/subscription-exceptions/:id/revoke` | subscriptions.manage | `billing/subscriptions.controller.ts#SubscriptionsController.revoke` |

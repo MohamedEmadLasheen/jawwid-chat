@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { COPY } from './copy'
+import { dateLocale, getApplyLang, useApplyLang } from './lang'
 import { ApplyError, fetchStatus, type StatusView } from './api'
 import { Hero } from './ApplyPage'
 import { TaskSection } from './TaskSection'
@@ -12,7 +13,7 @@ export function formatInterview(at: string, timeZone: string): { day: string; ti
   const d = new Date(at)
   const safe = (tz: string) => {
     try {
-      new Intl.DateTimeFormat('ar-u-nu-latn', { timeZone: tz })
+      new Intl.DateTimeFormat(dateLocale(), { timeZone: tz })
       return tz
     } catch {
       return 'UTC'
@@ -20,13 +21,13 @@ export function formatInterview(at: string, timeZone: string): { day: string; ti
   }
   const tz = safe(timeZone)
   return {
-    day: new Intl.DateTimeFormat('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz }).format(d),
-    time: new Intl.DateTimeFormat('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(d),
-    zone: new Intl.DateTimeFormat('ar-u-nu-latn', { timeZone: tz, timeZoneName: 'long' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? tz,
+    day: new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz }).format(d),
+    time: new Intl.DateTimeFormat(dateLocale(), { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(d),
+    zone: tz === 'Africa/Cairo' || tz === 'Egypt' ? (getApplyLang() === 'en' ? 'Cairo time' : 'بتوقيت القاهرة') : (new Intl.DateTimeFormat(dateLocale(), { timeZone: tz, timeZoneName: 'long' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? tz),
   }
 }
 
-const dateOnly = (iso: string) => new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
+const dateOnly = (iso: string) => new Intl.DateTimeFormat(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
 
 function safeLink(url: string | null): string | null {
   if (!url) return null
@@ -42,6 +43,7 @@ export function StatusPage() {
   const { token = '' } = useParams()
   const [view, setView] = useState<StatusView | null>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading')
+  const lang = useApplyLang()
 
   const load = useCallback(async () => {
     try {
@@ -53,7 +55,7 @@ export function StatusPage() {
       // A refresh that fails keeps what is on screen; only the first load shows an error.
       else setState((s) => (s === 'ok' ? s : 'error'))
     }
-  }, [token])
+  }, [token, lang])
 
   useEffect(() => {
     void load()
@@ -155,7 +157,7 @@ export function StatusPage() {
             <h2 className="ap-h ap-h--sm">{COPY.status.interviewTitle}</h2>
             <p className="ap-when">
               <strong>{when.day}</strong>
-              <span>الساعة {when.time}</span>
+              <span>{COPY.status.atTime(when.time)}</span>
               <small>{when.zone}</small>
             </p>
             {meeting && (

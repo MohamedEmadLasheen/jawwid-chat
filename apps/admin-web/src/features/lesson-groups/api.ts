@@ -56,7 +56,29 @@ export interface GroupAlert {
   learnerId?: string
 }
 
+/** One subject of a course: the first is the group's own; the others each have their own teacher and weekly times. */
+export interface GroupSubject {
+  /** null for the first subject (the group's own). */
+  id: string | null
+  subject: string
+  teacher: PersonRef
+  /** The subject's fixed substitute teacher (optional). Offered first when the teacher cannot give a lesson; never put on a lesson by itself. */
+  substitute?: PersonRef | null
+  primary: boolean
+  slots: GroupSlot[]
+}
+
+/** One supervisor of a group, with the written note of what they are responsible for (a note, not a permission). */
+export interface GroupSupervisor {
+  staffId: string
+  name: string
+  responsibility: string | null
+  primary: boolean
+}
+
 export interface GroupDetail extends GroupSummary {
+  subjects?: GroupSubject[]
+  supervisors?: GroupSupervisor[]
   startsOn: string | null
   endsOn: string | null
   lessonsTotal: number | null
@@ -72,6 +94,12 @@ export interface CreateGroup {
   subject: string
   teacherId: string
   supervisorId: string
+  /** Several supervisors: the first is the group's own. Replaces `supervisorId` when sent. */
+  supervisors?: Array<{ staffId: string; responsibility: string | null }>
+  /** Extra subjects of the course (each its own teacher and weekly times). */
+  subjects?: Array<{ subject: string; teacherId: string; substituteTeacherId?: string | null; slots: GroupSlot[] }>
+  /** The fixed substitute of the first subject (optional). */
+  substituteTeacherId?: string | null
   maxStudents?: number | null
   priceMinor: number
   currency?: string
@@ -82,7 +110,7 @@ export interface CreateGroup {
   slots: GroupSlot[]
 }
 
-export type UpdateGroup = Partial<Pick<CreateGroup, 'name' | 'maxStudents' | 'priceMinor' | 'supervisorId' | 'trialMode' | 'teacherId'>> & { closed?: boolean }
+export type UpdateGroup = Partial<Pick<CreateGroup, 'name' | 'subject' | 'maxStudents' | 'priceMinor' | 'supervisorId' | 'supervisors' | 'trialMode' | 'teacherId' | 'substituteTeacherId'>> & { closed?: boolean }
 
 export interface AddMember {
   learnerId: string
@@ -125,6 +153,14 @@ export interface TeacherRate {
   hourlyRate: number
   currency: string
   effectiveFrom: string
+  /** A rate for ONE teacher of the group (a subject's teacher); none = the group's own rate. */
+  teacherId?: string
+}
+
+/** What the rate screen shows: the group's own rate, and one entry per extra-subject teacher with their own rate. */
+export interface RateView {
+  current: TeacherRate | null
+  teachers: Array<{ teacherId: string; name: string; subject: string; first: boolean; current: TeacherRate | null }>
 }
 
 /** The students of ONE group lesson (staff view). `priceKind` arrives only for who may see prices. */
@@ -133,6 +169,8 @@ export interface GroupLessonStudents {
   students: Array<{ learnerId: string; name: string; present: boolean | null; priceKind?: PriceKind | null }>
   /** Whether THIS viewer may postpone the group's lesson or put a substitute in. */
   canManage?: boolean
+  /** The subject's fixed substitute, to preselect in the substitute step (the choice stays free). */
+  suggestedSubstitute?: PersonRef | null
   outcome?: string | null
 }
 
@@ -156,8 +194,24 @@ export const groupsApi = {
   movePreview: (body: MoveBody) => api.post<MovePreview>('/lesson-groups/moves/preview', body),
   move: (body: MoveBody & { extraLessons?: number }) => api.post<{ ok?: boolean }>('/lesson-groups/moves', { ...body, confirm: true }),
   /** The finance gate only: a 403 for everyone else, so the panel is simply not drawn. */
-  rate: (id: string) => api.get<TeacherRate | null>(`/lesson-groups/${enc(id)}/teacher-rate`),
-  setRate: (id: string, body: TeacherRate) => api.put<TeacherRate>(`/lesson-groups/${enc(id)}/teacher-rate`, body),
+  rate: async (id: string): Promise<RateView> => {
+    type Dto = { hourlyRate: string | number; currency: string; effectiveFrom: string }
+    const r = await api.get<Record<string, unknown> | null>(`/lesson-groups/${enc(id)}/teacher-rate`)
+    const num = (d: Dto | null | undefined): TeacherRate | null => (d ? { hourlyRate: Number(d.hourlyRate), currency: d.currency, effectiveFrom: d.effectiveFrom } : null)
+    if (!r) return { current: null, teachers: [] }
+    // The answer is { current, history, byTeacher, teachers }; an older answer is the rate itself.
+    if (!('current' in r)) return { current: num(r as unknown as Dto), teachers: [] }
+    const by = (r.byTeacher as Array<{ teacherId: string; current: Dto | null }> | undefined) ?? []
+    const list = (r.teachers as Array<{ teacherId: string; name: string; subject: string; first: boolean }> | undefined) ?? []
+    return {
+      current: num(r.current as Dto | null),
+      teachers: list.map((t) => ({ ...t, current: t.first ? null : num(by.find((b) => b.teacherId === t.teacherId)?.current) })),
+    }
+  },
+  setRate: (id: string, body: TeacherRate) => api.put<unknown>(`/lesson-groups/${enc(id)}/teacher-rate`, body),
+  addSubject: (id: string, body: { subject: string; teacherId: string; substituteTeacherId?: string | null; slots: GroupSlot[] }) => api.post<GroupDetail>(`/lesson-groups/${enc(id)}/subjects`, body),
+  updateSubject: (id: string, subjectId: string, body: { subject?: string; teacherId?: string; substituteTeacherId?: string | null; slots?: GroupSlot[] }) => api.patch<GroupDetail>(`/lesson-groups/${enc(id)}/subjects/${enc(subjectId)}`, body),
+  removeSubject: (id: string, subjectId: string) => api.delete<GroupDetail>(`/lesson-groups/${enc(id)}/subjects/${enc(subjectId)}`),
   lessonStudents: (lessonId: string) => api.get<GroupLessonStudents>(`/lessons/${enc(lessonId)}/group`),
   postpone: (lessonId: string) => api.post<{ ok?: boolean }>(`/lessons/${enc(lessonId)}/postpone`, {}),
   substitute: (lessonId: string, body: { teacherId: string; reason?: string }) => api.post<{ ok?: boolean }>(`/lessons/${enc(lessonId)}/substitute`, body),

@@ -29,9 +29,15 @@ export function zonedLocalToIso(local: string, timeZone: string): string | null 
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
-/** Same words as the server's message ("الأحد، 3 يناير 2027 في 8:00 م توقيت …"), Latin digits. */
+/** The zone's name: Cairo is the academy's clock ("بتوقيت القاهرة"), never the system's "توقيت شرق أوروبا الرسمي". */
+export function zoneLabel(iso: string, timeZone: string): string {
+  if (timeZone === 'Africa/Cairo' || timeZone === 'Egypt') return 'بتوقيت القاهرة'
+  return new Intl.DateTimeFormat('ar-u-nu-latn', { timeZone, timeZoneName: 'long' }).formatToParts(new Date(iso)).find((x) => x.type === 'timeZoneName')?.value ?? timeZone
+}
+
+/** Same words as the server's message ("الأحد، 3 يناير 2027 في 8:00 م بتوقيت القاهرة"), Latin digits. */
 export function formatInterview(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('ar-u-nu-latn', {
+  const when = new Intl.DateTimeFormat('ar-u-nu-latn', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -39,13 +45,12 @@ export function formatInterview(iso: string, timeZone: string): string {
     hour: 'numeric',
     minute: '2-digit',
     timeZone,
-    timeZoneName: 'long',
   }).format(new Date(iso))
+  return `${when} ${zoneLabel(iso, timeZone)}`
 }
 
 /** A short form for a list row: "3 يناير، 8:00 م (Africa/Cairo)". */
 export function formatInterviewShort(iso: string, timeZone: string): string {
   const when = new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone }).format(new Date(iso))
-  const zone = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'short' }).formatToParts(new Date(iso)).find((x) => x.type === 'timeZoneName')?.value ?? timeZone
-  return `${when} (${zone})`
+  return `${when} (${zoneLabel(iso, timeZone)})`
 }

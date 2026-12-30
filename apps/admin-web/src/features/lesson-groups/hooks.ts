@@ -80,7 +80,19 @@ export function useConfirmMove() {
 }
 export function useSetRate(id: string) {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (b: TeacherRate) => groupsApi.setRate(id, b), onSuccess: (r) => qc.setQueryData(groupKeys.rate(id), r) })
+  return useMutation({ mutationFn: (b: TeacherRate) => groupsApi.setRate(id, b), onSuccess: () => qc.invalidateQueries({ queryKey: groupKeys.rate(id) }) })
+}
+export function useAddSubject(id: string) {
+  const refresh = useRefresh()
+  return useMutation({ mutationFn: (b: { subject: string; teacherId: string; substituteTeacherId?: string | null; slots: GroupSlot[] }) => groupsApi.addSubject(id, b), onSuccess: refresh })
+}
+export function useUpdateSubject(id: string) {
+  const refresh = useRefresh()
+  return useMutation({ mutationFn: (a: { subjectId: string; body: { subject?: string; teacherId?: string; substituteTeacherId?: string | null; slots?: GroupSlot[] } }) => groupsApi.updateSubject(id, a.subjectId, a.body), onSuccess: refresh })
+}
+export function useRemoveSubject(id: string) {
+  const refresh = useRefresh()
+  return useMutation({ mutationFn: (subjectId: string) => groupsApi.removeSubject(id, subjectId), onSuccess: refresh })
 }
 
 export function useGroupLessonStudents(lessonId: string) {

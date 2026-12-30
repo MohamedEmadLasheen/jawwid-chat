@@ -17,12 +17,12 @@ export interface HiringDepartmentSeed {
   kind: 'operations' | 'teachers' | 'sales' | null;
 }
 export const HIRING_DEPARTMENTS: readonly HiringDepartmentSeed[] = [
-  { key: 'follow', label: 'المتابعة', kind: 'operations' },
+  { key: 'follow', label: 'التشغيل', kind: 'operations' },
   { key: 'sales', label: 'المبيعات', kind: 'sales' },
   { key: 'teachers', label: 'المعلمين', kind: 'teachers' },
-  { key: 'marketing', label: 'الماركتينج', kind: null },
-  { key: 'accounts', label: 'الحسابات', kind: null },
-  { key: 'programming', label: 'البرمجة', kind: null },
+  { key: 'marketing', label: 'التسويق', kind: null },
+  { key: 'accounts', label: 'محاسب', kind: null },
+  { key: 'programming', label: 'مبرمج', kind: null },
 ];
 
 export interface HiringJobSeed {
@@ -37,17 +37,17 @@ const manager = (department: string, label: string): HiringJobSeed => ({ slug: `
 
 /** Open by default: the three supervisions. Everything else is closed until the super admin opens it. */
 export const HIRING_JOBS: readonly HiringJobSeed[] = [
-  employee('follow-supervisor', 'follow', 'إشراف المتابعة', true),
-  employee('sales-supervisor', 'sales', 'إشراف المبيعات', true),
-  employee('teachers-supervisor', 'teachers', 'إشراف المعلمين', true),
-  employee('content-creator', 'marketing', 'كونتنت كرييتور', false),
-  employee('designer', 'marketing', 'ديزاينر', false),
-  employee('motion-graphics', 'marketing', 'موشن جرافيك', false),
-  employee('voice-over', 'marketing', 'فويس أوفر', false),
-  employee('video-editing', 'marketing', 'فيديو إديتنج', false),
-  employee('media-buying', 'marketing', 'ميديا باينج', false),
-  employee('accounts', 'accounts', 'الحسابات', false),
-  employee('programming', 'programming', 'البرمجة', false),
+  employee('follow-supervisor', 'follow', 'مشرف/مشرفة التشغيل', true),
+  employee('sales-supervisor', 'sales', 'مشرف/مشرفة المبيعات', true),
+  employee('teachers-supervisor', 'teachers', 'مشرف/مشرفة المعلمين', true),
+  employee('content-creator', 'marketing', 'صانع محتوى', false),
+  employee('designer', 'marketing', 'مصمم جرافيك', false),
+  employee('motion-graphics', 'marketing', 'مصمم موشن جرافيك', false),
+  employee('voice-over', 'marketing', 'معلّق صوتي', false),
+  employee('video-editing', 'marketing', 'محرّر فيديو', false),
+  employee('media-buying', 'marketing', 'مشتري إعلانات', false),
+  employee('accounts', 'accounts', 'محاسب', false),
+  employee('programming', 'programming', 'مبرمج', false),
   ...HIRING_DEPARTMENTS.map((d) => manager(d.key, d.label)),
 ];
 
@@ -93,7 +93,7 @@ export const HIRING_QUESTIONS: readonly HiringQuestionSeed[] = [
   q('staff', 3, 40, 'ai_example', 'files', 'مثال حقيقي استخدمت فيه الذكاء الاصطناعي', 'صورة أو ملف أو رابط', true, { condition: { key: 'ai_use', equals: true } }),
   q('staff', 3, 50, 'voice', 'audio', 'سجّل صوتك وأنت تعرّف بنفسك', 'تسجيل قصير من الموبايل، أو ارفع ملفًا صوتيًا', true),
   q('staff', 3, 60, 'video', 'video', 'فيديو قصير تعرّف فيه بنفسك (يفضّل)', 'اختياري، لكنه يساعدنا كثيرًا. ارفع الفيديو أو ضع رابطه', false),
-  q('staff', 4, 10, 'availability', 'textarea', 'الأوقات المتاحة لك', 'اذكر الأيام والساعات، وبتوقيت أي دولة', true),
+  q('staff', 4, 10, 'availability', 'textarea', 'الأوقات المتاحة لك', 'اذكر الأيام والساعات بتوقيت القاهرة', true),
   q('staff', 4, 20, 'salary', 'text', 'الراتب المتوقع', 'اكتب المبلغ والعملة', true),
   q('staff', 4, 30, 'start_date', 'text', 'متى تستطيع البدء؟', null, true),
 ];
@@ -145,7 +145,9 @@ export function taskBody(text: string): string {
  */
 export const HIRING_TEXT_SEEDS: Readonly<Record<string, string | null>> = {
   'hire.stage.received': 'أهلًا {الاسم}، وصلنا طلبك لوظيفة {الوظيفة} في جَوِّد، وسعدنا باهتمامك. سنراجعه بعناية، وتقدر تتابع كل خطوة من هذا اللينك.',
-  'hire.stage.first_interview': 'أهلًا {الاسم}، أعجبنا طلبك ويسعدنا أن نتعرف عليك. موعد المقابلة {الموعد}، ومرفق مهمة عملية قصيرة تسلمها قبل {التسليم}. خذ راحتك وأرنا أسلوبك.',
+  // The practical task is its own stage before the first interview (2026-12-29); this message goes out when the answer is approved.
+  'hire.stage.practical_task': 'أهلًا {الاسم}، أعجبنا طلبك ونحب أن نرى أسلوبك. أرسلنا لك مهمة عملية قصيرة، تسلمها قبل {التسليم}. خذ راحتك، وبعدها نحدد موعد المقابلة مباشرة.',
+  'hire.stage.first_interview': 'أهلًا {الاسم}، سعدنا بإجابتك على المهمة ويسعدنا أن نتعرف عليك. موعد المقابلة {الموعد}.',
   'hire.stage.second_interview': 'أهلًا {الاسم}، سعدنا بحديثنا معك ونحب أن نكمله. موعد المقابلة الثانية {الموعد}.',
   'hire.stage.training': 'أهلًا {الاسم}، خطوة جميلة. تبدأ معنا التدريب يوم {الموعد}، وفريقنا بجانبك في كل سؤال.',
   'hire.stage.management_meeting': 'أهلًا {الاسم}، وصلت لخطوة مميزة. يسعد إدارة جَوِّد أن تلتقي بك شخصيًا {الموعد}، لنتعارف ونسمع منك.',
@@ -157,12 +159,50 @@ export const HIRING_TEXT_SEEDS: Readonly<Record<string, string | null>> = {
 };
 
 /** Bump when a slot above is filled, so organizations seeded earlier pick the new text up (insert-if-missing, never overwrite). */
-export const HIRING_SEED_VERSION = 2;
+export const HIRING_SEED_VERSION = 4;
+
+/**
+ * v3 (2026-12-29): the jobs and departments carry the names the system already uses. Applied once per organization and ONLY to a
+ * row that still has its old seed name (management's own edits are never touched). Slugs and keys do not change, so every link
+ * and every application keeps working.
+ */
+export const HIRING_RENAMES_V3 = {
+  jobs: Object.entries({
+    'follow-supervisor': ['إشراف المتابعة', 'مشرف/مشرفة التشغيل'],
+    'sales-supervisor': ['إشراف المبيعات', 'مشرف/مشرفة المبيعات'],
+    'teachers-supervisor': ['إشراف المعلمين', 'مشرف/مشرفة المعلمين'],
+    'content-creator': ['كونتنت كرييتور', 'صانع محتوى'],
+    designer: ['ديزاينر', 'مصمم جرافيك'],
+    'motion-graphics': ['موشن جرافيك', 'مصمم موشن جرافيك'],
+    'voice-over': ['فويس أوفر', 'معلّق صوتي'],
+    'video-editing': ['فيديو إديتنج', 'محرّر فيديو'],
+    'media-buying': ['ميديا باينج', 'مشتري إعلانات'],
+    accounts: ['الحسابات', 'محاسب'],
+    programming: ['البرمجة', 'مبرمج'],
+    'manager-follow': ['مدير قسم المتابعة', 'مدير قسم التشغيل'],
+    'manager-marketing': ['مدير قسم الماركتينج', 'مدير قسم التسويق'],
+  }).map(([slug, [from, to]]) => ({ slug, from: from!, to: to! })),
+  departments: [
+    { key: 'follow', from: 'المتابعة', to: 'التشغيل' },
+    { key: 'marketing', from: 'الماركتينج', to: 'التسويق' },
+  ],
+  /** v4: times in the forms are Cairo time (owner, 2026-12-29). Only a question that still has the old help line. */
+  questions: [{ key: 'availability', from: 'اذكر الأيام والساعات، وبتوقيت أي دولة', to: 'اذكر الأيام والساعات بتوقيت القاهرة' }],
+  /** The first interview no longer carries the task (the practical-task stage does): its saved text, if still the old seed. */
+  texts: [
+    {
+      key: 'hire.stage.first_interview',
+      from: 'أهلًا {الاسم}، أعجبنا طلبك ويسعدنا أن نتعرف عليك. موعد المقابلة {الموعد}، ومرفق مهمة عملية قصيرة تسلمها قبل {التسليم}. خذ راحتك وأرنا أسلوبك.',
+      to: 'أهلًا {الاسم}، سعدنا بإجابتك على المهمة ويسعدنا أن نتعرف عليك. موعد المقابلة {الموعد}.',
+    },
+  ],
+} as const;
 export const SEED_MARKER_KEY = `hire.seed.v${HIRING_SEED_VERSION}`;
 
 /** The saved texts the staff screen lists (key, label, placeholders). */
 export const HIRING_TEXT_META: ReadonlyArray<{ key: string; label: string; hint?: string }> = [
   { key: 'hire.stage.received', label: 'في انتظار المراجعة', hint: '{الاسم}' },
+  { key: 'hire.stage.practical_task', label: 'المهمة العملية', hint: '{الاسم} {التسليم}' },
   { key: 'hire.stage.first_interview', label: 'الانترفيو الأول', hint: '{الاسم} {الموعد}' },
   { key: 'hire.stage.second_interview', label: 'الانترفيو الثاني', hint: '{الاسم} {الموعد}' },
   { key: 'hire.stage.training', label: 'تحت التدريب', hint: '{الاسم}' },

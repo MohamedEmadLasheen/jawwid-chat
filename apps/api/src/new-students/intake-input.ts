@@ -37,6 +37,8 @@ export interface IntakeChild {
   birthDate: string | null;
   /** Owner 2026-12-17: the day the child joined Jawwid, optional (chat.person_occasion; none = no anniversary greeting). YYYY-MM-DD */
   joinedOn: string | null;
+  /** The Arab / non-Arab choice made when the child is added (the one Arab mark of chat.learner_arab_mark); null = not chosen yet. */
+  isArab: boolean | null;
   schedule: ScheduleSlot[];
   durationMinutes: number;
   carriedOver: CarriedOverInput | null;
@@ -194,6 +196,8 @@ function child(raw: unknown, i: number): IntakeChild {
   });
   if (new Set(schedule.map((s) => `${s.weekday}@${s.time}`)).size !== schedule.length) throw invalid(`${at('schedule')}: a lesson time is listed twice`);
   if (schedule.length > 0 && !teacherId) throw invalid(`${at('schedule')}: weekly times need the child's teacher`);
+  if (c.isArab !== undefined && c.isArab !== null && typeof c.isArab !== 'boolean') throw invalid(`${at('isArab')}: true (Arab), false (non-Arab) or empty`);
+  const isArab = typeof c.isArab === 'boolean' ? c.isArab : null;
   const durationMinutes = c.durationMinutes === undefined || c.durationMinutes === null || c.durationMinutes === '' ? 30 : whole(c.durationMinutes, at('durationMinutes'), 15, 240);
   return {
     name: text(c.name, at('name'), 120, true) as string,
@@ -202,6 +206,7 @@ function child(raw: unknown, i: number): IntakeChild {
     age,
     birthDate,
     joinedOn: parseOccasionDates({ joinedOn: c.joinedOn ?? null }).joinedOn ?? null,
+    isArab,
     schedule,
     durationMinutes,
     carriedOver: c.carriedOver === undefined || c.carriedOver === null ? null : parseCarriedOver(c.carriedOver, at('carriedOver')),

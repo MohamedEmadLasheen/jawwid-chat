@@ -34,6 +34,8 @@ export interface IntakeChildInput {
   birthDate?: string | null
   /** Owner 2026-12-17: the day the child joined Jawwid (optional). */
   joinedOn?: string | null
+  /** عربي / أعجمي chosen when the student is added (the student's one Arab mark); null = not chosen yet. */
+  isArab?: boolean | null
   schedule?: Array<{ weekday: number; time: string }>
   durationMinutes?: number
   carriedOver?: CarriedOverInput | null

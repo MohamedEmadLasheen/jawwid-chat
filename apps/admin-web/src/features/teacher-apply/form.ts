@@ -10,6 +10,8 @@ export interface UploadItem {
   progress: number
   uploadId?: string
   error?: string
+  /** A local blob url so the applicant can listen to a recording before sending (never saved). */
+  previewUrl?: string
 }
 export interface FileAnswer {
   items: UploadItem[]
@@ -87,6 +89,7 @@ export function validateStep(questions: Question[], answers: Answers, step: numb
     else if (q.kind === 'number') {
       const n = Number(westernDigits(String(a)).trim())
       if (!Number.isFinite(n) || n < 0 || n > 1000) errors[q.key] = COPY.invalidNumber
+      else if (q.key === 'gulf_experience_years' && n < 1) errors[q.key] = COPY.gulfMinimum
     }
   }
   return errors
@@ -165,7 +168,7 @@ export function saveDraft(d: Draft): void {
   const answers: Answers = {}
   for (const [k, a] of Object.entries(d.answers)) {
     if (a && typeof a === 'object' && !Array.isArray(a)) {
-      answers[k] = { ...a, items: a.items.filter((i) => i.status === 'done').map((i) => ({ ...i, progress: 1 })) }
+      answers[k] = { ...a, items: a.items.filter((i) => i.status === 'done').map(({ previewUrl: _p, ...i }) => ({ ...i, progress: 1 })) }
     } else answers[k] = a
   }
   try {

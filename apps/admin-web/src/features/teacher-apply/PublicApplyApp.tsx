@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { I18nProvider } from '@/core/i18n/I18nProvider'
 import { COPY } from './copy'
+import { applyDocument, useApplyLang } from './lang'
 import { ApplyPage } from './ApplyPage'
 import { StatusPage } from './StatusPage'
 import { JobsPage } from './JobsPage'
@@ -10,6 +11,11 @@ import './apply.css'
 
 /** The public application pages are for people with no account: no sign-in, no session, no realtime, no calls. */
 export function PublicApplyApp() {
+  const lang = useApplyLang()
+  useEffect(() => {
+    applyDocument()
+    document.title = COPY.docTitle
+  }, [lang])
   useEffect(() => {
     const meta = document.createElement('meta')
     meta.name = 'robots'
@@ -17,15 +23,14 @@ export function PublicApplyApp() {
     document.head.appendChild(meta)
     const title = document.title
     document.title = COPY.docTitle
-    document.documentElement.lang = 'ar'
-    document.documentElement.dir = 'rtl'
+    applyDocument()
     return () => {
       meta.remove()
       document.title = title
     }
   }, [])
   return (
-    <I18nProvider initialLocale="ar">
+    <I18nProvider initialLocale={lang}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route path="/apply" element={<ApplyPage />} />

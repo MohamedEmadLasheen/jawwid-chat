@@ -1246,8 +1246,8 @@ describe('Labels and quick replies (group B, staff only)', () => {
     stubTools({ labels: [{ id: 'lb-1', name: 'VIP', color: '5' }], applied: { c2: ['lb-1'] }, team: [], mine: [] })
     renderChat()
     const second = (await screen.findByText('Second group')).closest('li')!
-    // On a row a label is a quiet coloured dot that carries its name.
-    expect(within(second).getByRole('img', { name: 'VIP' })).toBeInTheDocument()
+    // On a row a label is a small tinted chip on its own line under the last message (like WhatsApp).
+    expect(within(within(second).getByTestId('row-labels')).getByText('VIP')).toBeInTheDocument()
 
     const filter = screen.getByRole('group', { name: 'Filter by label' })
     fireEvent.click(within(filter).getByRole('button', { name: 'VIP' }))
