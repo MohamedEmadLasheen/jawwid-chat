@@ -16,6 +16,7 @@ import { TeacherPayFeedReader } from '../../src/teacher-file/teacher-pay-feed.re
 import { MoneyOutService } from '../../src/money-out/money-out.service';
 import { buildGraph, seed, seedManagerOf, seedSuperAdmin, truncate, type Scenario } from './harness';
 
+process.env.PAYROLL_AUTOMATIC_AWARDS = 'on'; // these specs cover the automatic awards, which are off by default (owner, 2026-12-29)
 jest.setTimeout(120_000);
 
 const g = buildGraph();

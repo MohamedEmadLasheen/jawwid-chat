@@ -1,0 +1,62 @@
+/* New-student statistics block. Logical properties only; tokens only; works from 320px up. */
+.nss { padding: var(--space-4); margin-block-end: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-inline-size: 0; }
+.nss-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.nss-title { margin: 0; font-family: var(--font-head); font-size: var(--fs-lg, 18px); color: var(--ink); }
+.nss-rule { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--ink-muted); max-inline-size: 52ch; }
+.nss-tiles { display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: var(--space-2); }
+.nss-tile { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-sunken); }
+.nss-tile__label { font-size: var(--fs-sm); color: var(--ink-2); }
+.nss-tile__value { font-family: var(--font-head); font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+.nss-tile__sub { font-size: var(--fs-xs); color: var(--ink-muted); }
+
+.nss-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.nss-field { min-inline-size: 0; }
+.nss-controls > .nss-field { flex: 1 1 220px; max-inline-size: 320px; }
+.nss-range { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.nss-chip { min-block-size: 36px; padding-inline: var(--space-3); border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.nss-chip--on { background: var(--accent-soft); border-color: var(--accent); color: var(--text-link); font-weight: 600; }
+.nss-dates { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.nss-dates .nss-field { flex: 1 1 140px; }
+
+.nss-h3 { margin: var(--space-2) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.nss-scroll { overflow-x: auto; }
+.nss-scroll:has([data-testid="nss-compare"]) { max-inline-size: 560px; }
+.nss-table th, .nss-table td { text-align: start; vertical-align: top; }
+.nss-table .nss-num { text-align: end; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.nss-rowsub { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--ink-muted); }
+.nss-diff th, .nss-diff td { border-block-start: 2px solid var(--line); font-weight: 600; }
+th.nss-wrap { white-space: normal; }
+.nss-delta { unicode-bidi: isolate; font-variant-numeric: tabular-nums lining-nums; }
+.nss-delta--up { color: var(--ok); }
+.nss-delta--down { color: var(--danger); }
+.nss-delta--flat { color: var(--ink-muted); }
+.nss-muted { margin: 0; color: var(--ink-muted); font-size: var(--fs-sm); }
+.nss-note { margin: 0; padding: var(--space-2) var(--space-3); border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); }
+
+/* The chart: oldest month first, in the reading direction; the table below carries the same figures. */
+.nss-chart { display: flex; flex-direction: column; gap: var(--space-2); }
+.nss-legend { display: flex; gap: var(--space-3); font-size: var(--fs-xs); color: var(--ink-2); }
+.nss-dot { display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 2px; margin-inline-end: 6px; }
+.nss-dot--f, .nss-bar--f { background: var(--accent); }
+.nss-dot--t, .nss-bar--t { background: var(--ink-muted); }
+.nss-dot--s, .nss-bar--s { background: var(--accent-line); }
+.nss-bars { display: flex; align-items: stretch; gap: 4px; block-size: 170px; }
+.nss-col { flex: 1 1 0; min-inline-size: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.nss-pair { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding-block-start: 16px; }
+.nss-bar { position: relative; flex: 1 1 0; max-inline-size: 14px; min-block-size: 2px; border-radius: 3px 3px 0 0; }
+.nss-bar b { position: absolute; inset-inline: -6px; inset-block-end: 100%; text-align: center; font-size: 10px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums lining-nums; }
+.nss-mlabel { text-align: center; font-size: 10px; color: var(--ink-muted); overflow: hidden; text-overflow: clip; white-space: nowrap; }
+@media (max-width: 520px) {
+  .nss-table th, .nss-table td { padding-inline: var(--space-2); }
+  .nss-table th.nss-wrap { white-space: normal; font-size: var(--fs-xs); }
+  .nss { padding: var(--space-3); }
+  .nss-tiles { inline-size: 100%; }
+  .nss-controls > .nss-field { max-inline-size: none; flex-basis: 100%; }
+  .nss-bar b { font-size: 9px; inset-inline: -4px; }
+  .nss-bars { gap: 2px; }
+  .nss-mlabel { font-size: 9px; }
+}
+
+/* While a new period or supervisor loads, the figures on screen are the old ones: dim them rather than pass them off. */
+.nss--stale .nss-tiles, .nss--stale .nss-scroll, .nss--stale .nss-chart, .nss--stale .nss-people { opacity: 0.5; transition: opacity 120ms; }
+.nss-vs { display: block; font-size: var(--fs-xs); }

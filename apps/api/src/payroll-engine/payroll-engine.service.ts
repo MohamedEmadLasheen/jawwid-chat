@@ -15,7 +15,7 @@ import {
   type AdvanceState, type AwardCounts, type AwardKind, type Base, type BaseChange, type Conversion, type GroupPaidLesson, type InputLine, type ItemKind, type ItemLineInput, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type PerUsd, type Slip, type SlipLine, type TeacherType, type TimeKind,
   type SlipStatus, type SubmissionStatus,
   AWARD_DEPT, DEFAULT_RATES, DEPT_KIND, inferPayDept, PAY_DEPTS, awardOf, baseForMonth, buildSlip, canApprove, canInputFor, canSeeDept, canSeePayee, canSubmitDepartment, canWithdrawSubmission, convertMinor, deptsFor, groupRateInSlip, inputsOpen, isOwner,
-  parseItemCurrency, parseItemKind, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor, slipStatus, teacherTypeOf, ratesFromConfig, ratesToConfig,
+  parseItemCurrency, parseItemKind, parsePayDept, parsePayeeKind, parseRatesPatch, parseTimeKind, rateDayFor, slipStatus, teacherTypeOf, ratesFromConfig, ratesToConfig, automaticAwardsOn,
 } from './payroll-rules';
 
 /** Who a slip is for, as the engine needs it. `rowId` is null for a teacher nobody has configured yet. */
@@ -733,7 +733,7 @@ export class PayrollEngineService {
     const perUsdOf = staffPayees.length === 0 ? null : await this.perUsdFor(w.orgId, first, liveEgp?.egpPerUsd ?? null);
     const advances = rowIds.length === 0 ? [] : await this.advanceStates(rowIds);
     const awardStaff = payees.filter((p) => p.staffId !== null && (p.dept === 'sales' || p.dept === 'operations')).map((p) => p.staffId!);
-    const awardEvents = awardStaff.length === 0 ? [] : await this.awardEvents(first, awardStaff);
+    const awardEvents = awardStaff.length === 0 || !automaticAwardsOn() ? [] : await this.awardEvents(first, awardStaff);
 
     // The hourly teachers' lessons: counted by chat.lesson_counts (the one rule) or a held trial whose student subscribed; paid only with a report.
     const hourlyIds = teachers.filter((t) => terms.find((x) => x.teacher_id === t.id)?.salary_type === 'hourly').map((t) => t.id);

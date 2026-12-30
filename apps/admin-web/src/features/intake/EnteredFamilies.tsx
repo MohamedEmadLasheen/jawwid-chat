@@ -9,6 +9,7 @@ import { EmptyState } from '@/shared/components/States'
 import { FilterChips, type FilterOption } from '@/shared/components/FilterChips'
 import { parentPath } from '@/features/profiles/api'
 import { formatWhen } from '@/features/trials/copy'
+import { SRC, SOURCE_TONE } from '@/features/trials/sourceCopy'
 import { useCopy } from './copy'
 import { OP } from './opsCopy'
 import { useEnteredFamilies } from './hooks'
@@ -120,6 +121,11 @@ function EnteredRow({ f, canAssign, canSuggest }: { f: EnteredFamily; canAssign:
       <div className="ef-row__who">
         <div className="ef-row__title">
           <h3 id={headingId} className="ef-row__name"><bdi>{name}</bdi></h3>
+          {f.source && (
+            <span title={tx(SRC[f.source].hint)}>
+              <Badge tone={SOURCE_TONE[f.source]}>{tx(SRC[f.source].label)}</Badge>
+            </span>
+          )}
           {f.kind === 'added_children' && <Badge tone="info">{tx(OP.childAdded)}</Badge>}
           {f.needsOperationsSupervisor && <Badge tone="waiting" dot>{tx(OP.needs)}</Badge>}
         </div>
