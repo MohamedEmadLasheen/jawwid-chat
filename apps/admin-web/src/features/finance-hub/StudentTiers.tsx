@@ -5,6 +5,7 @@ import { ReasonDialog } from '@/shared/components/ReasonDialog'
 import { ErrorLine } from '@/features/money-out/Forms'
 import type { StudentCountList } from '@/features/payroll-engine/api'
 import { useAdjustStudentCount, useSetStudentTiers, useStudentCount, useStudentTiers } from '@/features/payroll-engine/hooks'
+import { ArabMarkSummary } from '@/features/arab-mark/ArabMark'
 import { useCopy } from './copy'
 import { useMoneyText } from './format'
 import { T } from './studentTierCopy'
@@ -117,6 +118,7 @@ export function StudentCountDialog({ teacherId, month, onClose }: { teacherId: s
         {d && d.applies && d.frozen && <p>{tx(T.countFrozen)}</p>}
         {live && (
           <div data-testid="student-count">
+            <ArabMarkSummary teacherId={teacherId} onOpen={() => {}} />
             <p className="fh-h">{tx(T.countHead, { n: d.count ?? 0, price: money(d.rateMinor ?? 0, 'EGP') })}</p>
             <h3 className="fh-h">{tx(T.counted)}</h3>
             {d.counted.length === 0 && <p className="fh-hint">{tx(T.none)}</p>}

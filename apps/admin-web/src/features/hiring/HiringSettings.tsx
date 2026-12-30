@@ -38,31 +38,42 @@ function JobsSection({ canManage }: { canManage: boolean }) {
   }
   return (
     <QueryBoundary isLoading={jobs.isLoading} error={jobs.error} onRetry={() => void jobs.refetch()}>
-      <ul className="hr-jobs">
-        {(jobs.data?.items ?? []).map((j) => (
-          <li key={j.id} className="hr-job">
-            <div>
-              <strong>{j.title}</strong>
-              <span className="rw-sub"> · {j.departmentLabel} · {j.level === 'manager' ? 'نموذج المدير' : 'موظف'} · {j.openApplicants} متقدم نشط</span>
-              <div className="rw-sub" dir="ltr">{j.url ?? `${window.location.origin}${j.path}`}</div>
-            </div>
-            <div className="hr-job__acts">
-              <span className={`hr-pill ${j.open ? 'is-open' : 'is-closed'}`}>{j.open ? 'مفتوحة' : 'مقفولة'}</span>
-              {canManage && (
-                <button type="button" className="btn btn--sm" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: j.id, open: !j.open })}>
-                  {j.open ? 'قفل الوظيفة' : 'فتح الوظيفة'}
-                </button>
-              )}
-              <button type="button" className="btn btn--sm" onClick={() => void copy(j)}>{copied === j.id ? 'تم النسخ' : 'نسخ الرابط'}</button>
-              {j.level === 'employee' && <button type="button" className="btn btn--sm" aria-pressed={taskJob === j.id} onClick={() => setTaskJob(taskJob === j.id ? '' : j.id)}>المهمة العملية ({j.tasks})</button>}
-            </div>
-            {taskJob === j.id && <TasksEditor jobId={j.id} />}
-          </li>
-        ))}
-      </ul>
+      {groupByDepartment(jobs.data?.items ?? []).map(([department, items]) => (
+        <section key={department} className="hr-dept" aria-label={department}>
+          <h3 className="hr-dept__title">{department}</h3>
+          <ul className="hr-jobs">
+            {items.map((j) => (
+              <li key={j.id} className="hr-job">
+                <div className="hr-job__main">
+                  <strong className="hr-job__title">{j.title}</strong>
+                  <span className={`hr-pill ${j.open ? 'is-open' : 'is-closed'}`}>{j.open ? 'مفتوحة' : 'مقفولة'}</span>
+                </div>
+                <p className="hr-job__meta">{j.level === 'manager' ? 'نموذج المدير' : 'موظف'} · {j.openApplicants} متقدم نشط</p>
+                <div className="hr-job__acts">
+                  {canManage && (
+                    <button type="button" className="btn btn--sm" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: j.id, open: !j.open })}>
+                      {j.open ? 'قفل الوظيفة' : 'فتح الوظيفة'}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn--sm" onClick={() => void copy(j)}>{copied === j.id ? 'تم النسخ ✓' : 'نسخ الرابط'}</button>
+                  {j.level === 'employee' && <button type="button" className="btn btn--sm" aria-pressed={taskJob === j.id} onClick={() => setTaskJob(taskJob === j.id ? '' : j.id)}>المهمة العملية ({j.tasks})</button>}
+                </div>
+                {taskJob === j.id && <TasksEditor jobId={j.id} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {toggle.error != null && <p className="hr-err" role="alert">{msg(toggle.error)}</p>}
     </QueryBoundary>
   )
+}
+
+/** The jobs under their department, in the order the server sent them (departments keep their first appearance). */
+function groupByDepartment<T extends { departmentLabel: string }>(items: T[]): Array<[string, T[]]> {
+  const out = new Map<string, T[]>()
+  for (const j of items) out.set(j.departmentLabel, [...(out.get(j.departmentLabel) ?? []), j])
+  return [...out.entries()]
 }
 
 function TasksEditor({ jobId }: { jobId: string }) {
@@ -124,16 +135,18 @@ function FormSection() {
   )
 }
 
-function QuestionRow({ q, onSave, onRemove }: { q: FormQuestion; onSave: (b: { kind: string; step: number; label: string; help?: string | null; required: boolean; options?: Array<{ value: string; label: string }> }) => void; onRemove: () => void }) {
+function QuestionRow({ q, onSave, onRemove }: { q: FormQuestion; onSave: (b: { kind: string; step: number; label: string; help?: string | null; labelEn?: string | null; required: boolean; options?: Array<{ value: string; label: string }> }) => void; onRemove: () => void }) {
   const [label, setLabel] = useState(q.labelAr)
+  const [labelEn, setLabelEn] = useState(q.labelEn ?? '')
   const [required, setRequired] = useState(q.required)
-  const changed = label !== q.labelAr || required !== q.required
+  const changed = label !== q.labelAr || required !== q.required || labelEn !== (q.labelEn ?? '')
   return (
     <li className="hr-qrow">
       <input className="hr-in" aria-label="نص السؤال" value={label} onChange={(e) => setLabel(e.target.value)} />
+      <input className="hr-in" dir="ltr" aria-label="English text of the question" placeholder="English (optional)" value={labelEn} onChange={(e) => setLabelEn(e.target.value)} />
       <span className="rw-sub">خطوة {q.step} · {q.kind}{q.condition ? ' · شرطي' : ''}</span>
       <label className="hr-check"><input type="checkbox" checked={required} disabled={q.locked} onChange={(e) => setRequired(e.target.checked)} /> مطلوب</label>
-      <button type="button" className="btn btn--sm" disabled={!changed} onClick={() => onSave({ kind: q.kind, step: q.step, label: label.trim(), help: q.helpAr, required, options: q.options })}>حفظ</button>
+      <button type="button" className="btn btn--sm" disabled={!changed} onClick={() => onSave({ kind: q.kind, step: q.step, label: label.trim(), help: q.helpAr, labelEn: labelEn.trim() || null, required, options: q.options })}>حفظ</button>
       {!q.locked && <button type="button" className="btn btn--sm" onClick={onRemove}>حذف</button>}
     </li>
   )

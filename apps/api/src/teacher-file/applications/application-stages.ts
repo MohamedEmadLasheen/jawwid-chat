@@ -7,7 +7,7 @@
  * "Accepting" (the move after the interviews into training or probation), confirming the contract and rejecting are the
  * Teachers manager's (and the super admin's). Everything else is also open to the members of the Teachers department.
  */
-export const STAGES = ['received', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract', 'rejected'] as const;
+export const STAGES = ['received', 'practical_task', 'first_interview', 'second_interview', 'training', 'management_meeting', 'probation', 'contract', 'rejected'] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const SUBJECTS = ['quran', 'arabic', 'math', 'english', 'science'] as const;
@@ -15,6 +15,7 @@ export type Subject = (typeof SUBJECTS)[number];
 
 export const STAGE_LABEL_AR: Record<Stage, string> = {
   received: 'في انتظار المراجعة',
+  practical_task: 'المهمة العملية',
   first_interview: 'في انتظار الانترفيو الأول',
   second_interview: 'الانترفيو الثاني',
   training: 'تحت التدريب',
@@ -27,6 +28,7 @@ export const STAGE_LABEL_AR: Record<Stage, string> = {
 /** PD-95: the staff-hiring circle's own wording for two stages; the rest is shared. */
 export const HIRING_STAGE_LABEL_AR: Record<Stage, string> = {
   ...STAGE_LABEL_AR,
+  practical_task: 'المهمة العملية',
   first_interview: 'الانترفيو الأول',
   contract: 'العقد',
 };
@@ -41,8 +43,21 @@ export const TRACK_ALL: readonly Stage[] = ['received', 'first_interview', 'seco
  * The line one applicant sees. A hiring EMPLOYEE sees every stage; a hiring MANAGER has no management meeting (it is for
  * employees only). A teacher sees it only when their application has reached it (it is chosen per teacher).
  */
-export function trackFor(circle: 'teacher' | 'hiring', level: HiringLevel | null, reachedMeeting: boolean): readonly Stage[] {
-  if (circle === 'hiring') return level === 'manager' ? TRACK : TRACK_ALL;
+/**
+ * PD-96 (2026-12-29): staff hiring has its own line. The practical task is a stage of its own BEFORE the first interview, and the
+ * second interview is not a default step: it is on the line only for an applicant it was added for (reached or current).
+ */
+export function hiringTrack(level: HiringLevel | null, withSecondInterview: boolean): readonly Stage[] {
+  const all: Stage[] = ['received', 'practical_task', 'first_interview'];
+  if (withSecondInterview) all.push('second_interview');
+  all.push('training');
+  if (level !== 'manager') all.push('management_meeting');
+  all.push('probation', 'contract');
+  return all;
+}
+
+export function trackFor(circle: 'teacher' | 'hiring', level: HiringLevel | null, reachedMeeting: boolean, withSecondInterview = false): readonly Stage[] {
+  if (circle === 'hiring') return hiringTrack(level, withSecondInterview);
   return reachedMeeting ? TRACK_ALL : TRACK;
 }
 
@@ -108,6 +123,10 @@ export function hiringMoveRule(from: Stage, to: Stage, level: HiringLevel): Hiri
   const employee = level === 'employee';
   switch (from) {
     case 'received':
+      // The practical task comes first; going straight to the interview stays possible (the way it was before 2026-12-29).
+      return to === 'practical_task' || to === 'first_interview' ? 'dept' : null;
+    case 'practical_task':
+      // Once the answer is approved the first interview is set right away. Rejection is handled above.
       return to === 'first_interview' ? 'dept' : null;
     case 'first_interview':
       if (to === 'second_interview' || to === 'training') return 'dept';

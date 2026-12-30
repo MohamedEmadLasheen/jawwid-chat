@@ -26,7 +26,7 @@ export function QuestionField({ q, value, error, limits, onChange, onFiles, onRe
   const labelNode = (
     <span className="ap-label__text">
       {q.label}
-      {q.required ? <span className="ap-req" aria-hidden="true"> *</span> : <span className="ap-opt"> (اختياري)</span>}
+      {q.required ? <span className="ap-req" aria-hidden="true"> *</span> : <span className="ap-opt"> {COPY.optional}</span>}
     </span>
   )
   const grouped = q.kind === 'choice' || q.kind === 'multichoice' || q.kind === 'yesno'
@@ -146,7 +146,7 @@ export function QuestionField({ q, value, error, limits, onChange, onFiles, onRe
       ) : (
         <label className="ap-label" htmlFor={id} id={`${id}-l`}>{labelNode}</label>
       )}
-      {q.help && <p className="ap-help" id={helpId}>{q.help}</p>}
+      {q.help && <p className={q.kind === 'audio' ? 'ap-help ap-help--read' : 'ap-help'} id={helpId}>{q.help}</p>}
       {control}
       {error && <p className="ap-error" id={errId} role="alert">{error}</p>}
     </div>

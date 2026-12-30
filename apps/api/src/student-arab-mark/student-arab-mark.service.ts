@@ -5,11 +5,14 @@ import { AUDIT_SERVICE, IDENTITY_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import type { IdentityService } from '../platform/identity.service';
 import { ActorKind } from '../communication/contracts/vocab';
-import { ACADEMY_ZONE, localDay } from '../occasions/occasion-rules';
+import { writeArabMark } from './arab-mark-write';
 import { forbidden, invalid, parseUuid } from '../finance/finance-rules';
 import { canSetArabMark } from '../payroll-engine/student-tier-rules';
 
 interface Marker { orgId: string; staffId: string }
+
+/** One teacher's whole list at once ("select all"): a teacher with hundreds of students must not hit a wall. */
+const MAX_BULK = 5000;
 
 /**
  * PD-93: the Arab mark of a student ("this student is an Arab") that the teacher's hourly tier reads. Its own door on purpose: it is open to
@@ -48,21 +51,27 @@ export class StudentArabMarkService {
     }
   }
 
-  /** One teacher's current students with their mark: the quick tick list. No pay. */
+  /**
+   * One teacher's current students with their mark: the quick tick list, and a summary the supervisors read instead of counting by hand
+   * (total, Arab, non-Arab, not chosen yet, and how many asked for the teacher by name: the same payroll_name_request rows the +10 reads).
+   * No pay figure, rate or tier here.
+   */
   async forTeacher(actorId: string, teacherId: string) {
     const m = await this.marker(actorId);
     parseUuid(teacherId, 'teacherId');
     const [t] = await this.prisma.$queryRaw<{ id: string; name: string }[]>`select id::text, name from chat.teacher where id = ${teacherId}::uuid and organization_id = ${m.orgId}::uuid`;
     if (!t) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'no such teacher', 404);
-    const students = await this.prisma.$queryRaw<{ learner_id: string; name: string; is_arab: boolean | null; category: string | null }[]>`
-      select l.id::text as learner_id, l.name, a.is_arab, c.category
+    const students = await this.prisma.$queryRaw<{ learner_id: string; name: string; is_arab: boolean | null; category: string | null; by_name: boolean }[]>`
+      select l.id::text as learner_id, l.name, a.is_arab, c.category,
+             exists (select 1 from chat.payroll_name_request n where n.learner_id = l.id and n.teacher_id = l.teacher_id) as by_name
         from chat.learner l
         left join chat.learner_arab_mark a on a.learner_id = l.id
         left join chat.learner_enrollment e on e.learner_id = l.id
         left join chat.course c on c.id = e.course_id
        where l.teacher_id = ${teacherId}::uuid and l.purged_at is null and l.organization_id = ${m.orgId}::uuid
        order by l.name`;
-    return { teacher: t, students: students.map((s) => ({ learnerId: s.learner_id, name: s.name, isArab: s.is_arab, courseCategory: s.category })) };
+    const rows = students.map((s) => ({ learnerId: s.learner_id, name: s.name, isArab: s.is_arab, courseCategory: s.category, byName: s.by_name }));
+    return { teacher: t, summary: summarize(rows), students: rows };
   }
 
   /** The mark of one student, for the place a student is assigned to a teacher. */
@@ -87,23 +96,40 @@ export class StudentArabMarkService {
     return { learnerId, isArab };
   }
 
-  /** Written in one transaction with its log row; also used when a student is assigned. */
+  /** Written in one transaction with its log row. */
   async setInTx(db: PrismaService, m: Marker, learnerId: string, isArab: boolean | null) {
-    await db.$transaction(async (tx) => {
-      const [before] = await tx.$queryRaw<{ is_arab: boolean }[]>`select is_arab from chat.learner_arab_mark where learner_id = ${learnerId}::uuid for update`;
-      const was = before?.is_arab ?? null;
-      if (was === isArab) return;
-      if (isArab === null) await tx.$executeRaw`delete from chat.learner_arab_mark where learner_id = ${learnerId}::uuid`;
-      else {
-        await tx.$executeRaw`
-          insert into chat.learner_arab_mark (learner_id, is_arab, set_by) values (${learnerId}::uuid, ${isArab}, ${m.staffId}::uuid)
-          on conflict (learner_id) do update set is_arab = excluded.is_arab, set_by = excluded.set_by, set_at = now()`;
-      }
-      const month = `${localDay(new Date(), ACADEMY_ZONE).slice(0, 7)}-01`;
-      await tx.$executeRaw`
-        insert into chat.payroll_event (organization_id, month, action, by_staff_id, detail)
-        values (${m.orgId}::uuid, ${month}::date, 'arab_mark_set', ${m.staffId}::uuid, ${JSON.stringify({ learnerId, before: was, after: isArab })}::jsonb)`;
-      await this.audit.audit(tx, { actorId: m.staffId, action: 'student.arab_mark_set', entity: 'learner', entityId: learnerId, after: { isArab }, reason: 'Arab mark of a student' });
-    });
+    await db.$transaction((tx) => writeArabMark(tx, this.audit, m, learnerId, isArab));
   }
+
+  /**
+   * Many students at once ("select several or all, then Arab / non-Arab"): one transaction, so it all happens or none of it. Only the students
+   * of the named teacher (the list the person is looking at) can be changed this way: a stale or foreign id is refused, not skipped.
+   */
+  async setMany(actorId: string, body: Record<string, unknown>) {
+    const m = await this.marker(actorId);
+    const teacherId = parseUuid(body.teacherId, 'teacherId');
+    const isArab = body.isArab;
+    if (isArab !== true && isArab !== false && isArab !== null) throw invalid('isArab must be true, false or null');
+    if (!Array.isArray(body.learnerIds) || body.learnerIds.length < 1 || body.learnerIds.length > MAX_BULK) throw invalid(`learnerIds: 1 to ${MAX_BULK} students`);
+    const ids = [...new Set(body.learnerIds.map((x) => parseUuid(x, 'learnerIds')))];
+    const own = await this.prisma.$queryRaw<{ id: string }[]>`
+      select id::text from chat.learner where teacher_id = ${teacherId}::uuid and organization_id = ${m.orgId}::uuid and purged_at is null and id = any(${ids}::uuid[])`;
+    if (own.length !== ids.length) throw new CommError(CommErrorCode.FINANCE_NOT_FOUND, 'some of these students are not this teacher\'s: reload the list', 404);
+    let changed = 0;
+    await this.prisma.$transaction(async (tx) => {
+      for (const id of ids) if (await writeArabMark(tx, this.audit, m, id, isArab, 'Arab mark set for several students')) changed += 1;
+    });
+    return { teacherId, isArab, requested: ids.length, changed };
+  }
+}
+
+/** The numbers a supervisor reads at a glance; Arab + non-Arab + not chosen always add up to the total. */
+export function summarize(rows: ReadonlyArray<{ isArab: boolean | null; byName: boolean }>) {
+  return {
+    total: rows.length,
+    arab: rows.filter((r) => r.isArab === true).length,
+    nonArab: rows.filter((r) => r.isArab === false).length,
+    unset: rows.filter((r) => r.isArab === null).length,
+    byName: rows.filter((r) => r.byName).length,
+  };
 }

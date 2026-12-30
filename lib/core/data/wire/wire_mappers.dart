@@ -341,6 +341,7 @@ abstract final class WireMappers {
       lastMessagePreview:
           (lastText is String && lastMessage?['deleted'] != true) ? lastText : lastMessagePreview,
       lastMessageKind: lastKind,
+      labels: isStaff ? _labels(json['labels']) : const [],
       heldCount: isStaff ? ((json['shieldHeld'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30) : 0,
       // Server-derived, per actor. Absent is treated as zero: the list route
       // always sends it, and a create/sync response that omits it is not
@@ -465,6 +466,16 @@ abstract final class WireMappers {
   }
 
   /// PD-33: `cover` as the server sends it, or null when absent or malformed.
+  /// The viewer's own labels (staff only; the caller gates on the role). Malformed entries are skipped.
+  static List<ConversationLabel> _labels(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final l in raw)
+        if (l is Map && l['id'] is String && l['name'] is String && (l['name'] as String).trim().isNotEmpty)
+          ConversationLabel(id: l['id'] as String, name: (l['name'] as String).trim(), color: l['color']?.toString() ?? '1'),
+    ];
+  }
+
   static ConversationCover? _cover(Object? raw) {
     if (raw is! Map) return null;
     final supervisor = _nonEmpty(raw['supervisorName']);

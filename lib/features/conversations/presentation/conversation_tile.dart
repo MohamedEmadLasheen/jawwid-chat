@@ -187,6 +187,10 @@ class ConversationTile extends StatelessWidget {
                           unread: unread,
                           draft: draftPreview ?? (draft == null ? null : DraftPreview(text: draft!)),
                         ),
+                        if (conversation.labels.isNotEmpty) ...[
+                          const SizedBox(height: Spacing.spacing1),
+                          RowLabelChips(labels: conversation.labels),
+                        ],
                       ],
                     ),
                   ),
@@ -497,4 +501,76 @@ String previewText(Conversation conversation, L10n l10n) {
     'held' => l10n.heldPreview,
     _ => '',
   };
+}
+
+/// How many chips a row shows before "+N".
+const rowLabelsShown = 3;
+
+/// The viewer's labels on a chat row: small slightly rounded chips on their own line, tinted with the label's colour and
+/// lettered in a lighter or darker shade of it, three then "+N" (like WhatsApp; the web's `RowLabelChips`).
+class RowLabelChips extends StatelessWidget {
+  const RowLabelChips({super.key, required this.labels});
+
+  final List<ConversationLabel> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    if (labels.isEmpty) return const SizedBox.shrink();
+    final shown = labels.take(rowLabelsShown).toList();
+    final more = labels.length - shown.length;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      key: const ValueKey('row-labels'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final l in shown)
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: _Chip(key: const ValueKey('row-label-chip'), text: l.name, tone: labelTones[l.color] ?? labelTones['1']!, dark: dark),
+            ),
+          ),
+        if (more > 0)
+          _Chip(
+            key: const ValueKey('row-label-more'),
+            text: '+$more',
+            ltr: true,
+            tone: Theme.of(context).colorScheme.onSurfaceVariant,
+            dark: dark,
+          ),
+      ],
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({super.key, required this.text, required this.tone, required this.dark, this.ltr = false});
+
+  final String text;
+
+  /// A "+N" is a number, not Arabic: in a right-to-left line its plus sign would land after the digits ("N+").
+  final bool ltr;
+  final Color tone;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final hsl = HSLColor.fromColor(tone);
+    // Dark mode: a lighter shade of the colour on a deeper tint; light mode: a darker shade on a pale tint.
+    final fg = hsl.withLightness(dark ? 0.78 : 0.30).toColor();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: dark ? 0.28 : 0.16),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        textDirection: ltr ? TextDirection.ltr : null,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w500, height: 1.5),
+      ),
+    );
+  }
 }

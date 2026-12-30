@@ -33,6 +33,13 @@ export class StudentArabMarkController {
 
   @Requires('chat.use')
   @RequiresLegal()
+  @Put('bulk')
+  setMany(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.marks.setMany(actorId, obj(body));
+  }
+
+  @Requires('chat.use')
+  @RequiresLegal()
   @Put()
   set(@ActorId() actorId: string, @Body() body: unknown) {
     return this.marks.set(actorId, obj(body));

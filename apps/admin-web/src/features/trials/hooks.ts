@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { trialKeys, trialsApi } from './api'
+import { trialKeys, trialsApi, type NewStudentStatsQuery } from './api'
 
 export function useTrials() {
   return useQuery({ queryKey: trialKeys.list, queryFn: () => trialsApi.list(), staleTime: 15_000 })
@@ -35,6 +35,16 @@ export function useTrialGroup(conversationId: string, enabled = true) {
 export function useNewStudents() {
   // PD-16: refreshed every 15 s, so a parent's sign-up code reaches the supervisor promptly.
   return useQuery({ queryKey: trialKeys.newStudents, queryFn: trialsApi.newStudents, staleTime: 15_000, refetchInterval: 15_000 })
+}
+
+/** New-student statistics for a period (and a supervisor); the previous data stays on screen while a new range loads. */
+export function useNewStudentStats(query: NewStudentStatsQuery) {
+  return useQuery({
+    queryKey: trialKeys.newStudentStats(query),
+    queryFn: () => trialsApi.newStudentStats(query),
+    staleTime: 30_000,
+    placeholderData: (previous) => previous,
+  })
 }
 
 /** Every trial action can change the list, the free times and the New Students page: refresh all of them. */

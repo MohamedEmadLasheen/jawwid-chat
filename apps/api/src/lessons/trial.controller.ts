@@ -94,6 +94,13 @@ export class TrialController {
     return this.enrolment.page(actorId);
   }
 
+  /** Owner request 2026-12-29: new families and students per period, per month and per supervisor, for the viewer's own scope. */
+  @Requires('new_students.view')
+  @Get('new-students/stats')
+  newStudentStats(@ActorId() actorId: string, @Query() query: Record<string, unknown>) {
+    return this.enrolment.stats(actorId, query);
+  }
+
   /** PD-16: the Operations manager assigns the supervisor; Chat creates the family. */
   @Requires('new_students.manage')
   @Post('new-students/:trialId/assign')

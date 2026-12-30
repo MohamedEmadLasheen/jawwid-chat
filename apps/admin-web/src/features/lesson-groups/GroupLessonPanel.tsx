@@ -37,6 +37,9 @@ export function GroupLessonPanel({
   const actions = useGroupLessonActions(lesson.id)
   const [picking, setPicking] = useState(false)
   const [subId, setSubId] = useState('')
+  const suggested = students.data?.suggestedSubstitute ?? null
+  // The subject's fixed substitute comes first and preselected; any other teacher can still be chosen.
+  const chosen = subId || suggested?.id || ''
   const teachers = useTeacherOptions()
   // `/calendar` sends the block flat (groupId, groupName, studentCount); `/me/calendar` nests it.
   const g = lesson.anonymous ? null : typeof lesson.group === 'object' && lesson.group
@@ -80,12 +83,13 @@ export function GroupLessonPanel({
           <SearchableSelect
             id="gl-sub"
             className="select"
-            value={subId}
+            value={chosen}
             placeholder={tx(G.choose)}
             options={(teachers.data?.teachers ?? []).filter((t) => t.isActive && t.id !== lesson.teacherId).map((t) => ({ value: t.id, label: t.name }))}
             onValueChange={setSubId}
           />
-          <button type="button" className="btn btn--sm btn--primary" disabled={!subId || actions.substitute.isPending} onClick={() => actions.substitute.mutate({ teacherId: subId }, { onSuccess: onClose })}>{tx(G.substituteConfirm)}</button>
+          {suggested && chosen === suggested.id && <span className="field__hint">{tx(G.substituteSuggested)}</span>}
+          <button type="button" className="btn btn--sm btn--primary" disabled={!chosen || actions.substitute.isPending} onClick={() => actions.substitute.mutate({ teacherId: chosen }, { onSuccess: onClose })}>{tx(G.substituteConfirm)}</button>
         </div>
       )}
       {may && <p className="lg-hint">{tx(G.postponeHint)}</p>}

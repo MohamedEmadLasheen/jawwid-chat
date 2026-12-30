@@ -19,3 +19,5 @@
   .lg-slot { grid-template-columns: 1fr 1fr; }
   .lg-rate__row { grid-template-columns: 1fr; }
 }
+
+.lg-extra { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--border, #d8d2c4); border-radius: var(--radius-2, 8px); margin-block: var(--space-2); }

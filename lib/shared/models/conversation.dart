@@ -177,6 +177,15 @@ class LessonLink {
   int get hashCode => Object.hash(url, label, overridden);
 }
 
+/// One of the viewer's own private labels on a chat (staff only). [color] is the palette key '1'..'8' the web uses.
+class ConversationLabel {
+  const ConversationLabel({required this.id, required this.name, required this.color});
+
+  final String id;
+  final String name;
+  final String color;
+}
+
 class Conversation {
   const Conversation({
     required this.id,
@@ -216,6 +225,7 @@ class Conversation {
     this.heldCount = 0,
     this.viewerSeatReason,
     this.subjectName,
+    this.labels = const [],
   });
 
   final String id;
@@ -328,6 +338,9 @@ class Conversation {
   /// it to staff alone and the mapper reads it for staff alone.
   final int heldCount;
 
+  /// The viewer's own labels on this chat, staff only (the server sends them to no one else).
+  final List<ConversationLabel> labels;
+
   bool get hasHeld => heldCount > 0;
 
   bool get hasUnread => unreadCount > 0 || markedUnread;
@@ -399,6 +412,7 @@ class Conversation {
       heldCount: heldCount,
       viewerSeatReason: viewerSeatReason,
       subjectName: subjectName,
+      labels: labels,
     );
   }
 }

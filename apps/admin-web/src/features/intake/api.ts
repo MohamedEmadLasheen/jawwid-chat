@@ -34,6 +34,8 @@ export interface IntakeChildInput {
   birthDate?: string | null
   /** Owner 2026-12-17: the day the child joined Jawwid (optional). */
   joinedOn?: string | null
+  /** عربي / أعجمي chosen when the student is added (the student's one Arab mark); null = not chosen yet. */
+  isArab?: boolean | null
   schedule?: Array<{ weekday: number; time: string }>
   durationMinutes?: number
   carriedOver?: CarriedOverInput | null
@@ -95,7 +97,9 @@ export interface EnteredFamily {
   familyId: string
   contactId: string
   parentName: string | null
-  children: Array<{ id: string; name: string | null }>
+  children: Array<{ id: string; name: string | null; source?: 'transferred' | 'entered' }>
+  /** Where the family came from, from what is recorded: transferred = a carried-over package on every child. */
+  source?: 'transferred' | 'entered' | 'mixed'
   enteredBy: StaffRef
   enteredAt: string
   supervisor: StaffRef | null

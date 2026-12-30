@@ -30,6 +30,16 @@ function invalid(fn: () => unknown): string {
 describe('PD-42 -- parseIntake', () => {
   const minimal = { intakeId: ID, parent: { name: ' Parent ', phone: '010 0123 4567' }, children: [{ name: 'Child' }] };
 
+  it('the Arab / non-Arab choice of a child: true, false, or nothing (null); anything else is refused', () => {
+    const child = (c: Record<string, unknown>) => parseIntake({ ...minimal, children: [{ name: 'Child', ...c }] }).children[0];
+    expect(child({}).isArab).toBeNull();
+    expect(child({ isArab: null }).isArab).toBeNull();
+    expect(child({ isArab: true }).isArab).toBe(true);
+    expect(child({ isArab: false }).isArab).toBe(false);
+    expect(invalid(() => child({ isArab: 'arab' }))).toMatch(/isArab/);
+    expect(invalid(() => child({ isArab: 1 }))).toMatch(/isArab/);
+  });
+
   it('needs only the parent\'s name, a phone or an e-mail, and each child\'s name', () => {
     const r = parseIntake(minimal);
     expect(r).toMatchObject({

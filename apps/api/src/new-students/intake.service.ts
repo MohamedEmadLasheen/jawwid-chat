@@ -16,6 +16,7 @@ import { recordSignInEmail, seedFromEnrolment } from '../parent-profile/parent-r
 import { occasionDatesOf, writeOccasionDates } from '../occasions/occasion-dates';
 import { contactKeyHash } from './contact-key';
 import { courseNamed, minuteOf } from './enrolment.service';
+import { writeArabMark } from '../student-arab-mark/arab-mark-write';
 import {
   foldName,
   parseAddChildren,
@@ -433,6 +434,15 @@ export class FamilyIntakeService {
       ? await this.prisma.learner.findMany({ where: { id: { in: learnerIds } }, select: { id: true, name: true } })
       : [];
     const nameOf = new Map(children.map((c) => [c.id, c.name]));
+    // Where each child came from, as recorded: a live carried-over package means moved from the old system with lessons
+    // already taken; without one the record cannot say (entered by hand, source not recorded).
+    const carried = new Set(
+      learnerIds.length
+        ? (await this.prisma.$queryRaw<Array<{ learner_id: string }>>`
+            SELECT DISTINCT learner_id::text AS learner_id FROM chat.learner_subscription
+             WHERE learner_id = ANY(${learnerIds}::uuid[]) AND source = 'carried_over' AND voided_at IS NULL`).map((r) => r.learner_id)
+        : [],
+    );
     const signup = await this.signupStates(rows.map((r) => r.account_id).filter((a): a is string => a !== null));
     return {
       viewer: s.standing,
@@ -451,7 +461,9 @@ export class FamilyIntakeService {
           familyId: r.family_id,
           contactId: r.contact_id,
           parentName: r.parent_name,
-          children: r.learner_ids.map((id) => ({ id, name: nameOf.get(id) ?? null })),
+          children: r.learner_ids.map((id) => ({ id, name: nameOf.get(id) ?? null, source: carried.has(id) ? ('transferred' as const) : ('entered' as const) })),
+          // The family's own word: transferred only when every child has the carried-over package.
+          source: r.learner_ids.length > 0 && r.learner_ids.every((id) => carried.has(id)) ? ('transferred' as const) : r.learner_ids.some((id) => carried.has(id)) ? ('mixed' as const) : ('entered' as const),
           enteredBy: { id: r.entered_by, name: r.entered_by_name },
           enteredAt: r.entered_at.toISOString(),
           supervisor: o.supervisor,
@@ -959,6 +971,8 @@ export class FamilyIntakeService {
           after: { supervisorId }, reason: 'entered by hand (PD-42)',
         });
       }
+      // The Arab / non-Arab choice of the form is the student's one Arab mark (what the teacher's summary and the hourly tier read).
+      if (child.isArab !== null) await writeArabMark(tx, this.audit, { orgId: s.org, staffId: s.actor.actorId }, id, child.isArab, 'chosen when the student was added');
       const courseId = child.course ? await courseNamed(tx, this.audit, s.org, s.actor.actorId, child.course, 'course named when a family was entered') : null;
       if (courseId || child.age !== null || child.birthDate) {
         await tx.learnerEnrollment.create({

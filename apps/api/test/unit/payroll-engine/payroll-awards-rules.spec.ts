@@ -1,5 +1,5 @@
 import {
-  DEFAULT_RATES, awardLines, awardOf, buildSlip, parseRatesPatch, ratesFromConfig, ratesToConfig,
+  DEFAULT_RATES, automaticAwardsOn, awardLines, awardOf, buildSlip, parseRatesPatch, ratesFromConfig, ratesToConfig,
   type PayRates, type SlipInput,
 } from '../../../src/payroll-engine/payroll-rules';
 
@@ -92,5 +92,13 @@ describe('the four rates (owner-editable settings)', () => {
     expect(() => parseRatesPatch({ renewal3mUsdMinor: -1 }, DEFAULT_RATES)).toThrow();
     expect(() => parseRatesPatch({ renewal3mUsdMinor: 1.5 }, DEFAULT_RATES)).toThrow();
     expect(() => parseRatesPatch({ kpiFullUsdMinor: null }, DEFAULT_RATES)).toThrow();
+  });
+});
+
+describe('automaticAwardsOn: commission is the manager\'s count only (owner, 2026-12-29)', () => {
+  it('is off unless PAYROLL_AUTOMATIC_AWARDS=on', () => {
+    expect(automaticAwardsOn({})).toBe(false);
+    expect(automaticAwardsOn({ PAYROLL_AUTOMATIC_AWARDS: 'off' })).toBe(false);
+    expect(automaticAwardsOn({ PAYROLL_AUTOMATIC_AWARDS: 'on' })).toBe(true);
   });
 });
