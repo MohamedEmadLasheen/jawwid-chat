@@ -58,8 +58,8 @@ const settled = async (min = 1) => {
     await new Promise((r) => setTimeout(r, 300));
   }
 };
-/** The pokes of one draft: wait until its save and its removal have both arrived (matched by draft id, not by timing). */
-const pokesOf = async (draftId: string, n = 2) => {
+/** The pokes of one draft: wait until a poke of that draft has arrived (a quick save and removal can coalesce into one) (matched by draft id, not by timing). */
+const pokesOf = async (draftId: string, n = 1) => {
   const of = () => published.filter((x) => (x.payload as { draftId?: string }).draftId === draftId);
   for (let i = 0; i < 200 && of().length < n; i += 1) await new Promise((r) => setTimeout(r, 50));
   expect(of().length).toBeGreaterThanOrEqual(n);
