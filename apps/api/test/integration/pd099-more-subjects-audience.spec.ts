@@ -339,7 +339,7 @@ describe('2. Arabs or non-Arabs (Quran, Arabic, Islamic Studies)', () => {
       expect((await stored(both.json.trackingToken)).teaching_audience).toBe('both');
     }
   });
-  it('Quran: Arabs record the Surat Hud recitation as today; non-Arabs only the English recording; both the recitation and the English one', async () => {
+  it('Quran: the Surat Hud recitation is required of every Quran teacher; non-Arabs also record the English introduction; Arabs only the recitation; both all', async () => {
     const q = { subject: undefined as unknown, also_arabic: false, also_islamic: false };
     let token = oldToken();
     const arabsNoVoice = await submit(token, 'quran', goodAnswers({ ...q, audience_pref: 'arabs' }));
@@ -356,11 +356,14 @@ describe('2. Arabs or non-Arabs (Quran, Arabic, Islamic Studies)', () => {
 
     token = oldToken();
     const non = await submit(token, 'quran', goodAnswers({ ...q, audience_pref: 'non_arabs' }));
-    expect([non.status, fieldOf(non)]).toEqual([400, 'intro_voice_en']); // no recitation asked of non-Arabs
+    expect([non.status, fieldOf(non)]).toEqual([400, 'quran_voice']); // the recitation is asked of non-Arabs too
+    const hudN = await voice(token, 'quran_voice', { subject: 'quran' });
+    const noEn = await submit(token, 'quran', goodAnswers({ ...q, audience_pref: 'non_arabs', quran_voice: hudN }));
+    expect([noEn.status, fieldOf(noEn)]).toEqual([400, 'intro_voice_en']);
     const en = await voice(token, 'intro_voice_en', { subject: 'quran' });
-    const ok = await submit(token, 'quran', goodAnswers({ ...q, audience_pref: 'non_arabs', intro_voice_en: en }));
+    const ok = await submit(token, 'quran', goodAnswers({ ...q, audience_pref: 'non_arabs', quran_voice: hudN, intro_voice_en: en }));
     expect(ok.status).toBe(200);
-    expect((await stored(ok.json.trackingToken)).answers.map((a) => a.key)).not.toContain('quran_voice');
+    expect((await stored(ok.json.trackingToken)).answers.map((a) => a.key)).toEqual(expect.arrayContaining(['quran_voice', 'intro_voice_en']));
 
     token = oldToken();
     const en3 = await voice(token, 'intro_voice_en', { subject: 'quran' });
@@ -404,6 +407,8 @@ describe('3. Quran teachers who also teach Arabic or Islamic Studies (Quran form
     const base = { subject: undefined as unknown, audience_pref: 'non_arabs' };
     let token = oldToken();
     const en = await voice(token, 'intro_voice_en', { subject: 'quran' });
+    const hudB = await voice(token, 'quran_voice', { subject: 'quran' });
+    Object.assign(base, { quran_voice: hudB });
     const none = await submit(token, 'quran', goodAnswers({ ...base, intro_voice_en: en }));
     expect([none.status, fieldOf(none)]).toEqual([400, 'also_arabic']);
     const half = await submit(token, 'quran', goodAnswers({ ...base, intro_voice_en: en, also_arabic: true }));

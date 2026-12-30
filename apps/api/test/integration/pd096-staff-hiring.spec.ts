@@ -496,7 +496,7 @@ describe('7. the teachers’ form and Cairo time (2026-12-29)', () => {
     expect(by.gulf_experience_years).toMatchObject({ kind: 'number', required: true });
     expect(by.interactive_tools.label).toBe('الأدوات التفاعلية الحديثة التي يستخدمها المعلم في السيشن أو في الحصة');
     for (const k of ['age', 'experience_years', 'video']) expect([k, by[k].required]).toEqual([k, true]);
-    expect(by.quran_voice).toMatchObject({ kind: 'audio', required: true, condition: { all: [{ key: 'subject', equals: 'quran' }, { key: 'audience_pref', in: ['arabs', 'both'] }] } });
+    expect(by.quran_voice).toMatchObject({ kind: 'audio', required: true, condition: { key: 'subject', equals: 'quran' } });
     expect(by.quran_voice.help).toBe('تسجيل صوتي لسورة هود من بداية قوله تعالى وقال اركبوا فيها بسم الله مجريها ومرساها إلى نهاية الوجه');
     expect(by.availability.help).toContain('بتوقيت القاهرة');
   });
