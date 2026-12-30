@@ -277,6 +277,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /tasks/:id/reassign': 'staff work tasks',
   'POST /tasks/:id/remove': 'staff work tasks',
   'POST /tasks/:id/return': 'staff work tasks',
+  'POST /teacher-applications/form/subjects': 'staff administration of teacher applicants (PD-99); not content families see',
   'POST /teacher-applications/:id/disable-account': 'staff administration of teacher applicants (PD-92); not content families see',
   'PATCH /teacher-applications/:id/interview': 'staff administration of teacher applicants (PD-92); not content families see',
   'PUT /teacher-applications/:id/message': 'staff administration of teacher applicants (PD-92); not content families see',
