@@ -285,7 +285,7 @@ describe('PD-102 a subject and its package always come with weekly times', () =>
     const t2 = m.teachers.find((t) => t.id !== s.teacher.id && t.id !== t1.id) ?? t1;
     const a = await subjectBody(s.child.id, t1.id, { courseId: courseA, teacherId: t1.id });
     const subA = ((await addTo(s.child.id, a)).json as any[]).find((x) => !x.isPrimary);
-    const b = await subjectBody(s.child.id, t2.id, { courseId: courseB, teacherId: t2.id }, 3);
+    const b = await subjectBody(s.child.id, t1.id, { courseId: courseB, teacherId: t1.id }, 1);
     const subB = ((await addTo(s.child.id, b)).json as any[]).find((x) => !x.isPrimary && x.id !== subA.id);
     const slotOf = (x: { weekday: number; time: string }, d: number) => ({ weekday: x.weekday, start: x.time, durationMinutes: d });
     const batch = (items: unknown[], who = m.superAdmin.subject) => http(who, 'POST', '/schedule-batch', { items });
