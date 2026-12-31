@@ -278,4 +278,46 @@ describe('PD-102 a subject and its package always come with weekly times', () =>
     expect(String(clash.json.error?.message)).toContain('QA Maths');
     expect(await g.prisma.learnerSubject.count({ where: { learnerId: s.child.id } })).toBe(1);
   });
+
+  it('group "change times": several subjects saved together; a swap works, a clash saves nothing, a parent and a teacher are refused', async () => {
+    const s = await student();
+    const t1 = m.teachers.find((t) => t.id !== s.teacher.id)!;
+    const t2 = m.teachers.find((t) => t.id !== s.teacher.id && t.id !== t1.id) ?? t1;
+    const a = await subjectBody(s.child.id, t1.id, { courseId: courseA, teacherId: t1.id });
+    const subA = ((await addTo(s.child.id, a)).json as any[]).find((x) => !x.isPrimary);
+    const b = await subjectBody(s.child.id, t1.id, { courseId: courseB, teacherId: t1.id }, 1);
+    const subB = ((await addTo(s.child.id, b)).json as any[]).find((x) => !x.isPrimary && x.id !== subA.id);
+    const slotOf = (x: { weekday: number; time: string }, d: number) => ({ weekday: x.weekday, start: x.time, durationMinutes: d });
+    const batch = (items: unknown[], who = m.superAdmin.subject) => http(who, 'POST', '/schedule-batch', { items });
+    const timesNow = async () => (await subjectsOf(s.child.id)).filter((x) => !x.isPrimary).map((x) => ({ id: x.id, times: x.times }));
+    expect(a.schedule[0]).not.toEqual(b.schedule[0]);
+
+    // refused: a clash between the two NEW times; nothing is saved
+    const bad = await batch([
+      { learnerId: s.child.id, subjectId: subA.id, slots: [slotOf(b.schedule[0]!, a.durationMinutes)] },
+    ]);
+    expect(bad.status).toBe(409);
+    expect(String(bad.json.error?.message)).toMatch(/clashes with another subject/);
+    expect(await timesNow()).toEqual(expect.arrayContaining([{ id: subA.id, times: a.schedule }, { id: subB.id, times: b.schedule }]));
+
+    // a swap: A takes B's time and B takes A's, in one step
+    const swap = await batch([
+      { learnerId: s.child.id, subjectId: subA.id, slots: [slotOf(b.schedule[0]!, a.durationMinutes)] },
+      { learnerId: s.child.id, subjectId: subB.id, slots: [slotOf(a.schedule[0]!, b.durationMinutes)] },
+    ]);
+    expect(swap.status).toBe(201);
+    expect(await timesNow()).toEqual(expect.arrayContaining([{ id: subA.id, times: b.schedule }, { id: subB.id, times: a.schedule }]));
+    // the old weekly times are ended, the lessons still to come follow the new ones
+    expect(await g.prisma.learnerScheduleSlot.count({ where: { learnerId: s.child.id, subjectId: subA.id, validTo: null } })).toBe(1);
+
+    // two new times that overlap each other are refused together
+    const both = await batch([
+      { learnerId: s.child.id, subjectId: subA.id, slots: [slotOf(a.schedule[0]!, 30)] },
+      { learnerId: s.child.id, subjectId: subB.id, slots: [slotOf(a.schedule[0]!, 30)] },
+    ]);
+    expect(both.status).toBe(409);
+    expect(await timesNow()).toEqual(expect.arrayContaining([{ id: subA.id, times: b.schedule }, { id: subB.id, times: a.schedule }]));
+    expect((await batch([{ learnerId: s.child.id, subjectId: subA.id, slots: [slotOf(a.schedule[0]!, 30)] }], s.parent.subject)).status).toBeGreaterThanOrEqual(403);
+    expect((await batch([{ learnerId: s.child.id, subjectId: subA.id, slots: [slotOf(a.schedule[0]!, 30)] }], s.teacher.subject)).status).toBeGreaterThanOrEqual(403);
+  });
 });

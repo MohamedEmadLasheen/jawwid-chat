@@ -392,6 +392,61 @@ export class SchedulingService {
   }
 
   /**
+   * PD-102: change the weekly times of SEVERAL children / subjects in one step (the group's "change times"): `{ items: [{ learnerId,
+   * subjectId?, slots, effectiveFrom? }] }`. Each item is exactly what `setSchedule` does for it (same permission, same rules), but
+   * all of them are saved in ONE transaction and the free-time check runs on the FINAL times of all of them, so two subjects can
+   * swap their times and a clash between two of the new times is refused with nothing saved. Only lessons still to come move.
+   */
+  async setScheduleBatch(actorId: string, body: Record<string, unknown>) {
+    const actor = await this.conversations.requireActor(actorId);
+    const raw = body.items;
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) throw invalid('items: from 1 to 20 changes');
+    const prepared: Array<{
+      learner: Awaited<ReturnType<SchedulingService['learnerFor']>>['learner'];
+      teacherId: string;
+      slots: WeeklySlot[];
+      from: string | null;
+      subjectId: string | null;
+    }> = [];
+    const seen = new Set<string>();
+    for (const [i, it] of raw.entries()) {
+      if (typeof it !== 'object' || it === null) throw invalid(`items[${i}]: required`);
+      const item = it as Record<string, unknown>;
+      if (!isUuid(item.learnerId)) throw invalid(`items[${i}].learnerId: must be a uuid`);
+      const { learner } = await this.learnerFor(actor, item.learnerId as string, 'read_schedule', 'manage_enrollment', true);
+      const slots = slotsField(item.slots, true);
+      const from = item.effectiveFrom === undefined || item.effectiveFrom === null ? null : dateOnlyField(item.effectiveFrom, 'effectiveFrom');
+      let subject: { id: string; teacherId: string } | null = null;
+      if (item.subjectId !== undefined && item.subjectId !== null) {
+        if (!isUuid(item.subjectId)) throw invalid(`items[${i}].subjectId: must be a uuid`);
+        subject = await this.prisma.learnerSubject.findFirst({ where: { id: (item.subjectId as string).toLowerCase(), learnerId: learner.id, endedAt: null }, select: { id: true, teacherId: true } });
+        if (!subject) throw new CommError(CommErrorCode.LESSON_NOT_FOUND, 'subject not found');
+      }
+      const key = `${learner.id}:${subject?.id ?? ''}`;
+      if (seen.has(key)) throw invalid(`items[${i}]: the same child and subject twice`);
+      seen.add(key);
+      const teacherId = subject?.teacherId ?? learner.teacherId;
+      if (!teacherId) throw stateError('this learner has no teacher yet');
+      prepared.push({ learner, teacherId, slots, from, subjectId: subject?.id ?? null });
+    }
+    await this.lessons.write(() =>
+      this.prisma.$transaction(async (tx) => {
+        for (const p of prepared) {
+          const timezone = await this.teacherZone(p.teacherId);
+          const today = await this.teacherToday(p.teacherId);
+          const from = p.from ?? today;
+          if (from < today) throw invalid('effectiveFrom: today or later');
+          await this.applyScheduleTx(tx, actor, p.learner, p.teacherId, timezone, p.slots, from, [], p.subjectId, false);
+        }
+        // The check on the FINAL state: every new time is free for its teacher and clashes with no other subject of the child.
+        for (const p of prepared) await this.assertFree(p.teacherId, p.learner.id, p.slots, tx, p.subjectId);
+      }),
+    );
+    await this.materialize().catch((e: unknown) => this.log.error(`materialize after a schedule change: ${String(e)}`));
+    return { changed: prepared.length };
+  }
+
+  /**
    * The free regular weekly times a family may ask for: the teacher's working
    * windows minus the regular times of the teacher's other learners, for this
    * learner's lesson length. Each with the next instant it would fall on, so a
@@ -1403,8 +1458,10 @@ export class SchedulingService {
     endedSlotIds: string[],
     /** PD-97: the added subject whose times these are; null = the primary subject. Only that subject's slots end. */
     subjectId: string | null = null,
+    /** PD-102: false when the caller checks the FINAL times of several changes together (a swap). */
+    checkFree = true,
   ) {
-    await this.assertFree(teacherId, learner.id, slots, tx, subjectId);
+    if (checkFree) await this.assertFree(teacherId, learner.id, slots, tx, subjectId);
     const ended = await tx.$queryRaw<Array<{ id: string }>>`
       UPDATE chat.learner_schedule_slot
          SET valid_to = greatest(valid_from, ${from}::date)

@@ -115,6 +115,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /learner-certificates': 'a teacher’s certificate suggestion; only staff read it',
   'POST /learners/:id/enrollment': 'a learner’s enrolment, schedule or subscription, managed by staff',
   'POST /learners/:id/materials/progress/:surah/correct': 'retired route (answers 410)',
+  'POST /schedule-batch': 'several children’s or subjects’ weekly times changed together by staff (as /learners/:id/schedule)',
   'POST /learners/:id/schedule': 'a learner’s enrolment, schedule or subscription, managed by staff',
   'POST /learners/:id/schedule-change-requests': 'a parent’s or teacher’s schedule-change request; only staff read it',
   'POST /learners/:id/subscription-exceptions': 'a learner’s enrolment, schedule or subscription, managed by staff',
