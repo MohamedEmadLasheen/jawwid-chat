@@ -146,6 +146,11 @@ void main() {
         flings++;
       }
       final older = pc.read(messagesControllerProvider(chatId)).log.length > len0;
+      if (!older) {
+        final ms = pc.read(messagesControllerProvider(chatId));
+        // ignore: avoid_print
+        print('SPEEDPROBE-DBG scrollFail len0=$len0 len=${ms.log.length} loadingOlder=${ms.isLoadingOlder} olderErr=${ms.olderError?.kind} hasMore=${ms.log.hasMoreOlder} cursor=${ms.log.oldestCursor} offline=${ms.isOffline} initErr=${ms.initialError?.kind} loadingInit=${ms.isLoadingInitial}');
+      }
       _emit('scroll_to_older_page', {'run': run, 'ms': sc.elapsedMilliseconds, 'flings': flings, 'ok': older, ...frameStats()});
       // back to the newest message
       final sstate = t.state<ScrollableState>(list);

@@ -10,6 +10,7 @@ import 'package:jawwid_chat/core/cache/cached_reads.dart';
 import 'package:jawwid_chat/core/cache/snapshot_store.dart';
 import 'package:jawwid_chat/core/cache/snapshot_store_io.dart';
 import 'package:jawwid_chat/core/data/repositories.dart';
+import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/features/conversations/application/conversations_controller.dart';
 import 'package:jawwid_chat/features/messages/application/drafts_controller.dart' show pendingMessageStoreProvider;
 import 'package:jawwid_chat/features/messages/application/messages_controller.dart';
@@ -59,6 +60,27 @@ class _HangingMessages implements MessageRepository, CachedMessageReads {
 }
 
 /// Like [_HangingMessages], but an OLDER page (a beforeCursor request) answers at once while the newest page is still on its way.
+/// Like [_HangingMessages], but the newest page fails (no connection).
+class _OfflineMessages extends _HangingMessages {
+  _OfflineMessages(super.stored);
+  @override
+  Future<Page<Message>> history(String conversationId, {String? beforeCursor, int limit = 30}) =>
+      Future.error(const AppError(AppErrorKind.network));
+}
+
+/// The first older-page request fails (connection dropped), the next ones answer.
+class _OlderFailsOnce extends _HangingMessages {
+  _OlderFailsOnce(super.stored);
+  int olderCalls = 0;
+  @override
+  Future<Page<Message>> history(String conversationId, {String? beforeCursor, int limit = 30}) {
+    if (beforeCursor == null) return network.future;
+    olderCalls++;
+    if (olderCalls == 1) return Future.error(const AppError(AppErrorKind.network));
+    return Future.value(Page(items: [_m('z', 0, 'older zero')], hasMore: false));
+  }
+}
+
 class _OlderAnswers extends _HangingMessages {
   _OlderAnswers(super.stored);
   @override
@@ -140,6 +162,37 @@ void main() {
       repo.network.complete(Page(items: [_m('a', 1, 'old one'), _m('c', 3, 'new three')], hasMore: false));
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(c.read(messagesControllerProvider('c1')).log.messages.map((m) => m.body), ['old one', 'new three']);
+    });
+
+    test('opened from storage with no connection: the stored messages stay, no full-page error', () async {
+      final repo = _OfflineMessages(Page(items: [_m('a', 1, 'old one'), _m('b', 2, 'old two')], hasMore: false));
+      final c = open(repo);
+      addTearDown(c.dispose);
+      final sub = c.listen(messagesControllerProvider('c1'), (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final s = c.read(messagesControllerProvider('c1'));
+      expect(s.log.messages.map((m) => m.body), ['old one', 'old two']);
+      expect(s.initialError, isNull, reason: 'an error view would hide the chat the phone can still show');
+      expect(s.isOffline, isTrue);
+    });
+
+    test('an older page that failed on a dropped connection is asked again by itself', () async {
+      MessagesController.olderRetryPause = const Duration(milliseconds: 20);
+      addTearDown(() => MessagesController.olderRetryPause = const Duration(seconds: 2));
+      final repo = _OlderFailsOnce(Page(items: [_m('a', 1, 'old one')], nextCursor: 'cur-1', hasMore: true));
+      final c = open(repo);
+      addTearDown(c.dispose);
+      final sub = c.listen(messagesControllerProvider('c1'), (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await c.read(messagesControllerProvider('c1').notifier).loadOlder();
+      expect(c.read(messagesControllerProvider('c1')).olderError, isNotNull);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      final s = c.read(messagesControllerProvider('c1'));
+      expect(s.olderError, isNull);
+      expect(s.log.messages.map((m) => m.body), ['older zero', 'old one']);
+      expect(repo.olderCalls, 2);
     });
 
     test('an older page loaded while the newest page is still refreshing is not wiped by the answer', () async {

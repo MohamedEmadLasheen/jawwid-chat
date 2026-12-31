@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show immutable, kIsWeb;
+import 'package:flutter/foundation.dart' show immutable, kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -341,7 +341,7 @@ class MessagesController extends Notifier<MessagesState> {
       state = state.copyWith(
         isLoadingInitial: false,
         // With messages on screen a failed reload is "offline", not a replacement of the thread.
-        initialError: hasContent && !_fromStorage ? null : mapped,
+        initialError: hasContent ? null : mapped,
         isOffline: hasContent ? mapped.kind == AppErrorKind.network : null,
       );
     }
@@ -361,6 +361,7 @@ class MessagesController extends Notifier<MessagesState> {
       );
       if (!_alive) return;
       if (_fromStorage) _olderWhileSeeded = true;
+      _olderRetries = 0;
       state = state.copyWith(
         log: state.log.merge(
           page.items,
@@ -371,12 +372,27 @@ class MessagesController extends Notifier<MessagesState> {
       );
     } catch (error) {
       if (!_alive) return;
+      final mapped = ErrorMapper.map(error);
       state = state.copyWith(
         isLoadingOlder: false,
-        olderError: ErrorMapper.map(error),
+        olderError: mapped,
       );
+      // A dropped connection while the person is at the top of the thread: nothing would ask again (the scroll no longer moves),
+      // so try again by itself, a few times, with a growing pause. A person who scrolls away and back asks sooner anyway.
+      if (mapped.kind == AppErrorKind.network && _olderRetries < 6) {
+        _olderRetries++;
+        unawaited(Future<void>.delayed(olderRetryPause * _olderRetries, () {
+          if (_alive && state.olderError != null) loadOlder();
+        }));
+      }
     }
   }
+
+  int _olderRetries = 0;
+
+  /// The pause before the first automatic retry of an older page after a dropped connection (grows with each try).
+  @visibleForTesting
+  static Duration olderRetryPause = const Duration(seconds: 2);
 
   /// Compose and enqueue. Returns the client id so a caller can track this message.
   String send(String body, {ReplyPreview? replyTo, List<MessageMention> mentions = const []}) {
