@@ -3,8 +3,8 @@ import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { QueryBoundary } from '@/shared/components/States'
 import { ReasonDialog } from '@/shared/components/ReasonDialog'
 import { ErrorLine } from '@/features/money-out/Forms'
-import type { StudentCountList } from '@/features/payroll-engine/api'
-import { useAdjustStudentCount, useSetStudentTiers, useStudentCount, useStudentTiers } from '@/features/payroll-engine/hooks'
+import type { CountStudent, StudentCountList } from '@/features/payroll-engine/api'
+import { useAdjustStudentCount, useSetCountSubject, useSetStudentTiers, useStudentCount, useStudentTiers } from '@/features/payroll-engine/hooks'
 import { ArabMarkSummary } from '@/features/arab-mark/ArabMark'
 import { useCopy } from './copy'
 import { useMoneyText } from './format'
@@ -102,15 +102,68 @@ export function StudentTiersPanel() {
 
 type Pending = { learnerId: string; name: string; action: 'add' | 'remove' }
 
+/** The notices beside a student: paused since, package ended and not renewed (group locked) since, and the last held lesson. */
+function Notices({ n }: { n: CountStudent['notice'] }) {
+  const tx = useCopy()
+  return (
+    <span className="fh-hint fh-block" data-testid="student-notices">
+      {n.pausedSince && <span className="fh-block">{tx(T.noticePaused, { date: n.pausedSince })}</span>}
+      {n.closedSince && <span className="fh-block">{n.closedSubject ? tx(T.noticeClosed, { date: n.closedSince, subject: n.closedSubject }) : tx(T.noticeClosedNoSubject, { date: n.closedSince })}</span>}
+      <span className="fh-block">{n.lastLessonOn ? tx(T.lastLesson, { date: n.lastLessonOn }) : tx(T.noLesson)}</span>
+    </span>
+  )
+}
+
+function SubjectLines({ s }: { s: CountStudent }) {
+  const tx = useCopy()
+  if (s.subjects.length < 2) return null
+  return <span className="fh-hint fh-block">{s.subjects.map((x) => tx(T.subjectDays, { name: x.courseName ?? tx(T.unnamed), n: x.days })).join(' · ')}</span>
+}
+
 /** Before approval: who counts and who does not for one teacher, with the days; the editors add or remove one student with a reason. */
 export function StudentCountDialog({ teacherId, month, onClose }: { teacherId: string; month: string; onClose: () => void }) {
   const tx = useCopy()
   const money = useMoneyText()
-  const q = useStudentCount(teacherId, month)
+  // `draft`: the subjects switched on in this window, not saved yet (null = the saved choice). The total and the tier follow it.
+  const [draft, setDraft] = useState<string[] | null>(null)
+  const q = useStudentCount(teacherId, month, true, draft)
   const adjust = useAdjustStudentCount()
+  const setSubject = useSetCountSubject()
   const [pending, setPending] = useState<Pending | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<unknown>(null)
   const d = q.data as StudentCountList | undefined
   const live = d && d.applies && !d.frozen
+  const saved = useStudentCount(teacherId, month, draft !== null).data?.optIns ?? null
+  const base = draft === null ? d?.optIns ?? [] : (saved ?? [])
+  const toggle = (courseId: string, on: boolean) => {
+    const cur = new Set(draft ?? d?.optIns ?? [])
+    if (on) cur.add(courseId)
+    else cur.delete(courseId)
+    setDraft([...cur])
+  }
+  const changed = draft !== null && (draft.length !== base.length || draft.some((x) => !base.includes(x)))
+  const saveDraft = async () => {
+    if (draft === null) return
+    setSaving(true)
+    setSaveError(null)
+    try {
+      for (const id of draft.filter((x) => !base.includes(x))) await setSubject.mutateAsync({ teacherId, courseId: id, counted: true, month })
+      for (const id of base.filter((x) => !draft.includes(x))) await setSubject.mutateAsync({ teacherId, courseId: id, counted: false, month })
+      setDraft(null)
+    } catch (e) {
+      setSaveError(e)
+    } finally {
+      setSaving(false)
+    }
+  }
+  const person = (s: CountStudent) => (
+    <>
+      <span><bdi>{s.name}</bdi> <span className="fh-hint">{tx(T.daysOf, { n: s.days })}</span></span>
+      <SubjectLines s={s} />
+      <Notices n={s.notice} />
+    </>
+  )
   return (
     <Dialog title={tx(T.countTitle)} onClose={onClose} footer={<DialogCancelButton onClick={onClose} />}>
       <QueryBoundary isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()}>
@@ -119,13 +172,35 @@ export function StudentCountDialog({ teacherId, month, onClose }: { teacherId: s
         {live && (
           <div data-testid="student-count">
             <ArabMarkSummary teacherId={teacherId} onOpen={() => {}} />
-            <p className="fh-h">{tx(T.countHead, { n: d.count ?? 0, price: money(d.rateMinor ?? 0, 'EGP') })}</p>
+            <p className="fh-h" data-testid="count-head">{tx(T.countHead, { n: d.count ?? 0, price: money(d.rateMinor ?? 0, 'EGP') })}</p>
+            {changed && <p className="fh-hint" role="status">{tx(T.previewNote)}</p>}
+            <h3 className="fh-h">{tx(T.subjectsTitle)}</h3>
+            <p className="fh-hint">{tx(T.subjectsHint)}</p>
+            {d.subjects.length === 0 && <p className="fh-hint">{tx(T.none)}</p>}
+            <ul className="fh-checks" data-testid="subject-breakdown">
+              {d.subjects.map((x) => (
+                <li key={x.courseId ?? 'none'} className="fh-student" data-testid={`subject-${x.courseId ?? 'none'}`}>
+                  <span><bdi>{x.courseName ?? tx(T.unnamed)}</bdi> <span className="fh-hint">{tx(T.subjectStudents, { n: x.students })} · {tx(T.subjectActive, { n: x.active })}</span></span>
+                  <span className="fh-hint fh-block">{x.byCategory ? tx(T.byItself) : x.counted ? tx(T.subjectOn) : tx(T.subjectOff)}</span>
+                  {d.canEdit && !x.byCategory && x.courseId && (
+                    <button type="button" className="btn" disabled={saving} onClick={() => toggle(x.courseId!, !x.counted)}>{x.counted ? tx(T.countOut) : tx(T.countIn)}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {changed && (
+              <div className="fh-actions">
+                <button type="button" className="btn btn--primary" disabled={saving} onClick={() => void saveDraft()}>{tx(T.saveChoice)}</button>
+                <button type="button" className="btn" disabled={saving} onClick={() => setDraft(null)}>{tx(T.undoChoice)}</button>
+              </div>
+            )}
+            <ErrorLine error={saveError} />
             <h3 className="fh-h">{tx(T.counted)}</h3>
             {d.counted.length === 0 && <p className="fh-hint">{tx(T.none)}</p>}
             <ul className="fh-checks">
               {d.counted.map((s) => (
                 <li key={s.learnerId} className="fh-student">
-                  <span><bdi>{s.name}</bdi> <span className="fh-hint">{tx(T.daysOf, { n: s.days })}</span></span>
+                  {person(s)}
                   {s.added && <span className="fh-hint fh-block">{tx(T.added, { reason: s.reason ?? '' })}</span>}
                   {d.canEdit && (
                     s.added
@@ -140,7 +215,7 @@ export function StudentCountDialog({ teacherId, month, onClose }: { teacherId: s
             <ul className="fh-checks">
               {d.notCounted.map((s) => (
                 <li key={s.learnerId} className="fh-student">
-                  <span><bdi>{s.name}</bdi> <span className="fh-hint">{tx(T.daysOf, { n: s.days })}</span></span>
+                  {person(s)}
                   <span className="fh-hint fh-block">{s.why === 'removed' ? tx(T.removed, { reason: s.reason ?? '' }) : tx(T[s.why], { n: d.minDays })}</span>
                   {d.canEdit && (
                     s.why === 'removed'

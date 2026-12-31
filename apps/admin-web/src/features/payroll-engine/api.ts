@@ -226,12 +226,28 @@ export interface StudentCountList {
   applies: boolean
   /** The slip is approved or paid: the list is no longer shown, the slip keeps its numbers. */
   frozen: boolean
+  /** Change the month's count (a student by hand, a subject on or off): the owner, the Teachers manager and the Teachers department. */
   canEdit: boolean
+  /** Change the tiers and the 15-day number: the owner and the Teachers manager. */
+  canEditTiers: boolean
   rateMinor: number | null
   count: number | null
-  counted: Array<{ learnerId: string; name: string; days: number; added: boolean; reason: string | null }>
-  notCounted: Array<{ learnerId: string; name: string; days: number; why: NotCountedWhy; reason: string | null }>
+  counted: Array<CountStudent & { added: boolean; reason: string | null }>
+  notCounted: Array<CountStudent & { why: NotCountedWhy; reason: string | null }>
+  /** How many students the teacher has in each subject, and whether the subject counts. */
+  subjects: CountSubject[]
+  /** The subjects switched on for this teacher (saved, or the preview). */
+  optIns: string[]
+  previewing: boolean
 }
+export interface CountStudent {
+  learnerId: string
+  name: string
+  days: number
+  subjects: Array<{ courseId: string | null; courseName: string | null; counted: boolean; days: number }>
+  notice: { pausedSince: string | null; closedSince: string | null; closedSubject: string | null; lastLessonOn: string | null }
+}
+export interface CountSubject { courseId: string | null; courseName: string | null; category: string | null; counted: boolean; byCategory: boolean; students: number; active: number }
 export interface NameRequestList {
   teacherId: string
   canInput: boolean
@@ -346,7 +362,9 @@ export const payrollEngineApi = {
   setNameRequest: (body: { teacherId: string; learnerId: string; requested: boolean }) => api.put<unknown>('/payroll-engine/name-requests', body),
   studentTiers: () => api.get<StudentTierSettings>('/payroll-engine/student-tiers'),
   setStudentTiers: (body: { minDays?: number; tiers?: Array<{ from: number; rateMinor: number }> }) => api.put<StudentTierSettings>('/payroll-engine/student-tiers', body),
-  studentCount: (teacherId: string, month: string) => api.get<StudentCountList>('/payroll-engine/student-count', { teacherId, month }),
+  studentCount: (teacherId: string, month: string, courses?: string[]) =>
+    api.get<StudentCountList>('/payroll-engine/student-count', { teacherId, month, ...(courses ? { courses: courses.join(',') } : {}) }),
+  setCountSubject: (body: { teacherId: string; courseId: string; counted: boolean; month?: string }) => api.put<StudentCountList>('/payroll-engine/student-count/subject', body),
   adjustStudentCount: (body: { teacherId: string; learnerId: string; month: string; action: 'add' | 'remove' | 'clear'; reason?: string }) => api.put<StudentCountList>('/payroll-engine/student-count', body),
   openSend: (kind: PayeeKind, id: string, month: string) => api.post<{ conversationId: string; text: string }>(`${slipPath(kind, id)}/send/open`, { month }),
   send: (kind: PayeeKind, id: string, body: { month: string; attachment: UploadedPng; clientMessageId: string }) =>
