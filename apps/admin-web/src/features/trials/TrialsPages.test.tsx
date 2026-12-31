@@ -127,6 +127,7 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', fetchMock)
   tokenStore.set({ accessToken: 'access-1', refreshToken: 'refresh-1' })
+  on('GET', /\/courses$/, () => json({ canManage: false, courses: [{ id: 'c-a', name: 'Course A', isActive: true }] }))
   on('GET', /\/trials(\?.*)?$/, () => json({ trials: TRIALS }))
   on('GET', /\/trials\/prospects$/, () =>
     json({ prospects: [{ id: 'p-9', displayName: 'Prospect Delta', level: null, note: null, learnerId: null, createdAt: '2026-10-19T09:00:00Z' }] }),
@@ -209,7 +210,7 @@ describe('Trial lessons, as Sales', () => {
     await userEvent.clear(within(child).getByLabelText('Name'))
     await userEvent.type(within(child).getByLabelText('Name'), 'Child Alpha')
     await userEvent.type(within(child).getByLabelText('Age'), '9')
-    await userEvent.type(within(child).getByLabelText('Course'), 'Course A')
+    await chooseOption(userEvent, within(child).getByLabelText('Course'), 'Course A')
     await waitFor(async () => expect(await optionsOf(userEvent, within(child).getByLabelText('Assigned teacher'))).toHaveLength(3))
     expect(within(child).getByLabelText('Assigned teacher')).toHaveAttribute('data-value', 't-1') // the trial's teacher, by default
     await userEvent.type(within(child).getByLabelText('Package price'), '1200')

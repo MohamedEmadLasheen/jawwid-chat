@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { useI18n } from '@/core/i18n/I18nProvider'
 import { SearchableSelect } from '@/shared/components/SearchableSelect'
 import { WEEKDAY } from '@/features/trials/copy'
+import { CourseSelect } from './CourseSelect'
 import { RS, clashText, useRs } from './copy'
 import { MAX_SUBJECTS, emptySubject, findClash, type SubjectDraft } from './model'
 import './subjects-editor.css'
@@ -61,7 +62,7 @@ export function SubjectsEditor({
           <div className="rs__row">
             <div className="field">
               <label className="field__label" htmlFor={`${uid}-${k}-course`}>{t(RS.subjectName)}</label>
-              <input id={`${uid}-${k}-course`} className="input" dir="auto" value={s.course} aria-invalid={bad(`x${k}.course`)} onChange={(e) => set(k, { course: e.target.value })} />
+              <CourseSelect id={`${uid}-${k}-course`} value={s.course} invalid={bad(`x${k}.course`)} onValueChange={(v) => set(k, { course: v })} />
               {bad(`x${k}.course`) && <span className="field__error">{t(RS.required)}</span>}
             </div>
             <div className="field">

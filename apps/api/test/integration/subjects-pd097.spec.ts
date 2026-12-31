@@ -125,6 +125,14 @@ async function report(teacherSubject: string, lessonId: string) {
   const r = await http(teacherSubject, 'POST', `/lessons/${lessonId}/report`, { coveredTopics: ['revision'], rating: 4 });
   expect(r.status).toBe(201);
 }
+/** The body of "add a subject": its package and its weekly times come with it (PD-102); the times are one the teacher is free at. */
+async function subjectBody(learnerId: string, teacherId: string, extra: Record<string, unknown>, pick = 0) {
+  const o = await http(m.superAdmin.subject, 'GET', `/learners/${learnerId}/schedule-options?teacherId=${teacherId}`);
+  const free = (o.json.options ?? o.json.slots ?? []) as Array<{ weekday: number; start: string; durationMinutes?: number }>;
+  expect(free.length).toBeGreaterThan(pick);
+  const f = free[pick]!;
+  return { lessons: 4, startsOn: today(), schedule: [{ weekday: f.weekday, time: f.start }], durationMinutes: f.durationMinutes ?? 30, ...extra };
+}
 const subjectsOf = async (learnerId: string) => (await http(m.superAdmin.subject, 'GET', `/learners/${learnerId}/subjects`)).json as any[];
 const closure = async (subject: string, conversationId: string) => (await http(subject, 'GET', `/conversations/${conversationId}`)).json.packageClosure;
 
@@ -208,7 +216,7 @@ describe('PD-97 adding a subject', () => {
   it('case A: another teacher -> its own chat with that teacher, the family and the supervisor', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    const r = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id });
+    const r = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseB, teacherId: other.id }));
     expect(r.status).toBe(201);
     const row = (r.json as any[]).find((x) => !x.isPrimary);
     expect(row).toMatchObject({ isPrimary: false, teacher: { id: other.id }, course: { id: courseB } });
@@ -228,22 +236,22 @@ describe('PD-97 adding a subject', () => {
   it('case B: sameChat with the student\'s own teacher links the existing chat; with another teacher it is refused', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    const refused = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id, sameChat: true });
+    const refused = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseB, teacherId: other.id, sameChat: true }));
     expect(refused.status).toBe(400);
-    const r = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id, sameChat: true });
+    const r = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, s.teacher.id, { courseId: courseB, teacherId: s.teacher.id, sameChat: true }));
     expect(r.status).toBe(201);
     const row = (r.json as any[]).find((x) => !x.isPrimary);
     expect(row.conversationId).toBe(s.groupId);
     expect(await g.prisma.conversation.count({ where: { learnerId: s.child.id, type: 'student_group', archivedAt: null } })).toBe(1);
     // The same subject twice is refused.
-    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id })).status).toBe(409);
+    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, s.teacher.id, { courseId: courseB, teacherId: s.teacher.id }))).status).toBe(409);
   });
 
   it('permissions are those of adding a package: a teacher and a parent are refused', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    expect((await http(s.teacher.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseC, teacherId: other.id })).status).toBeGreaterThanOrEqual(403);
-    expect((await http(s.parent.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseC, teacherId: other.id })).status).toBeGreaterThanOrEqual(403);
+    expect((await http(s.teacher.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseC, teacherId: other.id }))).status).toBeGreaterThanOrEqual(403);
+    expect((await http(s.parent.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseC, teacherId: other.id }))).status).toBeGreaterThanOrEqual(403);
     expect(await subjectsOf(s.child.id)).toHaveLength(1);
   });
 });
@@ -252,13 +260,12 @@ describe('PD-97 lessons, times and closing are per subject', () => {
   it('a subject is taught by its teacher; closing one subject leaves the other open', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseC, teacherId: other.id });
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseC, teacherId: other.id, lessons: 2, planMonths: 1, startsOn: addDays(today(), -6) }));
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
     // The student's own teacher cannot take a lesson of the added subject (the database refuses).
     await expect(lessonOf(s.child.id, s.teacher.id, sub.id)).rejects.toThrow();
-    const pkg = await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 2, planMonths: 1, startsOn: addDays(today(), -6) });
-    expect(pkg.status).toBe(201);
-    expect((pkg.json as any[]).find((x) => x.id === sub.id).package).toMatchObject({ included: 2, left: 2, state: 'open' });
+    expect(added.status).toBe(201);
+    expect((added.json as any[]).find((x) => x.id === sub.id).package).toMatchObject({ included: 2, left: 2, state: 'open' });
     // The primary subject has its own package, untouched by the subject's.
     expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subscriptions`, {
       lessonsIncluded: 8, planMonths: 1, startsOn: addDays(today(), -6), reason: 'QA',
@@ -293,7 +300,7 @@ describe('PD-97 lessons, times and closing are per subject', () => {
   it('weekly times: replacing one subject\'s times leaves the other\'s; no subjectId = the primary subject only', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: other.id });
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseA, teacherId: other.id }));
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
     const from = addDays(today(), 7);
     const set = (body: Record<string, unknown>) => http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/schedule`, { effectiveFrom: from, ...body });
@@ -321,9 +328,8 @@ describe('PD-97 lessons, times and closing are per subject', () => {
 describe('PD-97 a chat that holds two subjects closes only when both are closed (case B)', () => {
   it('the primary subject closed alone does not close the shared chat while the added subject has lessons left', async () => {
     const s = await student();
-    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id, sameChat: true });
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, s.teacher.id, { lessons: 5, startsOn: addDays(today(), -6), courseId: courseB, teacherId: s.teacher.id, sameChat: true }));
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
-    expect((await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 5, startsOn: addDays(today(), -6) })).status).toBe(201);
     expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subscriptions`, {
       lessonsIncluded: 1, planMonths: 1, startsOn: addDays(today(), -6), reason: 'QA',
     })).status).toBe(201);
@@ -342,7 +348,7 @@ describe('PD-97 QA fixes', () => {
   it('a primary subject without an enrolment course lists with course null (the API contract)', async () => {
     const s = await student();
     await g.prisma.learnerEnrollment.updateMany({ where: { learnerId: s.child.id }, data: { courseId: null } });
-    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: m.teachers.find((t) => t.id !== s.teacher.id)!.id })).status).toBe(201);
+    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, m.teachers.find((t) => t.id !== s.teacher.id)!.id, { courseId: courseA, teacherId: m.teachers.find((t) => t.id !== s.teacher.id)!.id }))).status).toBe(201);
     const rows = await subjectsOf(s.child.id);
     expect(rows.find((x) => x.isPrimary).course).toBeNull();
     expect(rows.find((x) => !x.isPrimary).course).toMatchObject({ id: courseA });
@@ -351,7 +357,7 @@ describe('PD-97 QA fixes', () => {
   it('schedule-options `current` holds only the chosen subject\'s own times; a clash with the other subject says so; the profile tags each time', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: other.id });
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseA, teacherId: other.id }));
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
     const from = addDays(today(), 7);
     const set = (body: Record<string, unknown>) => http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/schedule`, { effectiveFrom: from, ...body });
@@ -384,14 +390,13 @@ describe('PD-97 QA fixes', () => {
 
   it('a shared chat whose two subjects are both closed names each subject in packageClosure and in the notice', async () => {
     const s = await student();
-    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id, sameChat: true });
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, s.teacher.id, { lessons: 1, startsOn: addDays(today(), -6), courseId: courseB, teacherId: s.teacher.id, sameChat: true }));
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
     await g.prisma.$executeRawUnsafe(
       `insert into chat.learner_enrollment (learner_id, organization_id, course_id, updated_by) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
        on conflict (learner_id) do update set course_id = excluded.course_id`,
       s.child.id, orgId, courseA, m.superAdmin.id,
     );
-    expect((await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 1, startsOn: addDays(today(), -6) })).status).toBe(201);
     expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subscriptions`, {
       lessonsIncluded: 1, planMonths: 1, startsOn: addDays(today(), -6), reason: 'QA',
     })).status).toBe(201);
@@ -425,7 +430,7 @@ describe('PD-97 teacher pay counts a student once for the teacher of an added su
   it('chat.teacher_student_days: the added subject\'s teacher has the student, with distinct days', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseA, teacherId: other.id })).status).toBe(201);
+    expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { courseId: courseA, teacherId: other.id }))).status).toBe(201);
     const first = `${today().slice(0, 7)}-01`;
     const rows = await g.prisma.$queryRawUnsafe<Array<{ teacher_id: string; learner_id: string; days: number }>>(
       `select teacher_id::text, learner_id::text, days from chat.teacher_student_days(array[$1::uuid, $2::uuid], $3::date) where learner_id = $4::uuid`,
@@ -446,9 +451,8 @@ describe('PD-97 deleting a family completely (PD-73) that has added subjects', (
   it('chat.account_purge removes the subjects, their packages, lessons and own chat with the family', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id });
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, await subjectBody(s.child.id, other.id, { lessons: 3, startsOn: addDays(today(), -6), courseId: courseB, teacherId: other.id }));
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
-    expect((await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 3, startsOn: addDays(today(), -6) })).status).toBe(201);
     await lessonOf(s.child.id, other.id, sub.id);
     const contact = await g.prisma.contact.findFirst({ where: { familyId: s.f.id } });
     const out = (await g.prisma.$queryRawUnsafe<Array<{ r: { deleted: boolean } }>>(
