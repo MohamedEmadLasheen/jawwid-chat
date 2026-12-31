@@ -52,9 +52,9 @@ old-app flow stays byte-identical; the cost is a second small ledger, kept to th
 Subject id `null` = the primary subject. Permissions: Operations, Sales, super admin as for adding a package today; extra lessons as
 `chat.can_grant_subject_extra_lessons`.
 - `GET  /learners/:id/subjects` -> `[{id, isPrimary, course:{id,name}|null (null for the primary subject of a student with no enrolment course; clients show a neutral label), teacher:{id,name}, supervisor:{id,name}|null, conversationId, package:{included,used,left,state:'open'|'closed'|'none'}, extrasLeft}]`
-- `POST /learners/:id/subjects {courseId, teacherId, supervisorId?, sameChat:boolean}` (`sameChat` only when teacher = the student's teacher: case B, links the student's chat; otherwise case A creates the subject's own student group chat with `conversation.subject_id`)
+- `POST /learners/:id/subjects {courseId, teacherId, supervisorId?, sameChat:boolean, lessons, planMonths?, startsOn?, note?, schedule:[{weekday,time}], durationMinutes?}` (PD-102: the package and at least one weekly time are required; see the last section) (`sameChat` only when teacher = the student's teacher: case B, links the student's chat; otherwise case A creates the subject's own student group chat with `conversation.subject_id`)
 - `PATCH /learner-subjects/:id {teacherId?, supervisorId?: uuid|null}` (teacher change re-points the subject's open lessons and slots only)
-- `POST /learner-subjects/:id/packages {lessons, planMonths?, startsOn?, note?}`
+- `POST /learner-subjects/:id/packages {lessons, planMonths?, startsOn?, note?, schedule?, durationMinutes?}` (PD-102: `schedule` replaces the subject's weekly times; without it the subject must already have some)
 - `POST /learner-subjects/:id/extra-lessons {lessons, reason}`
 - Existing schedule-slot and lesson-create endpoints take optional `subjectId`.
 - Lesson, schedule, report, remaining-counter and student-page payloads add optional `subject: {id|null, name} | null`, present only for a student who has added subjects (so an old student's payloads are unchanged).
@@ -87,3 +87,32 @@ No migration: it reuses the #877 tables (`learner_subject`, `subject_package`, `
 - Payment is a separate step after Assign. A subject whose package is already paid in full refuses a second registration payment.
 - Counting: one enrolment per student, so one new student in the #879 statistics.
 - The mobile app has no student-registration screen; it is unchanged.
+
+## One subject list, and a package always comes with weekly times (PD-102, 2026-12-31)
+
+Owner request after trying "Add subject" on a registered student's Subscription tab.
+
+**The subject list.** It is the academy's `chat.course` rows (Operations types them; no list lives in code). Migration
+`20261231150000_chat_course_list_complete` completes it, matching by Arabic-normalised name (ة=ه, أإآ=ا, ى=ي, no diacritics, spaces or leading ال)
+so the live spellings are recognised and never duplicated:
+- kept: قرآن، قرآن وتأسيس، قرآن وقاعدة نورانية، قرآن ولغة عربية;
+- on their own: لغة عربية (today's "عربي" is renamed), تأسيس لغة عربية، قاعدة نورانية، إنجليزي (no "Quran and English");
+- added: تربية إسلامية، كيمياء، فيزياء، أحياء، تاريخ، جغرافيا، تربية وطنية، رياضيات، علوم;
+- retired from new choices (`is_active = false`, never deleted, every student/lesson/package keeps it): "قرآن وانجليزي" and the second spelling "قران".
+New courses have no category (read as "other"): which course the student-count pay tier counts (PD-93) is Operations' call.
+Every change is written to `chat.course_list_change`; `db/rollback/20261231150000_chat_course_list_complete.down.sql` undoes exactly that.
+Every place that picks a subject now offers this one list (a searchable picker over the active courses): first registration (Add family /
+intake), the trial route's subscription form, and "Add subject" on a registered student. A name already on a form that is not in the list stays selectable.
+Teacher matching is not by course (there is no teacher-to-course table; the teacher-application subjects are a separate list), so the new
+courses need nothing there; a subject's own chat is titled `<student> · <course> · Jawwid` from the course name as stored.
+
+**Weekly times.** A subject has lessons only because it has weekly times (they are what the group, the lessons, the reports and the closing follow).
+- Adding a subject takes, in one save: course, teacher, supervisor, lessons, plan, start date, weekly days and hours, lesson length. Package and times are
+  saved with the subject in one transaction (`schedule` and `lessons` required; a clash or a teacher who is busy saves nothing).
+- "Add package" shows the subject's current times, filled in and changeable; a subject with none asks for them (button "Set the times").
+  The server refuses a package when the subject has no times and none were sent.
+- One student cannot be in two lessons at once: the new times must not overlap another subject's (the main one included). The screen says it before
+  saving, naming both subjects; the server says the same (400).
+- `GET /learners/:id/subjects` now returns each subject's `times` and `durationMinutes`; a subject without times shows "no weekly times" on the Subjects card.
+- Subjects added before this change may have no times (the old dialogs never asked); they show the warning and are fixed with "Set the times".
+

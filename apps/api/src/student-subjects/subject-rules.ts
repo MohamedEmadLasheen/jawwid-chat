@@ -1,13 +1,23 @@
 import { SUBSCRIPTION_PLAN_MONTHS } from '../communication/contracts/vocab';
+import { parseLessonLength, parseWeeklyTimes, type RegistrationSlot } from './registration-subjects';
 import { invalid, optionalDate, optionalText, optionalUuid, requireText, requireUuid } from '../billing/validate';
 
 /** PD-97: request-body rules of the student-subjects endpoints, pure so they are unit-tested without a database. */
+
+/** The weekly lesson times of ONE subject, with the length of each lesson. */
+export interface SubjectTimes {
+  schedule: RegistrationSlot[];
+  durationMinutes: number;
+}
 
 export interface NewSubject {
   courseId: string;
   teacherId: string;
   supervisorId: string | null;
   sameChat: boolean;
+  /** Its first package and its weekly times come with it: a subject is never added without them (PD-102). */
+  package: NewSubjectPackage;
+  times: SubjectTimes;
 }
 
 /** `sameChat` (case B) is only for the student's own teacher; anything else gets the subject its own chat (case A). */
@@ -18,7 +28,7 @@ export function parseNewSubject(body: Record<string, unknown>, studentTeacherId:
   if (body.sameChat !== undefined && typeof body.sameChat !== 'boolean') throw invalid('sameChat: true or false');
   const sameChat = body.sameChat === true;
   if (sameChat && teacherId !== studentTeacherId) throw invalid('sameChat: only when the teacher is the student\'s own teacher');
-  return { courseId, teacherId, supervisorId, sameChat };
+  return { courseId, teacherId, supervisorId, sameChat, package: parseSubjectPackage(body), times: parseSubjectTimes(body, true) as SubjectTimes };
 }
 
 export interface SubjectPatch {
@@ -51,6 +61,13 @@ export function parseSubjectPackage(body: Record<string, unknown>): NewSubjectPa
     planMonths = body.planMonths as number;
   }
   return { lessons, planMonths, startsOn: optionalDate('startsOn', body.startsOn), note: optionalText('note', body.note, 500) };
+}
+
+/** `schedule` ([{ weekday, time }]) and `durationMinutes`. `required`: at least one weekly time; else null when none was sent. */
+export function parseSubjectTimes(body: Record<string, unknown>, required: boolean): SubjectTimes | null {
+  const schedule = parseWeeklyTimes(body.schedule, 'schedule', invalid, required);
+  if (schedule.length === 0) return null;
+  return { schedule, durationMinutes: parseLessonLength(body.durationMinutes, 'durationMinutes', invalid) };
 }
 
 export function parseExtraLessons(body: Record<string, unknown>): { lessons: number; reason: string } {
