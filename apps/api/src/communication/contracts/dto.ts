@@ -298,6 +298,8 @@ export interface ConversationLearnerDto {
 
 export interface ConversationDto {
   id: string;
+  /** PD-97: only on a student group of a student with added subjects. */
+  subject?: { id: string | null; name: string };
   type: string;
   familyId: string | null;
   learnerId: string | null;
@@ -621,6 +623,8 @@ export function toConversationDto(
     lessonLink?: { url: string; label: string; overridden: boolean } | null;
     /** PD-80, staff only: undecided held messages in this chat (omitted at zero). */
     shieldHeld?: number;
+    /** PD-97: the subject of a student group, only for a student with added subjects. */
+    subject?: { id: string | null; name: string } | null;
   },
 ): ConversationDto {
   return {
@@ -673,6 +677,7 @@ export function toConversationDto(
     ...(extra?.hasOwnPhoto !== undefined ? { hasOwnPhoto: extra.hasOwnPhoto } : {}),
     ...(extra?.supervisor !== undefined ? { supervisor: extra.supervisor } : {}),
     ...(extra?.summoned ? { summoned: extra.summoned } : {}),
+    ...(extra?.subject ? { subject: extra.subject } : {}),
   };
 }
 

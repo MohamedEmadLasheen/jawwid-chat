@@ -239,6 +239,33 @@ describe('PD-97 adding a subject', () => {
     expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id })).status).toBe(409);
   });
 
+  it('the chat list names the subject of EVERY chat of a student with added subjects, the primary subject\'s too; one subject: no name', async () => {
+    const s = await student();
+    const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
+    await g.prisma.learnerEnrollment.upsert({
+      where: { learnerId: s.child.id }, update: { courseId: courseA },
+      create: { learnerId: s.child.id, organizationId: orgId, courseId: courseA, updatedBy: m.superAdmin.id },
+    });
+    const listed = async (who: string) =>
+      ((await http(who, 'GET', '/conversations')).json.conversations as any[]).filter((c) => c.learnerId === s.child.id && c.type === 'student_group');
+    // One subject: the chat carries no subject (as today).
+    expect((await listed(s.parent.subject)).map((c) => c.subject)).toEqual([undefined]);
+    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id });
+    const sub = (added.json as any[]).find((x) => !x.isPrimary);
+    for (const who of [s.parent.subject, s.teacher.subject, other.subject, s.supervisor.subject]) {
+      const rows = await listed(who);
+      const byId = new Map(rows.map((c) => [c.id, c.subject]));
+      if (who === s.parent.subject || who === s.supervisor.subject) {
+        expect(byId.get(s.groupId)).toEqual({ id: null, name: 'QA Quran' });
+        expect(byId.get(sub.conversationId)).toEqual({ id: sub.id, name: 'QA Arabic' });
+      }
+      if (who === s.teacher.subject) expect(byId.get(s.groupId)).toEqual({ id: null, name: 'QA Quran' });
+      if (who === other.subject) expect(byId.get(sub.conversationId)).toEqual({ id: sub.id, name: 'QA Arabic' });
+    }
+    // The chat's own detail carries it too.
+    expect((await http(s.parent.subject, 'GET', `/conversations/${s.groupId}`)).json.subject).toEqual({ id: null, name: 'QA Quran' });
+  });
+
   it('permissions are those of adding a package: a teacher and a parent are refused', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;

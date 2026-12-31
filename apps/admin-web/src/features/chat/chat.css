@@ -150,6 +150,7 @@
 .cw-line { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cw-row__who { flex: none; color: var(--ink-2); font-weight: 500; }
 .cw .conv-row__name { font-family: var(--font-head); font-size: var(--fs-md); font-weight: 600; line-height: 1.4; color: var(--ink); }
+.cw .cw-row__subject { font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 500; color: var(--ink-muted); }
 .cw .conv-row__time { flex: none; font-size: var(--fs-xs); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .cw .conv-row__sub { font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-muted); }
 .cw .conv-row__bottom { gap: 8px; min-block-size: 22px; }

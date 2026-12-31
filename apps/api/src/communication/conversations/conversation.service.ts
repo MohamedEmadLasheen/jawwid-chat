@@ -1,6 +1,7 @@
 import { ShieldService } from '../../contact-shield/shield.service';
 import { chatFollowsStudentSupervisor } from '../../student-subjects/subject-rules';
 import { linkPendingSharedSubjects } from '../../student-subjects/subject-chat-link';
+import { loadChatSubjectTags, type SubjectTag } from '../../student-subjects/subject-tags';
 import { displayedAsPrimary } from './display-identity';
 import { signActorAvatar } from '../profile/avatar-urls';
 import { responsibleSupervisors } from './responsible-supervisor';
@@ -2624,6 +2625,13 @@ export class ConversationService {
    * chat.conversation_learner, read here in one query. THE CALLER AUTHORIZES
    * THE IDS. Returns the learner's id and stored key -- never sent as such.
    */
+  /** PD-97: the subject name of each student group of a student that has added subjects (primary subject's chat included). */
+  async subjectTagsFor(
+    rows: ReadonlyArray<{ id: string; type: string; learnerId: string | null; subjectId?: string | null }>,
+  ): Promise<Map<string, SubjectTag>> {
+    return loadChatSubjectTags(this.prisma, rows);
+  }
+
   async soleChildOf(
     conversations: ReadonlyArray<{ id: string; learner?: { id: string; avatarObjectKey?: string | null } | null }>,
   ): Promise<Map<string, { id: string; avatarObjectKey: string | null }>> {
