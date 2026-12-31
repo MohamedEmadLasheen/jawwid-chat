@@ -380,7 +380,7 @@ class _CelebrationScreen extends StatelessWidget {
                         child: Text(
                           title,
                           key: const ValueKey('hiring-celebration-title'),
-                          style: theme.textTheme.headlineSmall?.copyWith(
+                          style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                             height: 1.5,
                           ),
