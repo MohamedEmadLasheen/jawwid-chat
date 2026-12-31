@@ -20,6 +20,7 @@ import { useConversationPreferences } from './useChatActions'
 import { GroupChildren } from '@/features/journey/GroupChildren'
 import { LessonPanel } from '@/features/lesson-panel/LessonPanel'
 import { journeyKeys } from '@/features/journey/api'
+import { GroupTimesDialog, GROUP_TIMES_COPY } from './GroupTimesDialog'
 import { ChangeTeacherDialog } from '@/features/teachers/ChangeTeacherDialog'
 import { O } from '@/features/teachers/opsCopy'
 import { useMayChangeTeacher } from '@/features/teachers/hooks'
@@ -262,6 +263,7 @@ export function ConversationInfo({ c }: { c: ChatConversation }) {
       {lessonGroup && <GroupChildren conversationId={c.id} />}
       {lessonGroup && <GroupSupervisor c={c} name={name} />}
       {lessonGroup && <GroupTeacher c={c} name={name} />}
+      {lessonGroup && <GroupTimes c={c} name={name} />}
       </>}
 
       {adding && c.familyId && <AddMemberDialog c={c} familyId={c.familyId} onClose={() => setAdding(false)} />}
@@ -446,5 +448,32 @@ function AddMemberDialog({ c, familyId, onClose }: { c: ChatConversation; family
         </ul>
       </QueryBoundary>
     </Dialog>
+  )
+}
+
+/**
+ * PD-102: change the group's weekly lesson times from inside the group, for every child and subject in it, saved together.
+ * Offered to staff; the server decides with the rule of the student's own page (the child's supervisor and backup, the
+ * Operations manager, the Teachers department, the super admin).
+ */
+function GroupTimes({ c, name }: { c: ChatConversation; name: string }) {
+  const { locale } = useI18n()
+  const { staff } = useSession()
+  const [open, setOpen] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  if (!staff) return null
+  const label = locale === 'ar' ? GROUP_TIMES_COPY.button.ar : GROUP_TIMES_COPY.button.en
+  return (
+    <section className="dp-section">
+      <div className="cw-info__members-head">
+        <h3 className="dp-section__title">{locale === 'ar' ? GROUP_TIMES_COPY.times.ar : GROUP_TIMES_COPY.times.en}</h3>
+        <button type="button" className="btn btn--sm" data-testid="group-change-times" onClick={() => { setDone(null); setOpen(true) }}>
+          <Icon name="calendar" size={14} />
+          {label}
+        </button>
+      </div>
+      {done && <p className="banner banner--info" role="status">{done}</p>}
+      {open && <GroupTimesDialog conversationId={c.id} name={name} onClose={() => setOpen(false)} onDone={(text) => { setOpen(false); setDone(text) }} />}
+    </section>
   )
 }

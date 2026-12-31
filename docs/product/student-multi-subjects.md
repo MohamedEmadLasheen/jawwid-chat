@@ -116,3 +116,7 @@ courses need nothing there; a subject's own chat is titled `<student> · <course
 - `GET /learners/:id/subjects` now returns each subject's `times` and `durationMinutes`; a subject without times shows "no weekly times" on the Subjects card.
 - Subjects added before this change may have no times (the old dialogs never asked); they show the warning and are fixed with "Set the times".
 
+
+## PD-102: change lesson times from inside a group
+
+The group info sheet has a "Change lesson times" (تغيير المواعيد) button next to change teacher / change supervisor. It lists each child of the group and, under each child, each subject with its days, hours and lesson length. Tick what changes and save: one request (`POST /schedule-batch`) applies every change together or none. The clash check runs on the final times, so two subjects can swap times; two subjects at the same time stay refused. Permission and rules are the same as changing times on the student's page (`schedule.manage` plus the per-child check): primary and backup supervisor, manager, super admin. Only upcoming, unreported lessons move; finished lessons, reports and the package count stay. One teacher still cannot hold two children at the same time (a slot is free only if no other child of that teacher has it).
