@@ -11,6 +11,8 @@
 --         change with its own time (the primary subject: subject_id is null; an added subject: its subject_id). It starts on the day of
 --         the 'closed' event and ends the day before the 'reopened' one.
 --     A student whose subject overlaps the month is a row even with no active day, so the list can say why.
+--     closed_since / paused_since: the day a closed package / a pause or stop began, only while it is still in force at the month's end (or
+--     today, for the current month): a student who has renewed or returned has no notice.
 --   The old chat.teacher_student_days is left as it is.
 -- Rollback: db/rollback/20261231170000_chat_payroll_flexible_student_count.down.sql.
 
@@ -101,8 +103,8 @@ as $$
   select mi.teacher_id, mi.learner_id, mi.subject_id, mi.course_id,
          coalesce((select array_agg(distinct a.dn order by a.dn) from active a
                     where a.teacher_id = mi.teacher_id and a.learner_id = mi.learner_id and a.subject_id is not distinct from mi.subject_id), '{}'::integer[]),
-         (select max(c.c_from) from closed c where c.learner_id = mi.learner_id and c.subject_id is not distinct from mi.subject_id and c.c_from <= mi.d2 and c.c_to > mi.d1),
-         (select max(p.d_from) from pauses p where p.learner_id = mi.learner_id and p.d_from <= mi.d2 and p.d_to > mi.d1)
+         (select max(c.c_from) from closed c where c.learner_id = mi.learner_id and c.subject_id is not distinct from mi.subject_id and c.c_from <= mi.d2 and c.c_to > least(mi.d2, (now() at time zone (select tz from z))::date)),
+         (select max(p.d_from) from pauses p where p.learner_id = mi.learner_id and p.d_from <= mi.d2 and p.d_to > least(mi.d2, (now() at time zone (select tz from z))::date))
     from (select distinct on (teacher_id, learner_id, subject_id) * from mine order by teacher_id, learner_id, subject_id, d_from) mi
 $$;
 revoke all on function chat.teacher_student_subject_days(uuid[], date) from public, anon, authenticated, chat_app;

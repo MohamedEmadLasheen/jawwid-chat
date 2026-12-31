@@ -64,7 +64,7 @@ export class StudentTierService {
     const [scope] = [...(await this.reader.scopes([p.id])).values()];
     const frozen = await this.frozen(p.id, first);
     const base = { teacherId: p.id, month: first, scope: scope ?? null, minDays: settings.minDays, applies: tiersApplyTo(first, settings) && scopeUsesTier(scope ?? null), frozen, canEdit: canEditCount(w.viewer), canEditTiers: canEditTiers(w.viewer) };
-    if (!base.applies || frozen) return { ...base, rateMinor: null, count: null, counted: [], notCounted: [] };
+    if (!base.applies || frozen) return { ...base, rateMinor: null, count: null, counted: [], notCounted: [], subjects: [], optIns: [] as string[], previewing: false };
     // `previewCourses`: the subjects to count INSTEAD of the saved ones, so the total and the tier show before anyone saves.
     const preview = previewCourses === undefined ? undefined : new Map([[p.id, new Set(previewCourses.split(',').filter((x) => x !== '').map((x) => parseUuid(x, 'courses')))]]);
     const c = (await this.reader.counts(new Map([[p.id, scope ?? null]]), first, settings, preview)).get(p.id)!;
