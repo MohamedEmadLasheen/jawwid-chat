@@ -7,7 +7,7 @@ import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { LoadingState } from '@/shared/components/States'
 import { Field } from '@/shared/components/Field'
 import { useStructure } from '@/features/organization/hooks'
-import { roleFitsTier, type AccessRole, type CreatableTier, type CreatedStaffAccount, type PermissionEntry } from './api'
+import { roleFitsTier, type AccessRole, type CreatableTier, type CreatedStaffAccount, type NewStaffAccount, type PermissionEntry } from './api'
 import { RISK, SA, TIER, describeError, pageLabel, useCopy } from './copy'
 import { useAccessRoles, useCreateStaffAccount, usePermissionCatalogue } from './hooks'
 import { StaffCodeSheet } from './StaffCodeSheet'
@@ -33,12 +33,21 @@ const MANAGER_CREATABLE: CreatableTier[] = ['specialist', 'admin', 'coverage']
  * While the server is answering the dialog cannot be closed: closing then
  * would lose the code.
  */
-export function NewStaffAccountDialog({ onClose, application }: { onClose: () => void; application?: { id: string; name: string; email: string } }) {
+/** An alternative to the plain "create" call: the hiring move that makes the account in the same step (PD-101). */
+export interface AccountSubmitter {
+  mutate: (body: NewStaffAccount, o: { onSuccess: (r: CreatedStaffAccount) => void }) => void
+  isPending: boolean
+  error: unknown
+  reset: () => void
+}
+
+export function NewStaffAccountDialog({ onClose, application, submitter, title }: { onClose: () => void; application?: { id: string; name: string; email: string }; submitter?: AccountSubmitter; title?: string }) {
   const tx = useCopy()
   const { locale } = useI18n()
   const { staff } = useSession()
   const superAdmin = staff ? isSuperAdmin(staff.role) : false
-  const create = useCreateStaffAccount()
+  const plain = useCreateStaffAccount()
+  const create: AccountSubmitter = submitter ?? plain
   const structure = useStructure()
   const roles = useAccessRoles()
   const catalogue = usePermissionCatalogue()
@@ -113,7 +122,7 @@ export function NewStaffAccountDialog({ onClose, application }: { onClose: () =>
 
   return (
     <Dialog
-      title={tx(SA.newTitle)}
+      title={title ?? tx(SA.newTitle)}
       onClose={close}
       footer={
         <>

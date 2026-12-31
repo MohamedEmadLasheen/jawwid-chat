@@ -465,4 +465,64 @@ describe('6. employees from the hiring form', () => {
     const spoof = await fetch(`${base}/hiring-stage/me?staffId=${r.json.account.staffId}&applicationId=${id}`, { headers: { authorization: `Bearer ${other}` } });
     expect(await spoof.json()).toEqual({ bar: null, celebration: null });
   });
+
+  describe('the move into training makes the account in the same step', () => {
+    const accountBody = (over: Record<string, unknown> = {}) => ({ tier: 'specialist', roleIds: [], reason: 'تعيين موظفة جديدة', ...over });
+    const stageOf = async (id: string) => (await g.prisma.$queryRaw<Array<{ stage: string; staff_id: string | null }>>`SELECT stage, staff_id::text FROM chat.teacher_application WHERE id = ${id}::uuid`)[0]!;
+
+    it('training with the role chosen: stage, account and link are made together, the bar follows, probation needs nothing more', async () => {
+      const { id, email } = await newApplication('mv', 'second_interview');
+      const r = await http(owner(), 'POST', `/hiring-applications/${id}/stage`, { to: 'training', account: accountBody(), sendEmail: false });
+      expect(r.status).toBe(201);
+      expect(r.json.account.signIn).toBe(email);
+      expect(await stageOf(id)).toEqual({ stage: 'training', staff_id: r.json.account.account.staffId });
+      const token = await staffToken(email, r.json.account.firstLogin.code);
+      expect((await mine(token)).bar?.stage).toBe('training');
+      expect((await http(owner(), 'POST', `/hiring-applications/${id}/stage`, { to: 'management_meeting', sendEmail: false })).status).toBe(201);
+      const p = await http(owner(), 'POST', `/hiring-applications/${id}/stage`, { to: 'probation', sendEmail: false });
+      expect(p.status).toBe(201);
+      expect(p.json.account).toBeNull(); // already has one
+      expect((await mine(token)).bar?.stage).toBe('probation');
+    });
+
+    it('skipping training: the move straight to probation makes the account too', async () => {
+      const { id, email } = await newApplication('skip', 'management_meeting');
+      const r = await http(owner(), 'POST', `/hiring-applications/${id}/stage`, { to: 'probation', account: accountBody(), sendEmail: false });
+      expect(r.status).toBe(201);
+      const token = await staffToken(email, r.json.account.firstLogin.code);
+      expect((await mine(token)).bar?.stage).toBe('probation');
+    });
+
+    it('an e-mail that already signs in refuses the whole move: the stage does not change and nothing is left behind', async () => {
+      const { id } = await newApplication('dupmv', 'second_interview', manager());
+      const staffBefore = (await g.prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM chat.staff`)[0]!.n;
+      const r = await http(owner(), 'POST', `/hiring-applications/${id}/stage`, { to: 'training', account: accountBody(), sendEmail: false });
+      expect(r.status).toBe(409);
+      expect(await stageOf(id)).toEqual({ stage: 'second_interview', staff_id: null });
+      expect((await g.prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM chat.staff`)[0]!.n).toBe(staffBefore);
+    });
+
+    it('a move without an account still works as before (the application waits for someone to make one), and a later button makes it', async () => {
+      const { id, email } = await newApplication('late', 'second_interview');
+      const r = await http(owner(), 'POST', `/hiring-applications/${id}/stage`, { to: 'training', sendEmail: false });
+      expect(r.status).toBe(201);
+      expect(r.json.account).toBeNull();
+      expect((await stageOf(id)).staff_id).toBeNull();
+      const late = await createFrom(id);
+      expect(late.status).toBe(201);
+      expect((await mine(await staffToken(email, late.json.firstLogin.code))).bar?.stage).toBe('training');
+    });
+
+    it('the rights are not widened: a person who may not make accounts cannot send one with the move; a bad role or tier refuses the move', async () => {
+      const a = await newApplication('rights', 'second_interview');
+      const bySupervisor = await http(member(), 'POST', `/hiring-applications/${a.id}/stage`, { to: 'training', account: accountBody(), sendEmail: false });
+      expect([401, 403]).toContain(bySupervisor.status);
+      expect((await stageOf(a.id)).stage).toBe('second_interview');
+      const badTier = await http(owner(), 'POST', `/hiring-applications/${a.id}/stage`, { to: 'training', account: accountBody({ tier: 'super_admin' }), sendEmail: false });
+      expect(badTier.status).toBe(400);
+      const badRole = await http(owner(), 'POST', `/hiring-applications/${a.id}/stage`, { to: 'training', account: accountBody({ roleIds: [randomUUID()] }), sendEmail: false });
+      expect(badRole.status).toBeGreaterThanOrEqual(400);
+      expect(await stageOf(a.id)).toEqual({ stage: 'second_interview', staff_id: null });
+    });
+  });
 });

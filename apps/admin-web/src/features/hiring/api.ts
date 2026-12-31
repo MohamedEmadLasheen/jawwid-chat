@@ -1,3 +1,4 @@
+import type { CreatedStaffAccount, NewStaffAccount } from '@/features/staff-accounts/api'
 import { api } from '@/core/api/client'
 
 /**
@@ -49,13 +50,15 @@ export interface HiringDetail {
   taskTemplates: TaskTemplate[]
   evaluation: { opinion: string | null; opinionBy: string | null; opinionAt: string | null; trainingRating: number | null; trainingNote: string | null }
   meeting: { assigneeId: string | null; assigneeName: string | null; assignedAt: string | null; note: string | null; noteBy: string | null; noteAt: string | null; held: boolean; canAssign: boolean; canNote: boolean }
-  can: { move: boolean; manage: boolean; note: boolean; editMessage: boolean; evaluate: boolean; addTask: boolean }
+  can: { createAccounts?: boolean; move: boolean; manage: boolean; note: boolean; editMessage: boolean; evaluate: boolean; addTask: boolean }
   mailAvailable: boolean
 }
-export interface HiringMoveResult extends HiringDetail { emailed: boolean | null }
+export interface HiringMoveResult extends HiringDetail { emailed: boolean | null; account?: CreatedStaffAccount | null }
 export interface HiringMoveBody {
   to: HStage; interviewAt?: string; timeZone?: string; meetingLink?: string; messageOverride?: string; visibleReason?: string; internalReason?: string
   sendEmail?: boolean; taskDueAt?: string; tasks?: Array<{ taskId?: string; body?: string }>
+  /** PD-101: into training or probation, the employee's account made in the same step (role chosen here). */
+  account?: Omit<NewStaffAccount, 'name' | 'email' | 'applicationId'>
 }
 export interface JobRow { id: string; slug: string; title: string; level: 'employee' | 'manager'; departmentKey: string; departmentLabel: string; open: boolean; tasks: number; openApplicants: number; path: string; url: string | null }
 export interface DepartmentRow { key: string; label: string; core: boolean; departmentId: string | null; departmentName: string | null; managerName: string | null; handledBy: string }

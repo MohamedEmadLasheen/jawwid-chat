@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
@@ -131,6 +132,8 @@ const MAIL_TIMEOUT_MS = 10_000;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** The stages of a hiring application at which an account may be made for the applicant (PD-101): training, probation, or a contract reached directly. */
+export interface PreparedAccount { org: string; name: string; email: string; tier: string; departmentId: string | null; roleIds: string[]; reason: string; dates: ReturnType<typeof parseOccasionDates>; position: string; applicationId: string | null }
+export interface CreatedAccount { staffId: string; accountId: string; issued: { id: string; code: string; expiresAt: Date } }
 const HIRING_ACCOUNT_STAGES = ['training', 'probation', 'contract'];
 const invalid = (why: string) => new CommError(CommErrorCode.STAFF_ACCOUNT_INVALID, why, 400);
 const denied = (why: string) => new CommError(CommErrorCode.STAFF_ACCOUNT_DENIED, why);
@@ -311,12 +314,11 @@ export class StaffAccountsService {
         FROM chat.staff_access_sources(${staffId}::uuid)`;
   }
 
-  /** Body: `{ name, email, tier, departmentId?, roleIds?, reason }`. Returns the code ONCE. */
-  async create(
-    actor: Actor,
-    actorAccountId: string,
-    body: Record<string, unknown>,
-  ): Promise<{ account: StaffAccountDto; signIn: string; firstLogin: FirstLoginDto }> {
+  /**
+   * Everything that can be refused before anything is written. `stageAfterMove`: the account is made in the same step that moves a hiring
+   * application into that stage (PD-101), so the application is checked as if it were already there.
+   */
+  private async prepareCreate(actor: Actor, body: Record<string, unknown>, stageAfterMove?: string): Promise<PreparedAccount> {
     const org = requireStaff(actor);
     let name = text('name', body.name, 120);
     let email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -330,7 +332,7 @@ export class StaffAccountsService {
          WHERE id = ${applicationId}::uuid AND organization_id = ${org}::uuid AND circle = 'hiring'`;
       if (!app) throw invalid('applicationId: no such hiring application');
       if (app.staff_id) throw new CommError(CommErrorCode.STAFF_ACCOUNT_CONFLICT, 'applicationId: this application already has an account', 409);
-      if (!HIRING_ACCOUNT_STAGES.includes(app.stage)) throw invalid('applicationId: an account is made once the applicant is in training, on probation or has a contract');
+      if (!HIRING_ACCOUNT_STAGES.includes(stageAfterMove ?? app.stage)) throw invalid('applicationId: an account is made once the applicant is in training, on probation or has a contract');
       email = app.email.trim().toLowerCase();
       if (!name.trim()) name = app.name;
     }
@@ -351,46 +353,85 @@ export class StaffAccountsService {
       if (actor.staffRole === StaffRole.SUPER_ADMIN) throw invalid(decision.reason);
       throw denied(decision.reason);
     }
+    return { org, name, email, tier, departmentId, roleIds, reason, dates, position, applicationId };
+  }
 
-    let created: { staffId: string; accountId: string; issued: { id: string; code: string; expiresAt: Date } };
-    try {
-      created = await this.prisma.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT chat.create_staff_account(${name}::text, ${email}::text, ${tier}::text, ${departmentId}::uuid,
-                                           ${reason}::text, ${actor.actorId}::uuid, ${position}::text)::text AS id`;
-        const staffId = rows[0]!.id;
-        for (const roleId of roleIds) {
-          await tx.$queryRaw`SELECT chat.grant_access_role(${staffId}::uuid, ${roleId}::uuid, ${reason}::text, ${actor.actorId}::uuid)`;
-        }
-        const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { accountId: true } });
-        if (applicationId) {
-          const linked = await tx.$executeRaw`
-            UPDATE chat.teacher_application SET staff_id = ${staffId}::uuid
-             WHERE id = ${applicationId}::uuid AND circle = 'hiring' AND staff_id IS NULL AND stage = ANY(${HIRING_ACCOUNT_STAGES}::text[])`;
-          if (linked !== 1) throw new CommError(CommErrorCode.STAFF_ACCOUNT_CONFLICT, 'applicationId: the application changed or already has an account', 409);
-        }
-        await writeOccasionDates(tx, { organizationId: org, kind: 'staff', id: staffId, actorId: actor.actorId, dates, reason: 'dates entered when the account was created' });
-        const issued = await this.resets.issueInTx(tx, {
-          accountId: staff.accountId as string,
-          organizationId: org,
-          issuedByStaffId: actor.actorId,
-          issuedByAccountId: actorAccountId,
-          reason: 'a new staff account’s first sign-in',
-          signOutEverywhere: false,
-          purpose: 'first_login',
-        });
-        return { staffId, accountId: staff.accountId as string, issued };
-      });
-    } catch (e) {
-      throw refusal(e);
+  /** The writes of one account, inside the caller's transaction (the move of a hiring application shares it). */
+  private async insertAccount(tx: Prisma.TransactionClient, actor: Actor, actorAccountId: string, p: PreparedAccount): Promise<CreatedAccount> {
+    const { org, name, email, tier, departmentId, roleIds, reason, dates, position, applicationId } = p;
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT chat.create_staff_account(${name}::text, ${email}::text, ${tier}::text, ${departmentId}::uuid,
+                                       ${reason}::text, ${actor.actorId}::uuid, ${position}::text)::text AS id`;
+    const staffId = rows[0]!.id;
+    for (const roleId of roleIds) {
+      await tx.$queryRaw`SELECT chat.grant_access_role(${staffId}::uuid, ${roleId}::uuid, ${reason}::text, ${actor.actorId}::uuid)`;
     }
-    const emailed = await this.deliver(email, created.issued);
+    const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { accountId: true } });
+    if (applicationId) {
+      const linked = await tx.$executeRaw`
+        UPDATE chat.teacher_application SET staff_id = ${staffId}::uuid
+         WHERE id = ${applicationId}::uuid AND circle = 'hiring' AND staff_id IS NULL AND stage = ANY(${HIRING_ACCOUNT_STAGES}::text[])`;
+      if (linked !== 1) throw new CommError(CommErrorCode.STAFF_ACCOUNT_CONFLICT, 'applicationId: the application changed or already has an account', 409);
+    }
+    await writeOccasionDates(tx, { organizationId: org, kind: 'staff', id: staffId, actorId: actor.actorId, dates, reason: 'dates entered when the account was created' });
+    const issued = await this.resets.issueInTx(tx, {
+      accountId: staff.accountId as string,
+      organizationId: org,
+      issuedByStaffId: actor.actorId,
+      issuedByAccountId: actorAccountId,
+      reason: 'a new staff account’s first sign-in',
+      signOutEverywhere: false,
+      purpose: 'first_login',
+    });
+    return { staffId, accountId: staff.accountId as string, issued };
+  }
+
+  private async finishCreate(p: PreparedAccount, created: CreatedAccount): Promise<{ account: StaffAccountDto; signIn: string; firstLogin: FirstLoginDto }> {
+    const emailed = await this.deliver(p.email, created.issued);
     const account = await this.dtoOf(created.staffId);
     return {
       account: account as StaffAccountDto,
-      signIn: email,
+      signIn: p.email,
       firstLogin: { code: created.issued.code, expiresAt: created.issued.expiresAt.toISOString(), emailed },
     };
+  }
+
+  /** Body: `{ name, email, tier, departmentId?, roleIds?, reason, applicationId? }`. Returns the code ONCE. */
+  async create(
+    actor: Actor,
+    actorAccountId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ account: StaffAccountDto; signIn: string; firstLogin: FirstLoginDto }> {
+    const p = await this.prepareCreate(actor, body);
+    let created: CreatedAccount;
+    try {
+      created = await this.prisma.$transaction((tx) => this.insertAccount(tx, actor, actorAccountId, p));
+    } catch (e) {
+      throw refusal(e);
+    }
+    return this.finishCreate(p, created);
+  }
+
+  /** May this caller make staff accounts at all (the super admin, or a department manager holding the permission)? */
+  async mayCreate(actor: Actor): Promise<boolean> {
+    if (actor.kind !== ActorKind.STAFF) return false;
+    const standing = await this.standing(actor);
+    return decideStaffAccountCreate(actor, standing, { tier: 'specialist', departmentId: standing.managedDepartmentId }).allowed;
+  }
+
+  /**
+   * PD-101: the hiring move into training or probation also makes the employee's account (their role chosen in the same step), in
+   * ONE transaction with the move: if the account is refused (an e-mail that already signs in, a role the caller may not grant) the
+   * move does not happen. Used by the hiring service: `prepare` before its transaction, `write` inside it, `finish` after it.
+   */
+  async prepareForMove(actor: Actor, body: Record<string, unknown>, stageAfterMove: string): Promise<PreparedAccount> {
+    return this.prepareCreate(actor, body, stageAfterMove);
+  }
+  writeInMove(tx: Prisma.TransactionClient, actor: Actor, actorAccountId: string, p: PreparedAccount): Promise<CreatedAccount> {
+    return this.insertAccount(tx, actor, actorAccountId, p).catch((e) => { throw refusal(e); });
+  }
+  finishMove(p: PreparedAccount, created: CreatedAccount) {
+    return this.finishCreate(p, created);
   }
 
   /**

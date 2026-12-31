@@ -14,5 +14,6 @@ import { StaffAccountsService } from './staff-accounts.service';
   imports: [AuthModule, AccountDeletionModule],
   controllers: [StaffAccountsController, AccessRolesController],
   providers: [StaffAccountsService, { provide: FIRST_LOGIN_MAILER, useFactory: () => selectMailSender() }],
+  exports: [StaffAccountsService],
 })
 export class StaffAccountsModule {}

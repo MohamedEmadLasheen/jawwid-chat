@@ -184,6 +184,43 @@ describe('the employee account (PD-101)', () => {
   })
 })
 
+describe('the move into training makes the account in the same step (PD-101)', () => {
+  it('asks the role, then sends ONE request: the move with the account; no separate account call', async () => {
+    on('GET', /\/org\/structure$/, () => json({ departments: [] }))
+    on('GET', /\/admin\/access-roles$/, () => json({ roles: [] }))
+    on('GET', /\/admin\/permissions$/, () => json({ permissions: [] }))
+    on('GET', /\/hiring-applications\/h-1$/, () => json(detail({ stage: 'second_interview', stageLabel: 'الانترفيو الثاني', moves: [mv('training', 'تحت التدريب')], can: { ...detail().can, createAccounts: true } })))
+    on('POST', /\/hiring-applications\/h-1\/stage$/, () => json({ ...detail({ stage: 'training', accountStaffId: 's-9' }), emailed: null, account: { account: { staffId: 's-9' }, signIn: 'k@example.test', firstLogin: { code: 'ABCD-EFGH', expiresAt: '2027-01-02T10:00:00Z', emailed: true } } }, 201))
+    render('/hiring/h-1')
+    await userEvent.click(await screen.findByRole('button', { name: /نقل إلى: تحت التدريب/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'تأكيد' }))
+    // the next step is the account: the form's e-mail is fixed, the role is chosen here
+    expect(await screen.findByText('k@example.test')).toBeInTheDocument()
+    expect(calls('POST', /\/hiring-applications\/h-1\/stage$/)).toHaveLength(0)
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'التالي' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'التالي' }))
+    await userEvent.type(within(dialog).getByLabelText('السبب'), 'موظف جديد')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'إنشاء الحساب' }))
+    await waitFor(() => expect(calls('POST', /\/hiring-applications\/h-1\/stage$/)).toHaveLength(1))
+    const sent = bodyOf(calls('POST', /\/hiring-applications\/h-1\/stage$/)[0]!)
+    expect(sent.to).toBe('training')
+    expect(sent.account).toMatchObject({ tier: 'specialist', roleIds: [], reason: 'موظف جديد' })
+    expect(sent.account.email).toBeUndefined()
+    expect(calls('POST', /\/admin\/staff-accounts$/)).toHaveLength(0)
+    expect(await screen.findByText('ABCD-EFGH')).toBeInTheDocument()
+  })
+  it('someone who may not make accounts moves as before, with no account step', async () => {
+    on('GET', /\/hiring-applications\/h-1$/, () => json(detail({ stage: 'second_interview', moves: [mv('training', 'تحت التدريب')], can: { ...detail().can, createAccounts: false } })))
+    on('POST', /\/hiring-applications\/h-1\/stage$/, () => json({ ...detail({ stage: 'training' }), emailed: null, account: null }, 201))
+    render('/hiring/h-1')
+    await userEvent.click(await screen.findByRole('button', { name: /نقل إلى: تحت التدريب/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'تأكيد' }))
+    await waitFor(() => expect(calls('POST', /\/hiring-applications\/h-1\/stage$/)).toHaveLength(1))
+    expect(bodyOf(calls('POST', /\/hiring-applications\/h-1\/stage$/)[0]!).account).toBeUndefined()
+  })
+})
+
 describe('the old addresses', () => {
   it('/teachers/hiring and /admin/teachers/hiring/:id land on the new page, the applicant kept', async () => {
     render('/admin/teachers/hiring/h-1')

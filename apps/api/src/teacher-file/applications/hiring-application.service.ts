@@ -9,7 +9,8 @@ import { CommError } from '../../platform/errors';
 import { StaffRole } from '../../communication/contracts/vocab';
 import { hiringGate, type HiringAccess } from './hiring-gate';
 import { ApplicationMailer } from './application-mail';
-import { HIRING_STAGE_LABEL_AR, INTERVIEW_STAGES, STAGES, hiringMoveRule, hiringMovesFrom, type HiringLevel, type Stage } from './application-stages';
+import { StaffAccountsService, type CreatedAccount, type PreparedAccount } from '../../staff-accounts/staff-accounts.service';
+import { ACCOUNT_STAGES, HIRING_STAGE_LABEL_AR, INTERVIEW_STAGES, STAGES, hiringMoveRule, hiringMovesFrom, type HiringLevel, type Stage } from './application-stages';
 import { HIRE_PREFIX, formatInterview, isValidTimeZone, outgoingText, renderStageMessage, whatsappLink, type Texts } from './application-messages';
 import {
   conflict, denied, ensureHiringDefaults, loadJobs, loadTexts, notFound, trackingUrl, validation, type FormAudience,
@@ -61,6 +62,7 @@ export class HiringApplicationService {
     private readonly conversations: ConversationService,
     private readonly mail: ApplicationMailer,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    private readonly staffAccounts: StaffAccountsService,
   ) {}
 
   private async gate(actorId: string): Promise<HiringAccess> {
@@ -263,7 +265,7 @@ export class HiringApplicationService {
         canAssign: owner && a.stage === 'management_meeting',
         canNote: a.stage === 'management_meeting' && (owner || a.meeting_assignee_id === g.actor.actorId),
       },
-      can: { move: moves.length > 0, manage: owner, note: act, editMessage: act, evaluate: act, addTask: act && ['practical_task', 'first_interview', 'second_interview', 'training'].includes(a.stage) },
+      can: { move: moves.length > 0, manage: owner, note: act, editMessage: act, evaluate: act, createAccounts: await this.staffAccounts.mayCreate(g.actor), addTask: act && ['practical_task', 'first_interview', 'second_interview', 'training'].includes(a.stage) },
       mailAvailable: this.mail.available,
     };
   }
@@ -363,9 +365,26 @@ export class HiringApplicationService {
       }
     }
 
+    // PD-101: into training or probation the same step may make the employee's account (their role chosen here), with the e-mail of the
+    // form, linked to this application, in ONE transaction with the move: refused account, no move. Without `account` the move is as
+    // before and the application is left "without an account" for someone who may make one (the button on its page).
+    let acct: PreparedAccount | null = null;
+    if (ACCOUNT_STAGES.includes(to) && !a.staff_id && body.account !== undefined && body.account !== null) {
+      if (typeof body.account !== 'object' || Array.isArray(body.account)) throw validation('account', 'بيانات الحساب غير صحيحة');
+      if (!(await this.staffAccounts.mayCreate(g.actor))) throw denied('إنشاء حسابات الموظفين ليس من صلاحيتك. انقل الطلب بدون حساب ليُنشئه من يملك الصلاحية.');
+      const spec = body.account as Record<string, unknown>;
+      acct = await this.staffAccounts.prepareForMove(
+        g.actor,
+        { applicationId: a.id, name: a.name, email: a.email, tier: spec.tier, departmentId: spec.departmentId, roleIds: spec.roleIds, position: spec.position, birthDate: spec.birthDate, joinedOn: spec.joinedOn, reason: typeof spec.reason === 'string' && spec.reason.trim() ? spec.reason : 'تعيين موظف جديد من طلب التوظيف' },
+        to,
+      );
+    }
+    const staffAccountId = acct ? (await this.prisma.staff.findUniqueOrThrow({ where: { id: g.actor.actorId }, select: { accountId: true } })).accountId as string : '';
+
     const texts = await loadTexts(this.prisma, g.org);
     const messageBody = override ?? renderStageMessage({ stage: to, name: a.name, texts, prefix: HIRE_PREFIX, interviewAt, timeZone, visibleReason, jobTitle: a.job_title, taskDue: taskDueAt ? formatInterview(taskDueAt, timeZone ?? 'UTC') : null });
     const messageId = randomUUID();
+    let createdAccount: CreatedAccount | null = null;
     await this.prisma.$transaction(async (tx) => {
       const n = await tx.$executeRaw`
         UPDATE chat.teacher_application SET
@@ -380,6 +399,10 @@ export class HiringApplicationService {
          WHERE id = ${a.id}::uuid AND stage = ${a.stage}`;
       if (n !== 1) throw conflict('تغيّرت حالة الطلب. حدّث الصفحة وحاول مرة أخرى.');
       await tx.$executeRaw`INSERT INTO chat.teacher_application_event (application_id, kind, from_stage, to_stage, actor_id) VALUES (${a.id}::uuid, 'stage', ${a.stage}, ${to}, ${g.actor.actorId}::uuid)`;
+      if (acct) {
+        createdAccount = await this.staffAccounts.writeInMove(tx, g.actor, staffAccountId, acct);
+        await tx.$executeRaw`INSERT INTO chat.teacher_application_event (application_id, kind, actor_id, body) VALUES (${a.id}::uuid, 'account_created', ${g.actor.actorId}::uuid, 'تم إنشاء حساب الموظف')`;
+      }
       for (const t of toSend) {
         await tx.$executeRaw`
           INSERT INTO chat.hiring_application_task (application_id, task_id, body, edited, due_at, sent_by)
@@ -390,9 +413,10 @@ export class HiringApplicationService {
       if (messageBody.trim()) await tx.$executeRaw`INSERT INTO chat.teacher_application_message (id, application_id, stage, body, edited, created_by) VALUES (${messageId}::uuid, ${a.id}::uuid, ${to}, ${messageBody}, ${override !== null}, ${g.actor.actorId}::uuid)`;
     });
 
+    const account = acct && createdAccount ? await this.staffAccounts.finishMove(acct, createdAccount) : null;
     const emailed = body.sendEmail === false || !messageBody.trim() ? null : await this.deliver(a, to, messageId, messageBody, texts, meetingLink);
     const view = await this.detail(actorId, id);
-    return { ...view, emailed };
+    return { ...view, emailed, account };
   }
 
   /** The tasks to send with the first interview: all of the job's saved ones, or exactly the ones named (each maybe edited once). */
