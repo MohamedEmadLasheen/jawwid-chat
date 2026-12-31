@@ -275,6 +275,11 @@ class MessagesController extends Notifier<MessagesState> {
   /// True while the log still holds what was read from the phone's own storage and the network has not answered yet.
   bool _fromStorage = false;
 
+  /// What the phone's storage seeded, so the network answer can tell it apart from what arrived since (an older page the person
+  /// scrolled to, a live message): only the seeded part is replaced, and the cursor of an older page already loaded is kept.
+  Set<String> _seededIds = const {};
+  bool _olderWhileSeeded = false;
+
   Future<void> loadInitial() async {
     // 1.0.5 speed: the newest page this account last received paints at once; the network replaces it behind the bubbles.
     if (state.log.isEmpty) {
@@ -284,6 +289,7 @@ class MessagesController extends Notifier<MessagesState> {
         if (!_alive) return;
         if (cached != null && cached.items.isNotEmpty && state.log.isEmpty) {
           _fromStorage = true;
+          _seededIds = {for (final m in cached.items) if (m.id != null) m.id!};
           state = state.copyWith(
             log: state.log.merge(cached.items, oldestCursor: cached.nextCursor, hasMoreOlder: cached.hasMore),
             isLoadingInitial: false,
@@ -302,15 +308,21 @@ class MessagesController extends Notifier<MessagesState> {
       if (!_alive) return;
       // What came from storage is replaced, not merged: a message deleted or hidden since is gone from the server's page, and
       // it must not stay on screen. Messages still on their way (queued, sending, failed) are kept.
+      final olderLoaded = _fromStorage && _olderWhileSeeded;
       final base = _fromStorage
-          ? MessageLog.empty().merge(state.log.messages.where((m) => m.deliveryState.isLocal))
+          ? MessageLog.empty().merge(state.log.messages.where((m) => m.deliveryState.isLocal || (m.id == null || !_seededIds.contains(m.id))))
           : state.log;
+      final keepCursor = olderLoaded;
+      final keptCursor = state.log.oldestCursor;
+      final keptHasMore = state.log.hasMoreOlder;
       _fromStorage = false;
+      _seededIds = const {};
+      _olderWhileSeeded = false;
       state = state.copyWith(
         log: base.merge(
           page.items,
-          oldestCursor: page.nextCursor,
-          hasMoreOlder: page.hasMore,
+          oldestCursor: keepCursor ? keptCursor : page.nextCursor,
+          hasMoreOlder: keepCursor ? keptHasMore : page.hasMore,
         ),
         isLoadingInitial: false,
       );
@@ -348,6 +360,7 @@ class MessagesController extends Notifier<MessagesState> {
         beforeCursor: state.log.oldestCursor,
       );
       if (!_alive) return;
+      if (_fromStorage) _olderWhileSeeded = true;
       state = state.copyWith(
         log: state.log.merge(
           page.items,

@@ -58,6 +58,15 @@ class _HangingMessages implements MessageRepository, CachedMessageReads {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Like [_HangingMessages], but an OLDER page (a beforeCursor request) answers at once while the newest page is still on its way.
+class _OlderAnswers extends _HangingMessages {
+  _OlderAnswers(super.stored);
+  @override
+  Future<Page<Message>> history(String conversationId, {String? beforeCursor, int limit = 30}) => beforeCursor == null
+      ? network.future
+      : Future.value(Page(items: [_m('z', 0, 'older zero')], hasMore: false));
+}
+
 Message _m(String id, int seq, String body) => Message(
       id: id,
       clientMessageId: 'cm-$id',
@@ -131,6 +140,24 @@ void main() {
       repo.network.complete(Page(items: [_m('a', 1, 'old one'), _m('c', 3, 'new three')], hasMore: false));
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(c.read(messagesControllerProvider('c1')).log.messages.map((m) => m.body), ['old one', 'new three']);
+    });
+
+    test('an older page loaded while the newest page is still refreshing is not wiped by the answer', () async {
+      final repo = _OlderAnswers(Page(items: [_m('a', 1, 'old one'), _m('b', 2, 'old two')], nextCursor: 'cur-1', hasMore: true));
+      final c = open(repo);
+      addTearDown(c.dispose);
+      final sub = c.listen(messagesControllerProvider('c1'), (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await c.read(messagesControllerProvider('c1').notifier).loadOlder();
+      expect(c.read(messagesControllerProvider('c1')).log.messages.map((m) => m.body), ['older zero', 'old one', 'old two']);
+
+      // The newest page arrives (b deleted since, c new): stored copies are replaced, the older page the person reached stays.
+      repo.network.complete(Page(items: [_m('a', 1, 'old one'), _m('c', 3, 'new three')], nextCursor: 'cur-1', hasMore: true));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final s = c.read(messagesControllerProvider('c1'));
+      expect(s.log.messages.map((m) => m.body), ['older zero', 'old one', 'new three']);
+      expect(s.log.hasMoreOlder, isFalse, reason: 'the older page said there is nothing before it; the head answer must not reopen that');
     });
 
     test('my message is on screen at once, queued, before any network answer', () async {
