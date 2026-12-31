@@ -7,6 +7,7 @@
 //
 // Local test accounts only. Never point this at production.
 import 'dart:async';
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -26,6 +27,9 @@ const _email = String.fromEnvironment('QA_EMAIL');
 const _pw = String.fromEnvironment('QA_PW');
 const _runs = int.fromEnvironment('RUNS', defaultValue: 5);
 // FRESH=1: sign out whoever is signed in (the iOS keychain outlives an uninstall) and sign in as QA_EMAIL. FRESH=0: use the stored session.
+const _restarts = int.fromEnvironment('RESTARTS', defaultValue: 0);
+// OFFLINE=1: before the restarts the proxy is told to refuse everything (the phone has no connection).
+const _offline = int.fromEnvironment('OFFLINE', defaultValue: 0) == 1;
 const _fresh = int.fromEnvironment('FRESH', defaultValue: 1) == 1;
 const _label = String.fromEnvironment('LABEL', defaultValue: 'run');
 const _longChatIndex = int.fromEnvironment('LONG_CHAT_INDEX', defaultValue: 0);
@@ -96,18 +100,21 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     await _dismissPrompts(t);
 
-    if (_runs == 0) {
-      // Cold-start-only launch: let the first paint settle, then end.
-      await t.pump(const Duration(seconds: 2));
-      return;
-    }
     for (var run = 0; run < _runs; run++) {
       // --- open a chat (list -> latest messages visible) ---
       await _dismissPrompts(t);
       final tile = find.byType(ConversationTile).at(_longChatIndex);
       frames.clear();
       final open = Stopwatch()..start();
-      await t.tap(tile);
+      await t.tap(tile, warnIfMissed: false);
+      // A first-run sheet or dialog can sit over the list and swallow the tap: close it and tap again (up to 4 times).
+      for (var attempt = 0; attempt < 4 && !await _until(t, () => find.byType(ChatScreen).evaluate().isNotEmpty, maxMs: 4000); attempt++) {
+        await _dismissPrompts(t);
+        final ctx = t.element(find.byType(Scaffold).first);
+        await Navigator.of(ctx).maybePop();
+        await t.pump(const Duration(milliseconds: 400));
+        await t.tap(find.byType(ConversationTile).first, warnIfMissed: false);
+      }
       final first = await _until(t, () => find.byType(MessageBubble).evaluate().isNotEmpty, maxMs: 90000);
       final tOpen = open.elapsedMilliseconds;
       final spinnerSeen = find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
@@ -154,6 +161,31 @@ void main() {
       await _until(t, () => find.byType(ConversationTile).evaluate().isNotEmpty, maxMs: 30000);
       await t.pump(const Duration(milliseconds: 400));
     }
+
+    // --- restart inside the running engine: the app's own startup path (stored session, stored list) with a warm Dart VM.
+    // (A real process start also pays engine start-up, which no code in this repo changes.) ---
+    Future<void> proxy(String path) async {
+      final c = HttpClient();
+      try {
+        final base = Uri.parse(const String.fromEnvironment('JAWWID_API_BASE_URL'));
+        final r = await (await c.getUrl(base.replace(path: path))).close();
+        await r.drain<void>();
+      } finally {
+        c.close(force: true);
+      }
+    }
+
+    if (_offline && _restarts > 0) await proxy('/__proxy/down');
+    for (var i = 0; i < _restarts; i++) {
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(milliseconds: 300));
+      final sw = Stopwatch()..start();
+      unawaited(app.main());
+      final ok = await _until(t, () => find.byType(ConversationTile).evaluate().isNotEmpty, maxMs: 60000);
+      _emit(_offline ? 'restart_offline_to_list' : 'restart_to_list', {'run': i, 'ms': sw.elapsedMilliseconds, 'ok': ok});
+      await t.pump(const Duration(seconds: 2));
+    }
+    if (_offline && _restarts > 0) await proxy('/__proxy/auto');
   }, timeout: const Timeout(Duration(minutes: 40)));
 }
 
