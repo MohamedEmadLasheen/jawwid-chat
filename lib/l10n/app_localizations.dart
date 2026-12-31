@@ -10357,6 +10357,18 @@ abstract class L10n {
   /// **'You need to update the app to continue'**
   String get appUpdateRequiredTitle;
 
+  /// Accessibility label of the X on the hiring-stage bar (a training / probation notice at the top of the app).
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get hiringStageClose;
+
+  /// The one button on the celebration screen shown once when a new teacher's contract is done.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get hiringStageContinue;
+
   /// PD-74: the button that closes the birthday / join-anniversary celebration.
   ///
   /// In en, this message translates to:

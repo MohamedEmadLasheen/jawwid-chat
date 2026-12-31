@@ -6045,6 +6045,12 @@ class L10nEn extends L10n {
   String get appUpdateRequiredTitle => 'You need to update the app to continue';
 
   @override
+  String get hiringStageClose => 'Close';
+
+  @override
+  String get hiringStageContinue => 'Continue';
+
+  @override
   String get occasionCelebrationClose => 'Close';
 
   @override

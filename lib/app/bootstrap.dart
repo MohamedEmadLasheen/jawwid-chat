@@ -53,6 +53,7 @@ import '../features/calls/data/scheduled_call_repository.dart';
 import '../features/conversations/data/people_search_repository.dart';
 import '../features/group_staff/application/group_staff_providers.dart';
 import '../features/group_staff/data/group_staff_repository.dart';
+import '../features/hiring_stage/data/hiring_stage_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
 import '../features/occasions/data/occasions_repository.dart';
@@ -316,6 +317,8 @@ List<Override> _httpOverrides() {
     occasionsRepositoryProvider.overrideWithValue(HttpOccasionsRepository(client: client)),
     // The "new version available" notice for this phone's store.
     appUpdateRepositoryProvider.overrideWithValue(HttpAppUpdateRepository(client: client)),
+    // The hiring-stage bar and contract celebration (a teacher's own stage, from the server).
+    hiringStageRepositoryProvider.overrideWithValue(HttpHiringStageRepository(client: client)),
     // PD-32: a parent's feedback about the teacher.
     feedbackRepositoryProvider.overrideWithValue(
       HttpFeedbackRepository(client: client),
