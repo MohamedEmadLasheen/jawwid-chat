@@ -224,6 +224,12 @@ export enum CommErrorCode {
   /** A platform, a version or a type is malformed (400). */
   APP_UPDATE_INVALID = 'COMM.APP_UPDATE_INVALID',
 
+  // --- Hiring stage bar (the bar and celebration at the top of the app) ---
+  /** Not the super admin (403). */
+  HIRING_STAGE_FORBIDDEN = 'COMM.HIRING_STAGE_FORBIDDEN',
+  /** The submitted settings are malformed (400). */
+  HIRING_STAGE_INVALID = 'COMM.HIRING_STAGE_INVALID',
+
   // --- PD-75 accounts (the academy's internal books) ---
   /** Not the super admin, or a money line / person / department outside the caller's scope (403). */
   FINANCE_FORBIDDEN = 'COMM.FINANCE_FORBIDDEN',
