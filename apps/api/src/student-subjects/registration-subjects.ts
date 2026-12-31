@@ -67,27 +67,42 @@ function one(raw: unknown, at: string, fail: Fail): RegistrationSubject {
     }
     packagePrice = n;
   }
-  const slots = s.schedule === undefined || s.schedule === null ? [] : s.schedule;
-  if (!Array.isArray(slots) || slots.length > MAX_SLOTS) throw fail(`${at}.schedule: at most ${MAX_SLOTS} weekly lesson times`);
+  const schedule = parseWeeklyTimes(s.schedule, `${at}.schedule`, fail, false);
+  return { course, teacherId: (s.teacherId as string).toLowerCase(), supervisorId, lessons, packagePrice, schedule };
+}
+
+/** The weekly lesson times of one subject, as the forms send them: `[{ weekday: 1..7, time: "HH:MM" }]`, sorted, no duplicate. */
+export function parseWeeklyTimes(raw: unknown, key: string, fail: Fail, required: boolean): RegistrationSlot[] {
+  const slots = raw === undefined || raw === null ? [] : raw;
+  if (!Array.isArray(slots) || slots.length > MAX_SLOTS) throw fail(`${key}: at most ${MAX_SLOTS} weekly lesson times`);
+  if (required && slots.length === 0) throw fail(`${key}: at least one weekly lesson time (a day and an hour)`);
   const schedule = slots.map((x, j) => {
-    if (typeof x !== 'object' || x === null) throw fail(`${at}.schedule[${j}]: required`);
+    if (typeof x !== 'object' || x === null) throw fail(`${key}[${j}]: required`);
     const slot = x as Record<string, unknown>;
     const weekday = Number(slot.weekday);
-    if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) throw fail(`${at}.schedule[${j}].weekday: 1 (Monday) to 7 (Sunday)`);
+    if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) throw fail(`${key}[${j}].weekday: 1 (Monday) to 7 (Sunday)`);
     const time = typeof slot.time === 'string' ? slot.time.trim() : '';
-    if (!/^([01]\d|2[0-3]):[0-5][05]$/.test(time)) throw fail(`${at}.schedule[${j}].time: HH:MM, on a 5-minute step (for example 15:25 or 15:30)`);
+    if (!/^([01]\d|2[0-3]):[0-5][05]$/.test(time)) throw fail(`${key}[${j}].time: HH:MM, on a 5-minute step (for example 15:25 or 15:30)`);
     return { weekday, time };
   });
-  if (new Set(schedule.map((x) => `${x.weekday}@${x.time}`)).size !== schedule.length) throw fail(`${at}.schedule: a lesson time is listed twice`);
+  if (new Set(schedule.map((x) => `${x.weekday}@${x.time}`)).size !== schedule.length) throw fail(`${key}: a lesson time is listed twice`);
   schedule.sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
-  return { course, teacherId: (s.teacherId as string).toLowerCase(), supervisorId, lessons, packagePrice, schedule };
+  return schedule;
+}
+
+/** A lesson's length in minutes (default 30, as at registration). */
+export function parseLessonLength(raw: unknown, key: string, fail: Fail): number {
+  if (raw === undefined || raw === null || raw === '') return 30;
+  const n = typeof raw === 'string' ? Number(raw) : raw;
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 15 || n > 240) throw fail(`${key}: a whole number of minutes from 15 to 240`);
+  return n;
 }
 
 export function foldCourse(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-function minuteOf(hhmm: string): number {
+export function minuteOf(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 }
