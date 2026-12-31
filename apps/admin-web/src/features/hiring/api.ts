@@ -30,6 +30,8 @@ export interface HiringDetail {
   id: string; name: string; email: string; whatsapp: string; country: string | null
   job: { slug: string; title: string; level: 'employee' | 'manager'; departmentKey: string; departmentLabel: string }
   stage: HStage; stageLabel: string; stageEnteredAt: string; createdAt: string
+  /** PD-101: the staff account made for this applicant, or null. */
+  accountStaffId?: string | null
   interview: { at: string; timeZone: string; meetingLink: string | null; display: string } | null
   daysInProbation: number | null
   rejection: { fromStage: string | null; at: string | null; visibleReason: string | null; internalReason: string | null } | null

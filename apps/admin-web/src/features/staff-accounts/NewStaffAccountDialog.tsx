@@ -33,7 +33,7 @@ const MANAGER_CREATABLE: CreatableTier[] = ['specialist', 'admin', 'coverage']
  * While the server is answering the dialog cannot be closed: closing then
  * would lose the code.
  */
-export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
+export function NewStaffAccountDialog({ onClose, application }: { onClose: () => void; application?: { id: string; name: string; email: string } }) {
   const tx = useCopy()
   const { locale } = useI18n()
   const { staff } = useSession()
@@ -47,7 +47,7 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
   const reasonId = useId()
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [form, setForm] = useState({ name: '', email: '' })
+  const [form, setForm] = useState({ name: application?.name ?? '', email: application?.email ?? '' })
   // Owner 2026-12-17: optional birth and joining dates, on every kind of person.
   const [dates, setDates] = useState<OccasionDatesValue>(NO_DATES)
   const txText = useText()
@@ -97,6 +97,7 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
     if (!reason.trim() || (!superAdmin && effectiveDepartment === null)) return
     create.mutate(
       {
+        ...(application ? { applicationId: application.id } : {}),
         name: form.name.trim(),
         email: form.email.trim(),
         tier: effectiveTier,
@@ -139,13 +140,21 @@ export function NewStaffAccountDialog({ onClose }: { onClose: () => void }) {
         <>
           <p className="sa-step">{tx(SA.stepIdentity)}</p>
           <Field label={tx(SA.fullName)} value={form.name} onChange={set('name')} error={touched && !form.name.trim() ? tx(SA.required) : null} />
-          <Field
-            label={tx(SA.signInEmail)}
-            type="email"
-            value={form.email}
-            onChange={set('email')}
-            error={touched && !form.email.trim() ? tx(SA.required) : null}
-          />
+          {application ? (
+            <div className="field">
+              <span className="field__label">{tx(SA.signInEmail)}</span>
+              <bdi className="input" dir="ltr" aria-readonly="true">{application.email}</bdi>
+              <p className="field__hint">{tx(SA.fromApplicationHint)}</p>
+            </div>
+          ) : (
+            <Field
+              label={tx(SA.signInEmail)}
+              type="email"
+              value={form.email}
+              onChange={set('email')}
+              error={touched && !form.email.trim() ? tx(SA.required) : null}
+            />
+          )}
           <p className="field__hint">{tx(SA.signInHint)}</p>
           <OccasionDatesFields value={dates} onChange={setDates} errors={touched ? datesErrors(dates, txText) : undefined} idPrefix="staff" />
         </>

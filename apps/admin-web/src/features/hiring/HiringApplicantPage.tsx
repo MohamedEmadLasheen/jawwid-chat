@@ -3,6 +3,9 @@ import { useParams } from 'react-router-dom'
 import { ApiError } from '@/core/api/errors'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
+import { useSession } from '@/core/auth/SessionProvider'
+import { holdsAny } from '@/core/permissions/capabilities'
+import { NewStaffAccountDialog } from '@/features/staff-accounts/NewStaffAccountDialog'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { QueryBoundary } from '@/shared/components/States'
 import { zonedLocalToIso } from '@/features/teacher-applicants/time'
@@ -37,6 +40,9 @@ function Detail({ d }: { d: HiringDetail }) {
   const m = useHiringMutations(d.id)
   const [move, setMove] = useState<HiringMove | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  const { staff } = useSession()
+  const [makeAccount, setMakeAccount] = useState(false)
+  const accountStage = d.stage === 'training' || d.stage === 'probation' || d.stage === 'contract'
   return (
     <div className="hr-detail">
       <section className="sheet hr-card">
@@ -65,6 +71,13 @@ function Detail({ d }: { d: HiringDetail }) {
             ))}
           </div>
         )}
+        {accountStage && d.accountStaffId && <p className="rw-sub" role="status">تم إنشاء حساب لهذا المتقدم، ويظهر له شريط مرحلته في التطبيق.</p>}
+        {accountStage && !d.accountStaffId && holdsAny(staff, ['staff_accounts.create']) && (
+          <div className="hr-moves">
+            <button type="button" className="btn" onClick={() => setMakeAccount(true)}>إنشاء حساب للموظف</button>
+            <p className="rw-sub">يُنشأ الحساب بالبريد الذي كتبه في الاستمارة ويُربط بطلبه. من يعمل معنا بالفعل لا يحتاج هذا.</p>
+          </div>
+        )}
         {!d.can.manage && d.moves.length === 0 && d.stage !== 'contract' && d.stage !== 'rejected' && <p className="rw-sub">القرار في هذه المرحلة للمالك.</p>}
       </section>
 
@@ -75,6 +88,7 @@ function Detail({ d }: { d: HiringDetail }) {
       <MessageCard d={d} />
       <NotesCard d={d} onNote={m.note} />
       <HistoryCard d={d} />
+      {makeAccount && <NewStaffAccountDialog application={{ id: d.id, name: d.name, email: d.email }} onClose={() => setMakeAccount(false)} />}
       {move && (
         <MoveDialog
           d={d}

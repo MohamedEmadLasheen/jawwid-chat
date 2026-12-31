@@ -24,6 +24,7 @@ import { REDIS_CLIENT } from '@communication/realtime/redis.provider';
 import { applyInfrastructure } from '../../src/infra/http/bootstrap';
 import { TeacherFileModule } from '../../src/teacher-file/teacher-file.module';
 import { LessonModule } from '../../src/lessons/lesson.module';
+import { StaffAccountsModule } from '../../src/staff-accounts/staff-accounts.module';
 import { HiringStageBarModule } from '../../src/hiring-stage-bar/hiring-stage-bar.module';
 import { seedOrgChat, type SeedManifest } from '../../src/cli/org-chat-seed';
 import { FIRST_LOGIN_MAILER, type MailSender } from '../../src/account-recovery/recovery-delivery';
@@ -94,7 +95,7 @@ async function http(subject: string | null, method: string, path: string, body?:
 
 async function clearApplications() {
   await g.prisma.$executeRawUnsafe(`delete from chat.config where key like 'hiring_stage_bar.%'`);
-  for (const t of ['teacher_application_message', 'teacher_application_event', 'teacher_application_file', 'teacher_application', 'teacher_application_text', 'teacher_application_question']) {
+  for (const t of ['hiring_task_submission', 'hiring_application_task', 'teacher_application_message', 'teacher_application_event', 'teacher_application_file', 'teacher_application', 'hiring_job', 'hiring_department', 'teacher_application_text', 'teacher_application_question']) {
     await g.prisma.$executeRawUnsafe(`delete from chat.${t}`);
   }
 }
@@ -132,7 +133,7 @@ beforeAll(async () => {
   m = await seedOrgChat(g.prisma, { organizationId: orgId, emailDomain: DOMAIN, password: PASSWORD, passwordHash: await hashPassword(PASSWORD), messages: false });
 
   process.env.REDIS_URL = REDIS_URL;
-  const moduleRef = await Test.createTestingModule({ imports: [PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, HiringStageBarModule] })
+  const moduleRef = await Test.createTestingModule({ imports: [PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule, HiringStageBarModule] })
     .overrideProvider(FIRST_LOGIN_MAILER).useValue(mailer)
     .overrideProvider(OBJECT_STORAGE).useValue(storage)
     .compile();
@@ -358,17 +359,110 @@ describe('3. privacy: only the account\'s owner gets their stage', () => {
     expect((await g.prisma.config.findMany({ where: { key: `hiring_stage_bar.seen.${t.teacherId}` } })).length).toBe(0);
   });
 
-  it('FINDING: an application can be linked to a teacher account only; there is no link to a staff login, so no employee gets a bar yet', async () => {
-    const cols = (await g.prisma.$queryRaw<Array<{ column_name: string }>>`SELECT column_name FROM information_schema.columns WHERE table_schema = 'chat' AND table_name = 'teacher_application' AND column_name IN ('teacher_id', 'staff_id', 'account_id', 'user_id')`).map((c) => c.column_name);
-    // When an employee link is added (a staff_id), this test is the reminder to answer for employees in HiringStageBarService.forMe.
-    expect(cols).toEqual(['teacher_id']);
-  });
-
   it('the existing management pages for applicants are untouched: the tracking page and the staff detail say what they said before', async () => {
     const t = await hireTo('probation', 'pages');
     const detail = await http(manager(), 'GET', t.A(''));
     expect(detail.status).toBe(200);
     expect(detail.json.stage).toBe('probation');
     expect(detail.json.hasAccount).toBe(true);
+  });
+});
+
+/** PD-101: an employee who applied through the hiring form gets a stage bar once their account is made FROM the application. */
+describe('6. employees from the hiring form', () => {
+  let jobRef = '';
+  const newApplication = async (label: string, stage: string, fixedEmail?: string) => {
+    if (!jobRef) {
+      await g.prisma.$executeRaw`INSERT INTO chat.hiring_department (organization_id, key, label_ar) VALUES (${orgId}::uuid, 'ops', 'التشغيل') ON CONFLICT DO NOTHING`;
+      jobRef = (await g.prisma.$queryRaw<Array<{ id: string }>>`INSERT INTO chat.hiring_job (organization_id, slug, department_key, level, title_ar, is_open) VALUES (${orgId}::uuid, 'ops-coordinator', 'ops', 'employee', 'منسق تشغيل', true) RETURNING id::text AS id`)[0]!.id;
+    }
+    const email = fixedEmail ?? mail(label);
+    const id = (await g.prisma.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO chat.teacher_application (organization_id, token, name, email, whatsapp, circle, job_id, stage, contract_at)
+      VALUES (${orgId}::uuid, ${randomUUID()}, 'سلمى يوسف', ${email}, '+201005550000', 'hiring', ${jobRef}::uuid, ${stage}, ${stage === 'contract' ? new Date() : null})
+      RETURNING id::text AS id`)[0]!.id;
+    return { id, email };
+  };
+  const createFrom = (applicationId: string, over: Record<string, unknown> = {}) =>
+    http(owner(), 'POST', '/admin/staff-accounts', { applicationId, name: 'سلمى يوسف', email: 'ignored@example.com', tier: 'specialist', roleIds: [], reason: 'تعيين موظفة جديدة من الاستمارة', ...over });
+  const staffToken = async (email: string, code: string) => {
+    expect((await http(null, 'POST', '/auth/password-reset', { username: email, code, password: TEACHER_PASSWORD })).status).toBe(200);
+    return (await app.get(AuthService).login(email, TEACHER_PASSWORD)).accessToken;
+  };
+  const move = (id: string, stage: string) => g.prisma.$executeRaw`UPDATE chat.teacher_application SET stage = ${stage}, stage_entered_at = now(), contract_at = ${stage === 'contract' ? new Date() : null} WHERE id = ${id}::uuid`;
+
+  it('the account is made with the e-mail of the form and linked; training, probation, contract: bar, bar, celebration once; rejection: nothing', async () => {
+    const { id, email } = await newApplication('emp', 'training');
+    const r = await createFrom(id);
+    expect(r.status).toBe(201);
+    expect(r.json.signIn).toBe(email); // the e-mail typed on the form, not the one in the body
+    expect((await g.prisma.$queryRaw<Array<{ staff_id: string | null }>>`SELECT staff_id::text FROM chat.teacher_application WHERE id = ${id}::uuid`)[0]!.staff_id).toBe(r.json.account.staffId);
+    const token = await staffToken(email, r.json.firstLogin.code);
+
+    expect((await mine(token)).bar).toMatchObject({ stage: 'training', textAr: 'أنت الآن في فترة التدريب' });
+    await move(id, 'probation');
+    expect((await mine(token)).bar).toMatchObject({ stage: 'probation', textAr: 'أنت الآن في فترة الاختبار' });
+    await move(id, 'contract');
+    const done = await mine(token);
+    expect(done.bar).toBeNull();
+    expect(done.celebration?.titleAr).toBe('مبارك انضمامك لأسرة جَوِّد');
+    await celebrationSeen(token);
+    expect(await mine(token)).toEqual({ bar: null, celebration: null });
+    await move(id, 'rejected');
+    expect(await mine(token)).toEqual({ bar: null, celebration: null });
+  });
+
+  it('employee settings are separate from teacher settings', async () => {
+    const { id, email } = await newApplication('empsw', 'probation');
+    const r = await createFrom(id);
+    const token = await staffToken(email, r.json.firstLogin.code);
+    const s = structuredClone(await settingsOf());
+    s.employee.probation.enabled = false;
+    expect((await http(owner(), 'PUT', '/hiring-stage/settings', s)).status).toBe(200);
+    expect((await mine(token)).bar).toBeNull();
+    s.employee.probation.enabled = true;
+    expect((await http(owner(), 'PUT', '/hiring-stage/settings', s)).status).toBe(200);
+    expect((await mine(token)).bar?.stage).toBe('probation');
+  });
+
+  it('an existing employee and an existing teacher with no application see nothing; so does an account made without choosing an application', async () => {
+    for (const who of [m.operationsManager.subject, member(), m.teachers[0]!.subject]) {
+      const t = (await app.get(AuthService).login(who, PASSWORD)).accessToken;
+      expect([who, await mine(t)]).toEqual([who, { bar: null, celebration: null }]);
+    }
+    const plain = await http(owner(), 'POST', '/admin/staff-accounts', { name: 'موظف قديم', email: mail('old'), tier: 'specialist', roleIds: [], reason: 'نقل موظف قديم إلى التطبيق' });
+    expect(plain.status).toBe(201);
+    const t = await staffToken(plain.json.signIn, plain.json.firstLogin.code);
+    expect(await mine(t)).toEqual({ bar: null, celebration: null });
+  });
+
+  it('refused: an e-mail that already signs in (shown, never linked silently), a second account for one application, a stage too early, another kind of application', async () => {
+    const taken = await newApplication('taken', 'training', m.operationsManager.subject);
+    const dup = await createFrom(taken.id);
+    expect(dup.status).toBe(409);
+    expect((await g.prisma.$queryRaw<Array<{ staff_id: string | null }>>`SELECT staff_id::text FROM chat.teacher_application WHERE id = ${taken.id}::uuid`)[0]!.staff_id).toBeNull();
+
+    const once = await newApplication('once', 'training');
+    expect((await createFrom(once.id)).status).toBe(201);
+    expect((await createFrom(once.id)).status).toBe(409);
+
+    const early = await newApplication('early', 'first_interview');
+    expect((await createFrom(early.id)).status).toBe(400);
+    const rejected = await newApplication('rej', 'rejected');
+    expect((await createFrom(rejected.id)).status).toBe(400);
+
+    const teacherApp = await apply({ email: mail('tch') });
+    const tid = await idOf(teacherApp.json.trackingToken);
+    expect((await createFrom(tid)).status).toBe(400);
+  });
+
+  it('nobody else gets the employee\'s stage: the answer is for the caller only, whatever the request says', async () => {
+    const { id, email } = await newApplication('priv', 'training');
+    const r = await createFrom(id);
+    const owned = await staffToken(email, r.json.firstLogin.code);
+    expect((await mine(owned)).bar?.stage).toBe('training');
+    const other = (await app.get(AuthService).login(m.operationsManager.subject, PASSWORD)).accessToken;
+    const spoof = await fetch(`${base}/hiring-stage/me?staffId=${r.json.account.staffId}&applicationId=${id}`, { headers: { authorization: `Bearer ${other}` } });
+    expect(await spoof.json()).toEqual({ bar: null, celebration: null });
   });
 });

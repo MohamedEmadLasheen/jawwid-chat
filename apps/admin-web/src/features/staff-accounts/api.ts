@@ -60,6 +60,8 @@ export interface CreatedStaffAccount {
 }
 
 export interface NewStaffAccount {
+  /** PD-101: the hiring application this account is made for; the server uses the e-mail of the form and links the two. */
+  applicationId?: string
   /** Owner 2026-12-17: optional, YYYY-MM-DD. */
   birthDate?: string
   joinedOn?: string

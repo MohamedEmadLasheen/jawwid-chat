@@ -20,8 +20,8 @@ export const H = {
   teacher: { en: 'Teachers', ar: 'المعلمون' },
   employee: { en: 'Employees', ar: 'الموظفون' },
   employeeNote: {
-    en: 'An employee’s hiring application is not yet linked to their login account, so nothing shows to employees until it is. The wording and switches here are saved and ready.',
-    ar: 'طلب توظيف الموظف لسه مش مربوط بحساب دخوله، فمفيش حاجة هتظهر للموظفين قبل الربط. الصياغة والمفاتيح هنا محفوظة وجاهزة.',
+    en: 'Shown only to a new employee whose account was made from their hiring application (the button on the applicant’s page). Employees who already work here have no application, so they never see it.',
+    ar: 'بيظهر بس للموظف الجديد اللي اتعمله حساب من طلب التوظيف بتاعه (زرار «إنشاء حساب للموظف» في صفحة المتقدم). الموظفين اللي شغالين معانا بالفعل مالهمش طلب، فمش هيشوفوه أبدًا.',
   },
   training: { en: 'Training bar', ar: 'شريط التدريب' },
   probation: { en: 'Probation bar', ar: 'شريط الاختبار' },

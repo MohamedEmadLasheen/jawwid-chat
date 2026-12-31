@@ -159,6 +159,31 @@ describe('one applicant', () => {
   })
 })
 
+describe('the employee account (PD-101)', () => {
+  const makeBtn = () => screen.queryByRole('button', { name: 'إنشاء حساب للموظف' })
+  it('is offered from training on, with the form e-mail shown and not editable; never before, and not once an account exists', async () => {
+    on('GET', /\/hiring-applications\/h-1$/, () => json(detail({ stage: 'received' })))
+    render('/hiring/h-1')
+    await screen.findByText('إجابات المتقدم')
+    expect(makeBtn()).toBeNull()
+    cleanup()
+
+    on('GET', /\/hiring-applications\/h-1$/, () => json(detail({ stage: 'training', stageLabel: 'تحت التدريب', accountStaffId: null })))
+    render('/hiring/h-1')
+    await screen.findByText('إجابات المتقدم')
+    await userEvent.click(await screen.findByRole('button', { name: 'إنشاء حساب للموظف' }))
+    expect(await screen.findByText('k@example.test')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /البريد/ })).toBeNull()
+    cleanup()
+
+    on('GET', /\/hiring-applications\/h-1$/, () => json(detail({ stage: 'probation', stageLabel: 'تحت الاختبار', accountStaffId: 's-9' })))
+    render('/hiring/h-1')
+    await screen.findByText('إجابات المتقدم')
+    expect(makeBtn()).toBeNull()
+    expect(screen.getByText(/تم إنشاء حساب لهذا المتقدم/)).toBeInTheDocument()
+  })
+})
+
 describe('the old addresses', () => {
   it('/teachers/hiring and /admin/teachers/hiring/:id land on the new page, the applicant kept', async () => {
     render('/admin/teachers/hiring/h-1')

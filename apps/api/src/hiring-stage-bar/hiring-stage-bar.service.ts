@@ -77,28 +77,38 @@ export class HiringStageBarService {
   }
 
   /**
-   * What the app of the signed-in caller shows. Only a TEACHER account is answered today: an employee's application is not
-   * linked to an account (the hiring flow creates none), so there is nothing honest to show them.
+   * What the app of the signed-in caller shows: a teacher through `teacher_application.teacher_id`, an employee through
+   * `teacher_application.staff_id` (PD-101: set when the account is made for an applicant of the hiring form). Someone with no
+   * linked application (every teacher or employee who was already working here, or an account made without choosing an application)
+   * gets nothing. Never an id from the request: only the verified caller's own application.
    */
   async forMe(actorId: string, now: Date = new Date()): Promise<StageBarAnswer> {
     const actor = await this.identity.resolveActor(actorId);
-    if (!actor || !actor.isActive || actor.kind !== ActorKind.TEACHER) return NOTHING;
+    if (!actor || !actor.isActive || (actor.kind !== ActorKind.TEACHER && actor.kind !== ActorKind.STAFF)) return NOTHING;
+    const teacher = actor.kind === ActorKind.TEACHER;
     const settings = await this.read();
-    const [app] = await this.prisma.$queryRaw<Array<{ stage: string; contract_at: Date | null }>>`
-      SELECT stage, COALESCE(contract_at, stage_entered_at) AS contract_at
-        FROM chat.teacher_application
-       WHERE teacher_id = ${actor.actorId}::uuid AND circle = 'teacher'
-       ORDER BY created_at DESC, id DESC
-       LIMIT 1`;
+    const [app] = teacher
+      ? await this.prisma.$queryRaw<Array<{ stage: string; contract_at: Date | null }>>`
+          SELECT stage, COALESCE(contract_at, stage_entered_at) AS contract_at
+            FROM chat.teacher_application
+           WHERE teacher_id = ${actor.actorId}::uuid AND circle = 'teacher'
+           ORDER BY created_at DESC, id DESC
+           LIMIT 1`
+      : await this.prisma.$queryRaw<Array<{ stage: string; contract_at: Date | null }>>`
+          SELECT stage, COALESCE(contract_at, stage_entered_at) AS contract_at
+            FROM chat.teacher_application
+           WHERE staff_id = ${actor.actorId}::uuid AND circle = 'hiring'
+           ORDER BY created_at DESC, id DESC
+           LIMIT 1`;
     if (!app) return NOTHING;
     const seen = app.stage === 'contract' ? await this.prisma.config.findUnique({ where: { key: seenKey(actor.actorId) } }) : null;
-    return decide(settings, 'teacher', { stage: app.stage, contractAt: app.contract_at, celebrationSeen: seen !== null }, now);
+    return decide(settings, teacher ? 'teacher' : 'employee', { stage: app.stage, contractAt: app.contract_at, celebrationSeen: seen !== null }, now);
   }
 
   /** The person pressed the celebration's button: it never shows again for this account, on any phone. Idempotent. */
   async celebrationSeen(actorId: string): Promise<{ ok: true }> {
     const actor = await this.identity.resolveActor(actorId);
-    if (actor && actor.isActive && actor.kind === ActorKind.TEACHER) {
+    if (actor && actor.isActive && (actor.kind === ActorKind.TEACHER || actor.kind === ActorKind.STAFF)) {
       const key = seenKey(actor.actorId);
       const at = new Date();
       await this.prisma.config.upsert({ where: { key }, update: {}, create: { key, value: { seenAt: at.toISOString() }, scope: 'hiring_stage_bar' } });

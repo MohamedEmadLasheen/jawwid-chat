@@ -44,6 +44,10 @@ export const SA = {
   notInList: { ar: 'هذا الحساب ليس في قائمتك.', en: 'This account is not in your list.' },
   openProfile: { ar: 'فتح الملف الشخصي', en: 'Open profile' },
 
+  fromApplicationHint: {
+    ar: 'هذا هو البريد الذي كتبه المتقدم في استمارة التوظيف. الحساب يُربط بطلبه، وبهذا يظهر له شريط مرحلته في التطبيق.',
+    en: 'This is the e-mail the applicant gave on the hiring form. The account is linked to their application, so their hiring stage shows in the app.',
+  },
   newTitle: { ar: 'حساب موظف جديد', en: 'New staff account' },
   stepIdentity: { ar: 'الخطوة 1 من 3: الهوية', en: 'Step 1 of 3: identity' },
   stepPlacement: { ar: 'الخطوة 2 من 3: المكان', en: 'Step 2 of 3: placement' },

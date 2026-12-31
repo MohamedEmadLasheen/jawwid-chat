@@ -99,13 +99,13 @@ describe('App top bars section', () => {
     expect(f.puts[0]!.employee).toEqual(DEFAULTS.employee)
   })
 
-  it('employees are a separate tab with their own settings and a note that they need an account link', async () => {
+  it('employees are a separate tab with their own settings and a note that only applicants with an account made from their application see it', async () => {
     const f = server()
     vi.stubGlobal('fetch', f)
     render('en')
     await screen.findByRole('switch', { name: 'Show the stage bars' })
     await userEvent.click(screen.getByRole('tab', { name: 'Employees' }))
-    expect(screen.getByText(/not yet linked to their login account/)).toBeInTheDocument()
+    expect(screen.getByText(/account was made from their hiring application/)).toBeInTheDocument()
     await userEvent.click(within(block('Probation bar')).getByRole('switch'))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(f.puts).toHaveLength(1))

@@ -142,14 +142,25 @@ const superAdmin = { kind: ActorKind.STAFF, staffRole: StaffRole.SUPER_ADMIN };
 describe('HiringStageBarService.forMe (privacy)', () => {
   it.each([
     ['a parent', { kind: ActorKind.CONTACT }],
-    ['a manager', { kind: ActorKind.STAFF, staffRole: StaffRole.MANAGER }],
-    ['the super admin', superAdmin],
     ['an inactive teacher', { ...teacher, isActive: false }],
     ['an unknown caller', null],
   ])('answers nothing for %s and never looks up an application', async (_n, actor) => {
     const { svc, prisma } = build(actor, { app: { stage: 'training', contract_at: null } });
     expect(await svc.forMe('x', NOW)).toEqual({ bar: null, celebration: null });
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+  it('a staff member (a new employee, or one who was already working here) is looked up by their own id only: no linked application, nothing', async () => {
+    for (const actor of [{ kind: ActorKind.STAFF, staffRole: StaffRole.MANAGER }, superAdmin]) {
+      const { svc, prisma } = build(actor, { app: null });
+      expect(await svc.forMe('someone-elses-id', NOW)).toEqual({ bar: null, celebration: null });
+      const q = JSON.stringify((prisma.$queryRaw.mock.calls as unknown[][])[0]);
+      expect(q).toContain('staff_id');
+      expect(q).not.toContain('someone-elses-id');
+    }
+  });
+  it('an employee linked to an application gets the EMPLOYEE settings, not the teacher ones', async () => {
+    const { svc } = build({ kind: ActorKind.STAFF, staffRole: StaffRole.MANAGER }, { app: { stage: 'training', contract_at: null } });
+    expect((await svc.forMe('x', NOW)).bar?.stage).toBe('training');
   });
   it('looks the application up by the caller\'s own id, nothing the caller sends', async () => {
     const { svc, prisma } = build(teacher, { app: { stage: 'training', contract_at: null } });

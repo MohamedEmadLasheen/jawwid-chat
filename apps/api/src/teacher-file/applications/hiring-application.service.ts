@@ -27,7 +27,7 @@ interface HAppRow {
   id: string; name: string; email: string; whatsapp: string; country: string | null; has_video: boolean; answers: unknown; stage: Stage; stage_entered_at: Date;
   interview_at: Date | null; interview_time_zone: string | null; meeting_link: string | null; probation_started_at: Date | null; contract_at: Date | null;
   rejected_from_stage: string | null; rejected_at: Date | null; visible_reason: string | null; internal_reason: string | null; created_at: Date; token: string;
-  task_due_at: Date | null; meeting_assignee_id: string | null;
+  task_due_at: Date | null; meeting_assignee_id: string | null; staff_id: string | null;
   job_id: string; job_slug: string; job_title: string; level: HiringLevel; department_key: string; department_label: string;
 }
 
@@ -39,7 +39,7 @@ function sendsTasksOn(from: Stage, to: Stage): boolean {
 const SELECT_APP = `
   SELECT a.id::text AS id, a.name, a.email, a.whatsapp, a.country, a.has_video, a.answers, a.stage, a.stage_entered_at, a.interview_at, a.interview_time_zone,
          a.meeting_link, a.probation_started_at, a.contract_at, a.rejected_from_stage, a.rejected_at, a.visible_reason, a.internal_reason, a.created_at, a.token,
-         a.task_due_at, a.meeting_assignee_id::text AS meeting_assignee_id,
+         a.task_due_at, a.meeting_assignee_id::text AS meeting_assignee_id, a.staff_id::text AS staff_id,
          j.id::text AS job_id, j.slug AS job_slug, j.title_ar AS job_title, j.level, j.department_key, d.label_ar AS department_label
     FROM chat.teacher_application a
     JOIN chat.hiring_job j ON j.id = a.job_id
@@ -226,6 +226,8 @@ export class HiringApplicationService {
       job: { slug: a.job_slug, title: a.job_title, level: a.level, departmentKey: a.department_key, departmentLabel: a.department_label },
       stage: a.stage,
       stageLabel: HIRING_STAGE_LABEL_AR[a.stage],
+      // PD-101: the staff account made for this applicant (null until staff create it from the application's page).
+      accountStaffId: a.staff_id,
       stageEnteredAt: a.stage_entered_at.toISOString(),
       createdAt: a.created_at.toISOString(),
       interview: a.interview_at && a.interview_time_zone
