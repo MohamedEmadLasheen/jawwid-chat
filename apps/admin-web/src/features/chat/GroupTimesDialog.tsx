@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useI18n } from '@/core/i18n/I18nProvider'
+import { LOCALE_TAG, useI18n } from '@/core/i18n/I18nProvider'
 import { api } from '@/core/api/client'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
 import { QueryBoundary } from '@/shared/components/States'
@@ -43,7 +43,7 @@ interface Unit {
 }
 /** Weekday 1 = Monday … 7 (or 0) = Sunday, in the reader's language. */
 const dayName = (w: string, locale: string) =>
-  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, Number(w) || 7)))
+  new Intl.DateTimeFormat(LOCALE_TAG[locale as keyof typeof LOCALE_TAG], { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, Number(w) || 7)))
 const unitKey = (learnerId: string, subjectId: string | null) => `${learnerId}:${subjectId ?? ''}`
 const minuteOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
