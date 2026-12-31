@@ -109,6 +109,7 @@ function Notices({ n }: { n: CountStudent['notice'] }) {
     <span className="fh-hint fh-block" data-testid="student-notices">
       {n.pausedSince && <span className="fh-block">{tx(T.noticePaused, { date: n.pausedSince })}</span>}
       {n.closedSince && <span className="fh-block">{n.closedSubject ? tx(T.noticeClosed, { date: n.closedSince, subject: n.closedSubject }) : tx(T.noticeClosedNoSubject, { date: n.closedSince })}</span>}
+      {n.closedUnsureSince && <span className="fh-block" data-testid="notice-unsure">{tx(T.noticeClosedUnsure, { date: n.closedUnsureSince, subject: n.closedUnsureSubject ?? '' })}</span>}
       <span className="fh-block">{n.lastLessonOn ? tx(T.lastLesson, { date: n.lastLessonOn }) : tx(T.noLesson)}</span>
     </span>
   )

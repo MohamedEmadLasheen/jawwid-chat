@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 let fetchMock: ReturnType<typeof vi.fn>
 let saved: string[]
 
-const notice = { pausedSince: null, closedSince: null, closedSubject: null, lastLessonOn: '2027-01-12' }
+const notice = { pausedSince: null, closedSince: null, closedSubject: null, closedUnsureSince: null, closedUnsureSubject: null, lastLessonOn: '2027-01-12' }
 const student = (id: string, over: Record<string, unknown> = {}) => ({ learnerId: id, name: id, days: 20, subjects: [], notice, ...over })
 const view = (canEdit: boolean, previewing: string[] | null): StudentCountList => {
   const on = previewing ?? saved

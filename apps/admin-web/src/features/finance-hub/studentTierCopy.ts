@@ -2,8 +2,8 @@
 export const T = {
   title: { en: 'By number of students', ar: 'حسب عدد الطلاب' },
   hint: {
-    en: 'Hourly teachers only. Quran lessons of Arab students, and the lessons of any subject switched on for the teacher, are paid at the price of the tier the teacher’s student count reaches; other hours keep their own rate. Starts with {month} pay.',
-    ar: 'للمعلمين بالساعة فقط. حصص القرآن للطلاب العرب، وحصص أي مادة اتشغّلت للمعلم، تُحسب بسعر الشريحة التي يصل إليها عدد طلاب المعلم، وباقي الساعات بسعرها. يبدأ من مرتب {month}.',
+    en: 'Hourly teachers only. Quran and Arabic-foundation lessons of Arab students, and the lessons of any subject switched on for the teacher, are paid at the price of the tier the teacher’s student count reaches; other hours keep their own rate. Starts with {month} pay.',
+    ar: 'للمعلمين بالساعة فقط. حصص القرآن والتأسيس العربي للطلاب العرب، وحصص أي مادة اتشغّلت للمعلم، تُحسب بسعر الشريحة التي يصل إليها عدد طلاب المعلم، وباقي الساعات بسعرها. يبدأ من مرتب {month}.',
   },
   days: { en: 'A student counts after {n} days in the month', ar: 'الطالب يُحسب بعد {n} يوم في الشهر' },
   tierLine: { en: '{from} to {to} students: {price} an hour', ar: 'من {from} إلى {to} طالب: {price} للساعة' },
@@ -41,8 +41,8 @@ export const T = {
   // PD-93 amendment: the flexible count
   subjectsTitle: { en: 'Students by subject', ar: 'الطلاب حسب المادة' },
   subjectsHint: {
-    en: 'Quran counts by itself. Switch another subject on to count its students with the rest and pay its hours at the tier price; it stays on every month until you switch it off.',
-    ar: 'القرآن بيتحسب تلقائيًا. شغّل أي مادة تانية علشان طلابها يتحسبوا مع الباقي وساعاتها بسعر الشريحة، وتفضل شغالة كل شهر لحد ما توقفها.',
+    en: 'Quran and Arabic foundation count by themselves. Switch another subject on to count its students with the rest and pay its hours at the tier price; it stays on every month until you switch it off.',
+    ar: 'القرآن والتأسيس العربي بيتحسبوا تلقائيًا. شغّل أي مادة تانية علشان طلابها يتحسبوا مع الباقي وساعاتها بسعر الشريحة، وتفضل شغالة كل شهر لحد ما توقفها.',
   },
   subjectStudents: { en: '{n} students', ar: '{n} طالب' },
   subjectActive: { en: '{n} studying this month', ar: '{n} بيدرسوا الشهر ده' },
@@ -58,6 +58,7 @@ export const T = {
   noticePaused: { en: 'Paused or stopped since {date}', ar: 'متوقف من {date}' },
   noticeClosed: { en: 'Package ended and not renewed: group locked since {date} ({subject})', ar: 'الباقة خلصت وماتجددتش: الجروب مقفول من {date} ({subject})' },
   noticeClosedNoSubject: { en: 'Package ended and not renewed: group locked since {date}', ar: 'الباقة خلصت وماتجددتش: الجروب مقفول من {date}' },
+  noticeClosedUnsure: { en: 'Package ended in Chat since {date}, but the family may pay outside Chat: still counted, please check ({subject})', ar: 'الباقة خلصت في الشات من {date} بس الأسرة ممكن تدفع من برّه الشات: لسه متحسوب، راجعه ({subject})' },
   lastLesson: { en: 'Last lesson: {date}', ar: 'آخر حصة: {date}' },
   noLesson: { en: 'No lesson held yet', ar: 'مفيش حصة اتعملت لسه' },
   subjectDays: { en: '{name}: {n} days', ar: '{name}: {n} يوم' },

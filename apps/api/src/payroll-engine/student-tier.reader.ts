@@ -72,10 +72,10 @@ export class StudentTierReader {
     if (ids.length === 0) return out;
     const rows = await this.prisma.$queryRaw<{
       teacher_id: string; learner_id: string; name: string; is_arab: boolean | null; subject_id: string | null; course_id: string | null;
-      course_name: string | null; category: string | null; days: number[]; closed_since: string | null; paused_since: string | null;
+      course_name: string | null; category: string | null; days: number[]; closed_since: string | null; paused_since: string | null; closed_unsure_since: string | null;
     }[]>`
       select d.teacher_id::text, d.learner_id::text, l.name, m.is_arab, d.subject_id::text, d.course_id::text, c.name as course_name, c.category,
-             d.days, d.closed_since::text, d.paused_since::text
+             d.days, d.closed_since::text, d.paused_since::text, d.closed_unsure_since::text
         from chat.teacher_student_subject_days(${ids}::uuid[], ${first}::date) d
         join chat.learner l on l.id = d.learner_id
         left join chat.learner_arab_mark m on m.learner_id = l.id
@@ -88,7 +88,7 @@ export class StudentTierReader {
     for (const id of ids) {
       const mine: SubjectDays[] = rows.filter((r) => r.teacher_id === id).map((r) => ({
         learnerId: r.learner_id, name: r.name, isArab: r.is_arab, subjectId: r.subject_id, courseId: r.course_id, courseName: r.course_name,
-        category: r.category, days: r.days, closedSince: r.closed_since, pausedSince: r.paused_since,
+        category: r.category, days: r.days, closedSince: r.closed_since, pausedSince: r.paused_since, closedUnsureSince: r.closed_unsure_since,
       }));
       const adj = adjusts.filter((a) => a.teacherId === id);
       for (const a of adj) {

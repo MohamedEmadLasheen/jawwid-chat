@@ -245,7 +245,7 @@ export interface CountStudent {
   name: string
   days: number
   subjects: Array<{ courseId: string | null; courseName: string | null; counted: boolean; days: number }>
-  notice: { pausedSince: string | null; closedSince: string | null; closedSubject: string | null; lastLessonOn: string | null }
+  notice: { pausedSince: string | null; closedSince: string | null; closedSubject: string | null; closedUnsureSince: string | null; closedUnsureSubject: string | null; lastLessonOn: string | null }
 }
 export interface CountSubject { courseId: string | null; courseName: string | null; category: string | null; counted: boolean; byCategory: boolean; students: number; active: number }
 export interface NameRequestList {

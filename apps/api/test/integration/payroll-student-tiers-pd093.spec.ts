@@ -419,8 +419,8 @@ describe('E. the teacher\'s students at a glance, and the bulk choice (one Arab 
 
 
 // ---------------------------------------------------------------- PD-93 amendment: the flexible count
-const subjectRows = (teacherId: string, learnerId: string) => prisma.$queryRawUnsafe<{ subject_id: string | null; course_id: string | null; days: number[]; closed_since: string | null; paused_since: string | null }[]>(
-  `select subject_id::text, course_id::text, days, closed_since::text, paused_since::text from chat.teacher_student_subject_days(array[$1::uuid], $2::date) where learner_id = $3::uuid order by subject_id nulls first`, teacherId, FIRST, learnerId);
+const subjectRows = (teacherId: string, learnerId: string) => prisma.$queryRawUnsafe<{ subject_id: string | null; course_id: string | null; days: number[]; closed_since: string | null; paused_since: string | null; closed_unsure_since: string | null }[]>(
+  `select subject_id::text, course_id::text, days, closed_since::text, paused_since::text, closed_unsure_since::text from chat.teacher_student_subject_days(array[$1::uuid], $2::date) where learner_id = $3::uuid order by subject_id nulls first`, teacherId, FIRST, learnerId);
 const event = (learnerId: string, kind: 'closed' | 'reopened', at: string, subjectId: string | null = null) => prisma.$executeRawUnsafe(
   `insert into chat.package_event (organization_id, learner_id, family_id, subscription_id, kind, at, subject_id) values (chat.default_organization_id(), $1::uuid, $2::uuid, $3::uuid, $4, $5::timestamptz, $6::uuid)`,
   learnerId, s.familyId, randomUUID(), kind, at, subjectId);
@@ -434,10 +434,12 @@ async function addedSubject(learnerId: string, teacherId: string, courseId: stri
 
 describe('F. the flexible count (PD-93 amendment)', () => {
   let arabicCourse: string;
-  let foundationCourse: string;
+  let foundationCourse: string; // Noorani rule alone: category other, off until switched on
+  let quranFoundationCourse: string; // counts by itself
   beforeEach(async () => {
     arabicCourse = await course('Arabic', 'arabic_other');
-    foundationCourse = await course('Foundation', 'arabic_foundation');
+    foundationCourse = await course('Noorani rule alone', 'other');
+    quranFoundationCourse = await course('Quran and foundation', 'arabic_foundation');
   });
 
   it('a closed package (ended, not renewed): its days stop on the day of the event; 15 days before it keep the student that month, 14 do not', async () => {
@@ -451,6 +453,43 @@ describe('F. the flexible count (PD-93 amendment)', () => {
     expect(c.counted.map((x) => x.learnerId)).toEqual([keep]);
     expect(c.counted[0]!.notice).toMatchObject({ closedSince: '2026-12-16' });
     expect(c.notCounted.find((x) => x.learnerId === drop)).toMatchObject({ why: 'few_days', days: 14, notice: { closedSince: '2026-12-15' } });
+  });
+
+  it('a family that may pay outside Chat (Core): the package looks ended but the days are NOT dropped; notice only. Known-not-renewed families still drop', async () => {
+    const charge = (billingReason: string, refunded = 0) => prisma.$executeRawUnsafe(
+      `insert into chat.stripe_charge (charge_id, amount_minor, currency, paid_on, family_id, status, department, billing_reason, refunded_minor)
+       values ($1, 50000, 'EGP', '2026-12-01', $2::uuid, 'matched', 'operations', $3, $4)`, `ch_${randomUUID()}`, s.familyId, billingReason, refunded);
+    const clear = () => prisma.$executeRawUnsafe(`delete from chat.stripe_charge where family_id = $1::uuid`, s.familyId)
+      .then(() => prisma.$executeRawUnsafe(`delete from chat.subscription where family_id = $1::uuid`, s.familyId));
+    const l = await student(s.teacherId, 'core_payer');
+    await event(l, 'closed', '2026-12-10T12:00:00+02:00'); // 9 active days if the close is believed
+    try {
+      // no sign of outside billing: the close is believed, the days stop
+      expect((await subjectRows(s.teacherId, l))[0]).toMatchObject({ closed_since: '2026-12-10', closed_unsure_since: null });
+      expect((await subjectRows(s.teacherId, l))[0]!.days).toHaveLength(9);
+      // a matched Stripe subscription renewal of the family: the days are kept, the notice says to check
+      await charge('subscription_cycle');
+      let row = (await subjectRows(s.teacherId, l))[0]!;
+      expect(row.days).toHaveLength(31);
+      expect(row).toMatchObject({ closed_since: null, closed_unsure_since: '2026-12-10' });
+      const c = await tiers.count(ownerId, s.teacherId, MONTH);
+      expect(c.counted.map((x) => x.learnerId)).toEqual([l]);
+      expect(c.counted[0]!.notice).toMatchObject({ closedSince: null, closedUnsureSince: '2026-12-10' });
+      // a fully refunded charge is no sign
+      await clear(); await charge('subscription_cycle', 50000);
+      expect((await subjectRows(s.teacherId, l))[0]!.days).toHaveLength(9);
+      // a live subscription Core told us about is a sign; a cancelled one is not
+      await clear();
+      await prisma.$executeRawUnsafe(`insert into chat.subscription (family_id, status, core_subscription_id) values ($1::uuid, 'cancelled', $2)`, s.familyId, `core_${randomUUID()}`);
+      expect((await subjectRows(s.teacherId, l))[0]!.days).toHaveLength(9);
+      await prisma.$executeRawUnsafe(`update chat.subscription set status = 'active' where family_id = $1::uuid`, s.familyId);
+      row = (await subjectRows(s.teacherId, l))[0]!;
+      expect(row.days).toHaveLength(31);
+      expect(row.closed_unsure_since).toBe('2026-12-10');
+      // a one-off Chat payment (not a subscription charge) is no sign
+      await clear(); await charge('manual');
+      expect((await subjectRows(s.teacherId, l))[0]!.days).toHaveLength(9);
+    } finally { await clear(); }
   });
 
   it('a renewal after a gap: the days start again from the renewal; a student who renewed has no notice', async () => {
@@ -484,33 +523,35 @@ describe('F. the flexible count (PD-93 amendment)', () => {
     expect(c.subjects.map((x) => [x.courseId, x.students])).toEqual(expect.arrayContaining([[quranCourse, 1], [arabicCourse, 0]]));
   });
 
-  it('the subject button: off by default (also foundation); on counts its students and pays its hours at the tier rate; it lasts the next month; off again restores', async () => {
+  it('the subject button: off by default (Arabic, Noorani rule alone); foundation with Quran counts by itself; on counts its students and pays its hours at the tier rate; it lasts the next month; off again restores', async () => {
     const q = await student(s.teacherId, 'q_kid');
     const a = await student(s.teacherId, 'arabic_kid', { course: arabicCourse });
     const f = await student(s.teacherId, 'foundation_kid', { course: foundationCourse });
+    const qf = await student(s.teacherId, 'quran_foundation_kid', { course: quranFoundationCourse });
+    await lessonAt(s.teacherId, qf, '2026-12-11T10:00:00+02:00');
     await lessonAt(s.teacherId, q, '2026-12-12T10:00:00+02:00');
     await lessonAt(s.teacherId, a, '2026-12-13T10:00:00+02:00');
     await lessonAt(s.teacherId, f, '2026-12-14T10:00:00+02:00');
     let slip = await slipOf(ownerId, s.teacherId);
-    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(8000); // Quran only
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(16000); // Quran + Quran-and-foundation, by themselves
     expect(line(slip, 'hours')[0].amountMinor).toBe(14000); // Arabic + foundation at the teacher's own 70
     let c = await tiers.count(ownerId, s.teacherId, MONTH);
-    expect(c.count).toBe(1);
+    expect(c.count).toBe(2);
     // the preview shows the total and tier before anything is saved
     const prev = await tiers.count(ownerId, s.teacherId, MONTH, `${arabicCourse},${foundationCourse}`);
-    expect(prev).toMatchObject({ count: 3, previewing: true });
-    expect((await tiers.count(ownerId, s.teacherId, MONTH)).count).toBe(1);
+    expect(prev).toMatchObject({ count: 4, previewing: true });
+    expect((await tiers.count(ownerId, s.teacherId, MONTH)).count).toBe(2);
 
     await tiers.setCourse(ownerId, { teacherId: s.teacherId, courseId: arabicCourse, counted: true });
     c = await tiers.count(ownerId, s.teacherId, MONTH);
-    expect(c.count).toBe(2);
+    expect(c.count).toBe(3);
     expect(c.optIns).toEqual([arabicCourse]);
     slip = await slipOf(ownerId, s.teacherId);
-    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(16000); // Quran + Arabic at 80
-    expect(line(slip, 'hours')[0].amountMinor).toBe(7000); // foundation still at 70
+    expect(line(slip, 'tier_hours')[0].amountMinor).toBe(24000); // Quran + Quran-and-foundation + Arabic at 80
+    expect(line(slip, 'hours')[0].amountMinor).toBe(7000); // Noorani rule alone still at 70
     expect((await tiers.count(ownerId, s.teacherId, '2027-01')).optIns).toEqual([arabicCourse]); // lasts
     await tiers.setCourse(ownerId, { teacherId: s.teacherId, courseId: arabicCourse, counted: false });
-    expect((await tiers.count(ownerId, s.teacherId, MONTH)).count).toBe(1);
+    expect((await tiers.count(ownerId, s.teacherId, MONTH)).count).toBe(2);
     expect(line(await slipOf(ownerId, s.teacherId), 'hours')[0].amountMinor).toBe(14000);
   });
 

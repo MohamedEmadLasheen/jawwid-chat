@@ -23,8 +23,8 @@ export function parseTeacherScope(v: unknown): TeacherScope | null {
   throw invalid('studentScope must be arab, non_arab or both');
 }
 
-/** The course types that count BY THEMSELVES (owner, 2026-12-31): Quran only. Foundation and Noorani rule alone, Arabic and the others are switched on per teacher. */
-export const TIER_CATEGORIES: readonly string[] = ['quran'];
+/** The course types that count BY THEMSELVES, as before this amendment: Quran and Arabic foundation (nothing that counts today stops counting). Every other category is switched on per teacher. */
+export const TIER_CATEGORIES: readonly string[] = ['quran', 'arabic_foundation'];
 
 export interface Tier { from: number; rateMinor: number }
 export interface TierSettings { minDays: number; startMonth: string; tiers: Tier[] }
@@ -134,10 +134,12 @@ export interface SubjectDays {
   closedSince: string | null;
   /** The day the student's pause or stop began, when it overlaps the month. */
   pausedSince: string | null;
+  /** A closed package of a family that may pay outside Chat (Core): the days were NOT dropped; this is a notice only, staff decide. */
+  closedUnsureSince?: string | null;
 }
 export interface CountAdjust { learnerId: string; action: 'add' | 'remove'; reason: string }
 export interface SubjectLine { courseId: string | null; courseName: string | null; counted: boolean; days: number }
-export interface StudentNotice { pausedSince: string | null; closedSince: string | null; closedSubject: string | null; lastLessonOn: string | null }
+export interface StudentNotice { pausedSince: string | null; closedSince: string | null; closedSubject: string | null; closedUnsureSince: string | null; closedUnsureSubject: string | null; lastLessonOn: string | null }
 export interface CountedStudent { learnerId: string; name: string; days: number; added: boolean; reason: string | null; subjects: SubjectLine[]; notice: StudentNotice }
 export interface NotCountedStudent { learnerId: string; name: string; days: number; why: NotCountedWhy; reason: string | null; subjects: SubjectLine[]; notice: StudentNotice }
 /** How many students the teacher has in one subject, and whether the subject counts (by itself, or switched on). */
@@ -151,7 +153,11 @@ export interface StudentCount {
 const noticeOf = (rows: readonly SubjectDays[], lastLessonOn: string | null): StudentNotice => {
   const closed = rows.filter((r) => r.closedSince !== null).sort((a, b) => (a.closedSince! < b.closedSince! ? -1 : 1))[0];
   const paused = rows.map((r) => r.pausedSince).filter((d): d is string => d !== null).sort()[0] ?? null;
-  return { pausedSince: paused, closedSince: closed?.closedSince ?? null, closedSubject: closed?.courseName ?? null, lastLessonOn };
+  const unsure = rows.filter((r) => r.closedUnsureSince).sort((a, b) => (a.closedUnsureSince! < b.closedUnsureSince! ? -1 : 1))[0];
+  return {
+    pausedSince: paused, closedSince: closed?.closedSince ?? null, closedSubject: closed?.courseName ?? null,
+    closedUnsureSince: unsure?.closedUnsureSince ?? null, closedUnsureSubject: unsure?.courseName ?? null, lastLessonOn,
+  };
 };
 
 /**

@@ -1,7 +1,7 @@
 -- PD-93 amendment (owner, 2026-12-31): a flexible student count for the teachers' 80/90/100 tiers.
 --
 --   * chat.payroll_teacher_course: the subjects (courses) a teacher's tier count takes in besides the ones that count by themselves
---     (category 'quran'). One row = "count this subject's students with the rest, and pay its hours at the tier rate". It lasts every month
+--     (category 'quran' or 'arabic_foundation'). One row = "count this subject's students with the rest, and pay its hours at the tier rate". It lasts every month
 --     until a person removes it. Server-only; every change is also written to chat.payroll_event.
 --   * chat.teacher_student_subject_days(teachers, month): the same days as chat.teacher_student_days, but one row per teacher, student and
 --     SUBJECT (the primary subject, or an added one), with the day numbers the subject was active and two facts for the notices:
@@ -14,6 +14,7 @@
 --     closed_since / paused_since: the day a closed package / a pause or stop began, only while it is still in force at the month's end (or
 --     today, for the current month): a student who has renewed or returned has no notice.
 --   The old chat.teacher_student_days is left as it is.
+--   closed_unsure_since: the same, for a closed package of a family that may pay outside Chat; its days are NOT dropped (notice only).
 -- Rollback: db/rollback/20261231170000_chat_payroll_flexible_student_count.down.sql.
 
 set local lock_timeout = '5s';
@@ -32,7 +33,7 @@ comment on table chat.payroll_teacher_course is
   'PD-93 amendment: a subject whose students this teacher''s tier count takes in (and whose hours are paid at the tier rate), every month, until removed. Server-only.';
 
 create or replace function chat.teacher_student_subject_days(p_teachers uuid[], p_first date)
-returns table (teacher_id uuid, learner_id uuid, subject_id uuid, course_id uuid, days integer[], closed_since date, paused_since date)
+returns table (teacher_id uuid, learner_id uuid, subject_id uuid, course_id uuid, days integer[], closed_since date, paused_since date, closed_unsure_since date)
 language sql stable
 set search_path = chat, pg_temp
 as $$
@@ -85,8 +86,18 @@ as $$
       from chat.package_event e cross join z
      where e.kind in ('closed', 'reopened')
   ),
+  -- unsure: the family shows signs of paying OUTSIDE Chat (Core's recurring billing: a live subscription Core told us about, or a matched
+  -- Stripe subscription charge from 45 days before the close on). Chat's balance cannot see such a renewal, so "package ended" does not
+  -- prove the student left: the days are kept and only a notice is shown (closed_unsure_since), staff decide.
   closed as (
-    select learner_id, subject_id, d as c_from, coalesce(nd, 'infinity'::date) as c_to from ev where kind = 'closed'
+    select e.learner_id, e.subject_id, e.d as c_from, coalesce(e.nd, 'infinity'::date) as c_to,
+           (exists (select 1 from chat.subscription sb
+                     where sb.family_id = ln.family_id and sb.core_subscription_id is not null
+                       and sb.status in ('trialing', 'active', 'past_due', 'grace', 'unknown'))
+            or exists (select 1 from chat.stripe_charge sc
+                        where sc.family_id = ln.family_id and sc.status = 'matched' and sc.billing_reason like 'subscription\_%'
+                          and sc.refunded_minor < sc.amount_minor and sc.paid_on >= e.d - 45)) as unsure
+      from ev e join chat.learner ln on ln.id = e.learner_id where e.kind = 'closed'
   ),
   mine as (
     select sg.*, m.d1, m.d2 from segs sg cross join m
@@ -98,13 +109,14 @@ as $$
       cross join lateral generate_series(greatest(mi.d1, mi.d_from), least(mi.d2, mi.d_to), interval '1 day') g
      where not exists (select 1 from pauses p where p.learner_id = mi.learner_id and g::date >= p.d_from and g::date < p.d_to)
        and not exists (select 1 from closed c where c.learner_id = mi.learner_id and c.subject_id is not distinct from mi.subject_id
-                          and g::date >= c.c_from and g::date < c.c_to)
+                          and g::date >= c.c_from and g::date < c.c_to and not c.unsure)
   )
   select mi.teacher_id, mi.learner_id, mi.subject_id, mi.course_id,
          coalesce((select array_agg(distinct a.dn order by a.dn) from active a
                     where a.teacher_id = mi.teacher_id and a.learner_id = mi.learner_id and a.subject_id is not distinct from mi.subject_id), '{}'::integer[]),
-         (select max(c.c_from) from closed c where c.learner_id = mi.learner_id and c.subject_id is not distinct from mi.subject_id and c.c_from <= mi.d2 and c.c_to > least(mi.d2, (now() at time zone (select tz from z))::date)),
-         (select max(p.d_from) from pauses p where p.learner_id = mi.learner_id and p.d_from <= mi.d2 and p.d_to > least(mi.d2, (now() at time zone (select tz from z))::date))
+         (select max(c.c_from) from closed c where not c.unsure and c.learner_id = mi.learner_id and c.subject_id is not distinct from mi.subject_id and c.c_from <= mi.d2 and c.c_to > least(mi.d2, (now() at time zone (select tz from z))::date)),
+         (select max(p.d_from) from pauses p where p.learner_id = mi.learner_id and p.d_from <= mi.d2 and p.d_to > least(mi.d2, (now() at time zone (select tz from z))::date)),
+         (select max(c.c_from) from closed c where c.unsure and c.learner_id = mi.learner_id and c.subject_id is not distinct from mi.subject_id and c.c_from <= mi.d2 and c.c_to > least(mi.d2, (now() at time zone (select tz from z))::date))
     from (select distinct on (teacher_id, learner_id, subject_id) * from mine order by teacher_id, learner_id, subject_id, d_from) mi
 $$;
 revoke all on function chat.teacher_student_subject_days(uuid[], date) from public, anon, authenticated, chat_app;

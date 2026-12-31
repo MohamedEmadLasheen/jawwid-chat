@@ -54,16 +54,30 @@ describe('PD-93 who counts', () => {
     expect(countStudents('arab', [st('a', 10)], [], 10).count).toBe(1);
     expect(countStudents('arab', [st('a', 19)], [], 20).count).toBe(0);
   });
-  it('only Quran counts by itself; foundation, Noorani rule, Arabic and the others do not until a person switches them on', () => {
+  it('Quran and Arabic foundation count by themselves (as before); Arabic, Noorani rule or foundation taken alone (category other) and the rest do not until a person switches them on', () => {
     const rows = [
-      st('q', 20), st('f', 20, { category: 'arabic_foundation', courseId: 'c-f', courseName: 'Foundation' }), st('o', 20, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' }),
-      st('x', 20, { category: 'other', courseId: 'c-x' }), st('n', 20, { category: null, courseId: null }),
+      st('q', 20), st('f', 20, { category: 'arabic_foundation', courseId: 'c-f', courseName: 'Quran and foundation' }), st('o', 20, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' }),
+      st('x', 20, { category: 'other', courseId: 'c-x', courseName: 'Noorani rule' }), st('n', 20, { category: null, courseId: null }),
     ];
     const off = count(rows);
-    expect(off.counted.map((c) => c.learnerId)).toEqual(['q']);
-    expect(off.notCounted.map((c) => c.why)).toEqual(['other_course', 'other_course', 'other_course', 'other_course']);
-    const on = count(rows, [], 'arab', ['c-f', 'c-o']);
-    expect(on.counted.map((c) => c.learnerId)).toEqual(['f', 'o', 'q']);
+    expect(off.counted.map((c) => c.learnerId)).toEqual(['f', 'q']);
+    expect(off.notCounted.map((c) => c.why)).toEqual(['other_course', 'other_course', 'other_course']);
+    const on = count(rows, [], 'arab', ['c-o', 'c-x']);
+    expect(on.counted.map((c) => c.learnerId)).toEqual(['f', 'o', 'q', 'x']);
+  });
+  it('each course of the list, by the category staff gave it: Quran, Quran and foundation, Quran and Noorani rule, Quran and Arabic count by themselves only with a Quran/foundation category; Arabic, foundation alone, Noorani rule alone (other) need the button', () => {
+    const by = (category: string | null) => count([st('s', 20, { category, courseId: 'c', courseName: 'c' })]).count;
+    expect(by('quran')).toBe(1);
+    expect(by('arabic_foundation')).toBe(1); // e.g. "Quran and foundation" if staff gave it this category
+    expect(by('arabic_other')).toBe(0); // "Arabic", "Quran and Arabic" if so categorised
+    expect(by('other')).toBe(0); // "Foundation alone", "Noorani rule alone" today
+    expect(by(null)).toBe(0);
+  });
+  it('a closed package of a family that may pay outside Chat: the days are kept (14 days still count), the notice says to check; the sure close still drops', () => {
+    const unsure = count([st('u', 31, { closedUnsureSince: '2027-01-10' })]);
+    expect(unsure.count).toBe(1);
+    expect(unsure.counted[0]!.notice).toMatchObject({ closedSince: null, closedUnsureSince: '2027-01-10', closedUnsureSubject: 'Quran' });
+    expect(count([st('s', 9, { closedSince: '2027-01-10' })]).count).toBe(0);
   });
   it('the breakdown lists each subject with its students, whether it counts and whether it counts by itself', () => {
     const rows = [st('a', 20), st('b', 20), st('c', 20, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' }), st('d', 5, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' })];
@@ -146,8 +160,9 @@ describe('PD-93 who counts', () => {
   it('isTierLesson: the lesson\'s own subject counts (Quran by itself, another when switched on), or the student was added by hand; the scope still decides', () => {
     const none = new Set<string>();
     expect(isTierLesson('arab', null, 'quran', 'c-quran', none, false)).toBe(true);
-    expect(isTierLesson('arab', true, 'arabic_foundation', 'c-f', none, false)).toBe(false);
-    expect(isTierLesson('arab', true, 'arabic_foundation', 'c-f', new Set(['c-f']), false)).toBe(true);
+    expect(isTierLesson('arab', true, 'arabic_foundation', 'c-f', none, false)).toBe(true); // foundation counts by itself, as before
+    expect(isTierLesson('arab', true, 'other', 'c-x', none, false)).toBe(false);
+    expect(isTierLesson('arab', true, 'other', 'c-x', new Set(['c-x']), false)).toBe(true);
     expect(isTierLesson('arab', true, 'arabic_other', 'c-o', none, true)).toBe(true);
     expect(isTierLesson('arab', true, null, null, none, false)).toBe(false);
     expect(isTierLesson('both', null, 'quran', 'c-quran', none, false)).toBe(false);
