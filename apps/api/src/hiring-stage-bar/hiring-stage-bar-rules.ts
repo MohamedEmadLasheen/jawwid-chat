@@ -168,6 +168,8 @@ export const NOTHING: StageBarAnswer = { bar: null, celebration: null };
  */
 export const CELEBRATION_SINCE = new Date('2026-12-31T00:00:00Z');
 export const CELEBRATION_WINDOW_DAYS = 14;
+/** The database's clock may run a little ahead of the API's; a contract "in the future" by less than this is still just done. */
+export const CLOCK_SKEW_MS = 5 * 60_000;
 
 export function decide(settings: StageBarSettings, audience: Audience, facts: StageFacts, now: Date): StageBarAnswer {
   const s = settings[audience];
@@ -179,7 +181,7 @@ export function decide(settings: StageBarSettings, audience: Audience, facts: St
   }
   if (stage === 'contract' && s.celebration.enabled && !facts.celebrationSeen && facts.contractAt) {
     const age = now.getTime() - facts.contractAt.getTime();
-    if (facts.contractAt >= CELEBRATION_SINCE && age >= 0 && age <= CELEBRATION_WINDOW_DAYS * 86_400_000) {
+    if (facts.contractAt >= CELEBRATION_SINCE && age >= -CLOCK_SKEW_MS && age <= CELEBRATION_WINDOW_DAYS * 86_400_000) {
       return { bar: null, celebration: { titleAr: s.celebration.titleAr, titleEn: s.celebration.titleEn } };
     }
   }

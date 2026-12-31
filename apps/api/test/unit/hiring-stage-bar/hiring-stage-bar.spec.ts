@@ -42,6 +42,9 @@ describe('decide: what a teacher sees at each stage', () => {
     const old = new Date(NOW.getTime() - 15 * DAY);
     expect(decide(s, 'teacher', facts('contract', { contractAt: old }), NOW).celebration).toBeNull();
     expect(decide(s, 'teacher', facts('contract', { contractAt: null }), NOW).celebration).toBeNull();
+    // a contract an hour in the future is nonsense, not a celebration; a few seconds of clock skew between database and API is fine
+    expect(decide(s, 'teacher', facts('contract', { contractAt: new Date(NOW.getTime() + 3_600_000) }), NOW).celebration).toBeNull();
+    expect(decide(s, 'teacher', facts('contract', { contractAt: new Date(NOW.getTime() + 2_000) }), NOW).celebration).not.toBeNull();
   });
 });
 
