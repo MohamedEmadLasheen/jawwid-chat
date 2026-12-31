@@ -208,9 +208,26 @@ describe('PD-97 adding a subject', () => {
   it('case A: another teacher -> its own chat with that teacher, the family and the supervisor', async () => {
     const s = await student();
     const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
+    await g.prisma.learnerEnrollment.upsert({
+      where: { learnerId: s.child.id }, update: { courseId: courseA },
+      create: { learnerId: s.child.id, organizationId: orgId, courseId: courseA, updatedBy: m.superAdmin.id },
+    });
+    const listed = async (who: string) =>
+      ((await http(who, 'GET', '/conversations')).json.conversations as any[]).filter((c) => c.learnerId === s.child.id && c.type === 'student_group');
+    // One subject: the chat carries no subject (as today).
+    expect((await listed(s.parent.subject)).map((c) => c.subject)).toEqual([undefined]);
     const r = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id });
     expect(r.status).toBe(201);
     const row = (r.json as any[]).find((x) => !x.isPrimary);
+    // The chat list names the subject of EVERY chat of a student with added subjects, the primary subject's too.
+    for (const who of [s.parent.subject, s.supervisor.subject]) {
+      const byId = new Map((await listed(who)).map((c) => [c.id, c.subject]));
+      expect(byId.get(s.groupId)).toEqual({ id: null, name: 'QA Quran' });
+      expect(byId.get(row.conversationId)).toEqual({ id: row.id, name: 'QA Arabic' });
+    }
+    expect(new Map((await listed(s.teacher.subject)).map((c) => [c.id, c.subject])).get(s.groupId)).toEqual({ id: null, name: 'QA Quran' });
+    expect(new Map((await listed(other.subject)).map((c) => [c.id, c.subject])).get(row.conversationId)).toEqual({ id: row.id, name: 'QA Arabic' });
+    expect((await http(s.parent.subject, 'GET', `/conversations/${s.groupId}`)).json.subject).toEqual({ id: null, name: 'QA Quran' });
     expect(row).toMatchObject({ isPrimary: false, teacher: { id: other.id }, course: { id: courseB } });
     expect(row.conversationId).toBeTruthy();
     expect(row.conversationId).not.toBe(s.groupId);
@@ -237,33 +254,6 @@ describe('PD-97 adding a subject', () => {
     expect(await g.prisma.conversation.count({ where: { learnerId: s.child.id, type: 'student_group', archivedAt: null } })).toBe(1);
     // The same subject twice is refused.
     expect((await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id })).status).toBe(409);
-  });
-
-  it('the chat list names the subject of EVERY chat of a student with added subjects, the primary subject\'s too; one subject: no name', async () => {
-    const s = await student();
-    const other = m.teachers.find((t) => t.id !== s.teacher.id)!;
-    await g.prisma.learnerEnrollment.upsert({
-      where: { learnerId: s.child.id }, update: { courseId: courseA },
-      create: { learnerId: s.child.id, organizationId: orgId, courseId: courseA, updatedBy: m.superAdmin.id },
-    });
-    const listed = async (who: string) =>
-      ((await http(who, 'GET', '/conversations')).json.conversations as any[]).filter((c) => c.learnerId === s.child.id && c.type === 'student_group');
-    // One subject: the chat carries no subject (as today).
-    expect((await listed(s.parent.subject)).map((c) => c.subject)).toEqual([undefined]);
-    const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: other.id });
-    const sub = (added.json as any[]).find((x) => !x.isPrimary);
-    for (const who of [s.parent.subject, s.teacher.subject, other.subject, s.supervisor.subject]) {
-      const rows = await listed(who);
-      const byId = new Map(rows.map((c) => [c.id, c.subject]));
-      if (who === s.parent.subject || who === s.supervisor.subject) {
-        expect(byId.get(s.groupId)).toEqual({ id: null, name: 'QA Quran' });
-        expect(byId.get(sub.conversationId)).toEqual({ id: sub.id, name: 'QA Arabic' });
-      }
-      if (who === s.teacher.subject) expect(byId.get(s.groupId)).toEqual({ id: null, name: 'QA Quran' });
-      if (who === other.subject) expect(byId.get(sub.conversationId)).toEqual({ id: sub.id, name: 'QA Arabic' });
-    }
-    // The chat's own detail carries it too.
-    expect((await http(s.parent.subject, 'GET', `/conversations/${s.groupId}`)).json.subject).toEqual({ id: null, name: 'QA Quran' });
   });
 
   it('permissions are those of adding a package: a teacher and a parent are refused', async () => {
@@ -359,6 +349,11 @@ describe('PD-97 a chat that holds two subjects closes only when both are closed 
     expect(rows.find((x) => x.isPrimary).package.state).toBe('closed');
     expect(rows.find((x) => x.id === sub.id).package.state).toBe('open');
     expect(await closure(s.parent.subject, s.groupId)).toBeNull();
+    // The card posted for the finished subject says the chat stays open (it never says "read only").
+    const cards = await g.prisma.message.findMany({ where: { conversationId: s.groupId, body: { contains: '🔒' } }, select: { body: true } });
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.body).toContain('تبقى المحادثة مفتوحة');
+    expect(cards[0]!.body).not.toContain('للقراءة فقط');
   });
 });
 

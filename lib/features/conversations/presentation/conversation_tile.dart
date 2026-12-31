@@ -130,6 +130,7 @@ class ConversationTile extends StatelessWidget {
                         Row(
                           children: [
                             Flexible(
+                              flex: 3,
                               child: ContentText(
                                 conversation.displayTitle(l10n.supervisionChatTitle, trialGroupLabel: l10n.trialGroupTitle),
                                 maxLines: 1,
@@ -145,6 +146,7 @@ class ConversationTile extends StatelessWidget {
                             if (conversation.subjectName != null && !conversation.title.contains(conversation.subjectName!)) ...[
                               const SizedBox(width: Spacing.spacing2),
                               Flexible(
+                                flex: 2,
                                 child: ContentText(
                                   conversation.subjectName!,
                                   key: ValueKey('conversation-subject-${conversation.id}'),

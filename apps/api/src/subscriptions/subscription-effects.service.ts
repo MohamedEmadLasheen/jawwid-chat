@@ -260,7 +260,10 @@ export class SubscriptionEffects {
         ? added.conversationId ? await tx.conversation.findMany({ where: { id: added.conversationId, archivedAt: null } }) : []
         : await this.groupsOf(tx, learner.id);
       for (const group of groups) {
-        await this.lessons.postCardInto(tx, group, null, null, kind, subject, lang);
+        // PD-97 case B: a closed subject whose chat still holds an open subject does NOT lock the chat; the card must not say it does.
+        const chatStaysOpen =
+          ev.kind === 'closed' && (await tx.$queryRaw<Array<{ closed: boolean }>>`SELECT chat.conversation_package_closed(${group.id}::uuid) AS closed`)[0]?.closed === false;
+        await this.lessons.postCardInto(tx, group, null, null, kind, chatStaysOpen ? { ...subject, chatStaysOpen: true } : subject, lang);
       }
       // Group package lock (owner, 2026-12-20): the parent and the teacher are told when the group locks, once per closing
       // (the event row is the memory). Nothing is pushed for a reopening: the group simply works again.
