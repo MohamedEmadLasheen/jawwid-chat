@@ -207,25 +207,25 @@ class _Tone {
     return switch (stage) {
       HiringBarStage.training => dark
           ? const _Tone(
-              background: Color(0xFF1B2D42),
-              foreground: Color(0xFFCFE3F8),
-              accent: Color(0xFF7DB4EA),
+              background: HiringBarPalette.trainingDarkBackground,
+              foreground: HiringBarPalette.trainingDarkForeground,
+              accent: HiringBarPalette.trainingDarkAccent,
             )
           : const _Tone(
-              background: Color(0xFFE6F0FA),
-              foreground: Color(0xFF1F4B73),
-              accent: Color(0xFF3F84C6),
+              background: HiringBarPalette.trainingLightBackground,
+              foreground: HiringBarPalette.trainingLightForeground,
+              accent: HiringBarPalette.trainingLightAccent,
             ),
       HiringBarStage.probation => dark
           ? const _Tone(
-              background: Color(0xFF3A3118),
-              foreground: Color(0xFFF3E2A6),
-              accent: Color(0xFFE2B93B),
+              background: HiringBarPalette.probationDarkBackground,
+              foreground: HiringBarPalette.probationDarkForeground,
+              accent: HiringBarPalette.probationDarkAccent,
             )
           : const _Tone(
-              background: Color(0xFFFBF1D3),
-              foreground: Color(0xFF6A4D00),
-              accent: Color(0xFFC79A12),
+              background: HiringBarPalette.probationLightBackground,
+              foreground: HiringBarPalette.probationLightForeground,
+              accent: HiringBarPalette.probationLightAccent,
             ),
     };
   }

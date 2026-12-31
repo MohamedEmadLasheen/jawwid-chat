@@ -1,3 +1,4 @@
+import { HiringLinkService } from '../../../src/teacher-file/hiring-link/hiring-link.service';
 import { HiringStageBarService } from '../../../src/hiring-stage-bar/hiring-stage-bar.service';
 import {
   CELEBRATION_SINCE,
@@ -134,7 +135,7 @@ function build(actor: { kind: ActorKind; staffRole?: StaffRole; isActive?: boole
   };
   const identity = { resolveActor: jest.fn(async () => (actor ? { actorId: 't-1', isActive: true, ...actor } : null)) };
   const audit = { audit: jest.fn(async () => undefined) };
-  return { svc: new HiringStageBarService(prisma as never, identity as never, audit as never), config, audit, rows, prisma };
+  return { svc: new HiringStageBarService(prisma as never, identity as never, audit as never, new HiringLinkService(prisma as never)), config, audit, rows, prisma };
 }
 const teacher = { kind: ActorKind.TEACHER };
 const superAdmin = { kind: ActorKind.STAFF, staffRole: StaffRole.SUPER_ADMIN };

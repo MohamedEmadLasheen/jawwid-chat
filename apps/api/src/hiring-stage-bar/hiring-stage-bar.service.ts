@@ -4,6 +4,7 @@ import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE, IDENTITY_SERVICE } from '../platform/tokens';
 import type { AuditService } from '../platform/audit.service';
 import type { IdentityService } from '../platform/identity.service';
+import { HiringLinkService } from '../teacher-file/hiring-link/hiring-link.service';
 import { ActorKind, StaffRole } from '../communication/contracts/vocab';
 import { Invalid, NOTHING, decide, defaultSettings, parseSettings, readStored, type StageBarAnswer, type StageBarSettings } from './hiring-stage-bar-rules';
 
@@ -24,6 +25,7 @@ export class HiringStageBarService {
     private readonly prisma: PrismaService,
     @Inject(IDENTITY_SERVICE) private readonly identity: IdentityService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    private readonly link: HiringLinkService,
   ) {}
 
   private async requireSuperAdmin(actorId: string): Promise<string> {
@@ -77,8 +79,8 @@ export class HiringStageBarService {
   }
 
   /**
-   * What the app of the signed-in caller shows: a teacher through `teacher_application.teacher_id`, an employee through
-   * `teacher_application.staff_id` (PD-101: set when the account is made for an applicant of the hiring form). Someone with no
+   * What the app of the signed-in caller shows: a teacher through the link of the account to their application, an employee through
+   * the link made when the account was created for an applicant of the hiring form (PD-101). Someone with no
    * linked application (every teacher or employee who was already working here, or an account made without choosing an application)
    * gets nothing. Never an id from the request: only the verified caller's own application.
    */
@@ -87,19 +89,7 @@ export class HiringStageBarService {
     if (!actor || !actor.isActive || (actor.kind !== ActorKind.TEACHER && actor.kind !== ActorKind.STAFF)) return NOTHING;
     const teacher = actor.kind === ActorKind.TEACHER;
     const settings = await this.read();
-    const [app] = teacher
-      ? await this.prisma.$queryRaw<Array<{ stage: string; contract_at: Date | null }>>`
-          SELECT stage, COALESCE(contract_at, stage_entered_at) AS contract_at
-            FROM chat.teacher_application
-           WHERE teacher_id = ${actor.actorId}::uuid AND circle = 'teacher'
-           ORDER BY created_at DESC, id DESC
-           LIMIT 1`
-      : await this.prisma.$queryRaw<Array<{ stage: string; contract_at: Date | null }>>`
-          SELECT stage, COALESCE(contract_at, stage_entered_at) AS contract_at
-            FROM chat.teacher_application
-           WHERE staff_id = ${actor.actorId}::uuid AND circle = 'hiring'
-           ORDER BY created_at DESC, id DESC
-           LIMIT 1`;
+    const app = await this.link.stageOf(teacher ? 'teacher' : 'employee', actor.actorId);
     if (!app) return NOTHING;
     const seen = app.stage === 'contract' ? await this.prisma.config.findUnique({ where: { key: seenKey(actor.actorId) } }) : null;
     return decide(settings, teacher ? 'teacher' : 'employee', { stage: app.stage, contractAt: app.contract_at, celebrationSeen: seen !== null }, now);

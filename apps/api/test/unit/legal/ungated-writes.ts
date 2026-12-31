@@ -179,6 +179,7 @@ export const UNGATED_WRITES: Readonly<Record<string, string>> = {
   'POST /teacher-files/:teacherId/deletion-request/erase': 'staff administration: the super admin deletes (anonymises) a teacher account; not content families see',
   'POST /me/billing/checkout': 'a parent’s own payment or receipt; only staff read it',
   'POST /me/billing/receipts': 'a parent’s own payment or receipt; only staff read it',
+  'POST /hiring-stage/me/celebration-seen': 'the caller’s own read state for the contract celebration (PD-101); no content',
   'POST /me/feedback/:id/reply-seen': 'the parent’s own read state for a staff reply (PD-32); no content',
   'DELETE /me/blocks/:id': 'unblocking removes the caller’s own block; removing is never gated',
   'POST /me/labels': 'chat labels are private to the staff member who made them',

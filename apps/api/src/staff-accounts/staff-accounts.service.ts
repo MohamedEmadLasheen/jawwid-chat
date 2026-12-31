@@ -1,3 +1,4 @@
+import { HiringLinkService } from '../teacher-file/hiring-link/hiring-link.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -168,6 +169,7 @@ export class StaffAccountsService {
     private readonly resets: PasswordResetService,
     @Inject(FIRST_LOGIN_MAILER) private readonly mailer: MailSender,
     private readonly deletion: AccountDeletionService,
+    private readonly hiringLink: HiringLinkService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -327,9 +329,7 @@ export class StaffAccountsService {
     // an e-mail that already signs in is refused below, and the person making the account sees it.
     const applicationId = body.applicationId === undefined || body.applicationId === null ? null : uuid('applicationId', body.applicationId);
     if (applicationId) {
-      const [app] = await this.prisma.$queryRaw<Array<{ name: string; email: string; stage: string; staff_id: string | null }>>`
-        SELECT name, email, stage, staff_id::text AS staff_id FROM chat.teacher_application
-         WHERE id = ${applicationId}::uuid AND organization_id = ${org}::uuid AND circle = 'hiring'`;
+      const app = await this.hiringLink.applicationForAccount(applicationId, org);
       if (!app) throw invalid('applicationId: no such hiring application');
       if (app.staff_id) throw new CommError(CommErrorCode.STAFF_ACCOUNT_CONFLICT, 'applicationId: this application already has an account', 409);
       if (!HIRING_ACCOUNT_STAGES.includes(stageAfterMove ?? app.stage)) throw invalid('applicationId: an account is made once the applicant is in training, on probation or has a contract');
@@ -368,9 +368,7 @@ export class StaffAccountsService {
     }
     const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { accountId: true } });
     if (applicationId) {
-      const linked = await tx.$executeRaw`
-        UPDATE chat.teacher_application SET staff_id = ${staffId}::uuid
-         WHERE id = ${applicationId}::uuid AND circle = 'hiring' AND staff_id IS NULL AND stage = ANY(${HIRING_ACCOUNT_STAGES}::text[])`;
+      const linked = await this.hiringLink.linkAccount(tx, applicationId, staffId, HIRING_ACCOUNT_STAGES);
       if (linked !== 1) throw new CommError(CommErrorCode.STAFF_ACCOUNT_CONFLICT, 'applicationId: the application changed or already has an account', 409);
     }
     await writeOccasionDates(tx, { organizationId: org, kind: 'staff', id: staffId, actorId: actor.actorId, dates, reason: 'dates entered when the account was created' });

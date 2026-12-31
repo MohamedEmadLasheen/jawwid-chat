@@ -9,3 +9,25 @@ alter table chat.teacher_application add column if not exists staff_id uuid;
 create unique index if not exists teacher_application_staff_uq on chat.teacher_application (staff_id) where staff_id is not null;
 alter table chat.teacher_application drop constraint if exists teacher_application_staff_circle;
 alter table chat.teacher_application add constraint teacher_application_staff_circle check (staff_id is null or circle = 'hiring');
+
+-- Account purge (PD-73): staff_id is history of the application and has no foreign key on purpose, so the purge function lists it as
+-- deliberately ignored (the account purge guard fails on any uuid column that is neither followed nor ignored). Idempotent.
+create or replace function pg_temp.patch_fn(p_sig regprocedure, p_from text, p_to text)
+returns void
+language plpgsql
+as $$
+declare
+  v_def text := pg_get_functiondef(p_sig);
+begin
+  if position('(''teacher_application'', ''staff_id'')' in v_def) > 0 then
+    return;
+  end if;
+  if position(p_from in v_def) = 0 then
+    raise exception 'PD-101: expected text not found in %: %', p_sig, p_from;
+  end if;
+  execute replace(v_def, p_from, p_to);
+end;
+$$;
+select pg_temp.patch_fn('chat._purge_polymorphic_ignored()'::regprocedure,
+  '(''learner_access'', ''overdue_instalment_id''),',
+  '(''learner_access'', ''overdue_instalment_id''), (''teacher_application'', ''staff_id''),');
