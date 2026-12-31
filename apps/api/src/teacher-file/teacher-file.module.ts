@@ -20,6 +20,7 @@ import { TeacherRecordsController } from './teacher-records.controller';
 import { TeacherRecordsService } from './teacher-records.service';
 import { TeacherFollowupController } from './teacher-followup.controller';
 import { TeacherFollowupService } from './teacher-followup.service';
+import { StaffAccountsModule } from '../staff-accounts/staff-accounts.module';
 import { AccountDeletionModule } from '../account-deletion/account-deletion.module';
 import { LessonGroupRateController } from './lesson-group-rate.controller';
 import { LessonGroupRateService } from './lesson-group-rate.service';
@@ -52,7 +53,7 @@ import { HiringApplicationService } from './applications/hiring-application.serv
   // (PD-26). Nothing under LessonModule or SupervisionModule imports this
   // module, so no cycle.
   // AccountDeletionModule (PD-56 O-3): the Teacher File's "Close and delete account".
-  imports: [CommunicationModule, SupervisionModule, LessonModule, AuthModule, AccountDeletionModule],
+  imports: [CommunicationModule, SupervisionModule, LessonModule, AuthModule, AccountDeletionModule, StaffAccountsModule],
   controllers: [TeacherFileController, TeacherSupervisionController, ParentFeedbackController, TeacherEvaluationController, TeacherOnboardingController, TeacherRecordsController, TeacherDeletionRequestController, TeacherFollowupController, TeacherApplicationController, TeacherApplicationPublicController, HiringApplicationController, LessonGroupRateController],
   providers: [
     LessonGroupRateService,
