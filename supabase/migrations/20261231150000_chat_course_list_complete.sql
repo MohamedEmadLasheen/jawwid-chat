@@ -11,7 +11,7 @@
 
 create table if not exists chat.course_list_change (
   id          bigserial primary key,
-  course_id   uuid not null,
+  course_id   uuid not null references chat.course (id) on delete cascade,
   action      text not null check (action in ('created', 'retired', 'renamed')),
   old_name    text,
   created_at  timestamptz not null default now()

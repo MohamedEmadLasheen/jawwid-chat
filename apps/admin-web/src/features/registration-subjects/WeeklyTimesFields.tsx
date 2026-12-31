@@ -8,19 +8,21 @@ import './subjects-editor.css'
 export type TimeRow = { weekday: string; time: string }
 export const emptyTimeRow = (): TimeRow => ({ weekday: '', time: '' })
 const filled = (v: string) => v.trim() !== ''
+/** HH:MM on a 5-minute step, as the server wants (a lesson starts at :00, :05, :10 ...). */
+const validTime = (v: string) => /^([01]\d|2[0-3]):[0-5][05]$/.test(v)
 
 /** Rows with a day or an hour typed; a row with only one of them is wrong. A subject needs at least one complete row. */
 export function timesProblems(rows: TimeRow[]): { missing: boolean; bad: number[] } {
   const bad: number[] = []
   rows.forEach((x, j) => {
-    if (!filled(x.weekday) || !/^\d{2}:\d{2}$/.test(x.time)) bad.push(j)
+    if (!filled(x.weekday) || !validTime(x.time)) bad.push(j)
   })
   const typed = rows.filter((x) => filled(x.weekday) || filled(x.time))
   return { missing: typed.length === 0, bad: bad.filter((j) => filled(rows[j]!.weekday) || filled(rows[j]!.time)) }
 }
 
 export function toTimes(rows: TimeRow[]): Array<{ weekday: number; time: string }> {
-  return rows.filter((x) => filled(x.weekday) && /^\d{2}:\d{2}$/.test(x.time)).map((x) => ({ weekday: Number(x.weekday), time: x.time }))
+  return rows.filter((x) => filled(x.weekday) && validTime(x.time)).map((x) => ({ weekday: Number(x.weekday), time: x.time }))
 }
 
 /**

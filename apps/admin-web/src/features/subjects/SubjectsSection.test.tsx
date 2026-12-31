@@ -116,6 +116,22 @@ describe('SubjectsSection', () => {
     })
   })
 
+  it('PD-102: an hour that is not on a 5-minute step is refused on the screen, with nothing sent', async () => {
+    on('GET', /\/learners\/k-1\/subjects$/, () => json([primary]))
+    on('POST', /\/learners\/k-1\/subjects$/, () => json(added))
+    renderWithProviders(<SubjectsSection learnerId="k-1" studentTeacherId="t-1" />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add subject' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a subject' })
+    await chooseOption(userEvent, within(dialog).getByLabelText('Course'), 'c-2')
+    await chooseOption(userEvent, within(dialog).getByLabelText('Teacher'), 't-2')
+    await userEvent.type(within(dialog).getByLabelText('Lessons'), '8')
+    await chooseOption(userEvent, within(dialog).getByLabelText('Day'), '2')
+    fireEvent.change(within(dialog).getByLabelText('Time'), { target: { value: '16:31' } })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(within(dialog).getAllByText(/Add at least one weekly day and hour/).length).toBeGreaterThan(0)
+    expect(calls('POST', /\/subjects$/)).toHaveLength(0)
+  })
+
   it('PD-102: a time that overlaps another subject of the student is refused on the screen, naming both subjects', async () => {
     on('GET', /\/learners\/k-1\/subjects$/, () => json([primary]))
     on('POST', /\/learners\/k-1\/subjects$/, () => json(added))
