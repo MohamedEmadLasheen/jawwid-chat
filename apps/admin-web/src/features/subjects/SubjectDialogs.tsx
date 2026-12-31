@@ -6,6 +6,9 @@ import { describeError } from '@/features/subscriptions/copy'
 import { journeyApi, journeyKeys } from '@/features/journey/api'
 import { useLearnerOptions, useTeacherOptions } from '@/features/lesson-groups/hooks'
 import { useQuery } from '@tanstack/react-query'
+import { WeeklyTimesFields, emptyTimeRow, timesProblems, toTimes, type TimeRow } from '@/features/registration-subjects/WeeklyTimesFields'
+import { useSubjects } from './hooks'
+import { clashWithOthers } from './times'
 import type { StudentSubject } from './api'
 import { B, courseName, useCopy } from './copy'
 import { useAddSubject, useAddSubjectPackage, useGrantSubjectExtra, useUpdateSubject } from './hooks'
@@ -64,6 +67,7 @@ export function AddSubjectDialog({
 }) {
   const tx = useCopy()
   const add = useAddSubject(learnerId)
+  const existing = useSubjects(learnerId)
   const courses = useQuery({ queryKey: journeyKeys.courses, queryFn: journeyApi.courses })
   const courseOptions = (courses.data?.courses ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.name }))
   const teacherOptions = useTeacherChoices()
@@ -72,13 +76,37 @@ export function AddSubjectDialog({
   const [teacherId, setTeacherId] = useState('')
   const [supervisorId, setSupervisorId] = useState('')
   const [sameChat, setSameChat] = useState(false)
+  const [lessons, setLessons] = useState('')
+  const [planMonths, setPlanMonths] = useState('')
+  const [startsOn, setStartsOn] = useState('')
+  const [note, setNote] = useState('')
+  const [rows, setRows] = useState<TimeRow[]>([emptyTimeRow()])
+  const [duration, setDuration] = useState('30')
   const [tried, setTried] = useState(false)
   const canShareChat = !!teacherId && teacherId === studentTeacherId
+  const n = Number(lessons)
+  const lessonsBad = !Number.isInteger(n) || n < 1 || n > 1000
+  const minutes = Number(duration)
+  const durationBad = !Number.isInteger(minutes) || minutes < 15 || minutes > 240
+  const problems = timesProblems(rows)
+  const clash = clashWithOthers(toTimes(rows), durationBad ? 30 : minutes, existing.data ?? [], null)
+  const courseLabel = courseOptions.find((c) => c.value === courseId)?.label ?? ''
   const submit = () => {
     setTried(true)
-    if (!courseId || !teacherId) return
+    if (!courseId || !teacherId || lessonsBad || durationBad || problems.missing || problems.bad.length > 0 || clash) return
     add.mutate(
-      { courseId, teacherId, ...(supervisorId ? { supervisorId } : {}), sameChat: canShareChat && sameChat },
+      {
+        courseId,
+        teacherId,
+        ...(supervisorId ? { supervisorId } : {}),
+        sameChat: canShareChat && sameChat,
+        lessons: n,
+        ...(planMonths ? { planMonths: Number(planMonths) } : {}),
+        ...(startsOn ? { startsOn } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+        schedule: toTimes(rows),
+        durationMinutes: minutes,
+      },
       { onSuccess: onClose },
     )
   }
@@ -113,6 +141,30 @@ export function AddSubjectDialog({
           <span className="field__hint">{tx(B.sameChatHint)}</span>
         </label>
       )}
+      <Field label={tx(B.lessons)} error={tried && lessonsBad ? tx(B.invalidLessons) : null}>
+        {(id) => <input id={id} className="input" type="number" min={1} max={1000} inputMode="numeric" value={lessons} onChange={(e) => setLessons(e.target.value)} />}
+      </Field>
+      <Field label={tx(B.planMonths)}>
+        {(id) => (
+          <SearchableSelect id={id} className="select" value={planMonths} onValueChange={setPlanMonths} clearable={false}>
+            <option value="">{tx(B.noPlan)}</option>
+            {[1, 3, 6, 12].map((m) => <option key={m} value={m}>{m}</option>)}
+          </SearchableSelect>
+        )}
+      </Field>
+      <Field label={tx(B.startsOn)}>
+        {(id) => <input id={id} className="input" type="date" dir="ltr" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />}
+      </Field>
+      <WeeklyTimesFields rows={rows} onChange={setRows} duration={duration} onDuration={setDuration} missing={tried && problems.missing} badRows={tried ? problems.bad : []} />
+      <p className="field__hint">{tx(B.timesHint)}</p>
+      {clash && (
+        <p className="banner banner--danger" role="alert">
+          {tx(B.clash, { mine: courseLabel || tx(B.course), time: clash.time, other: courseName(clash.other, tx(B.noCourse)), otherTime: clash.otherTime })}
+        </p>
+      )}
+      <Field label={tx(B.note)}>
+        {(id) => <textarea id={id} className="input tf-textarea" dir="auto" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}
+      </Field>
     </Dialog>
   )
 }
@@ -120,17 +172,37 @@ export function AddSubjectDialog({
 export function AddSubjectPackageDialog({ learnerId, subject, onClose }: { learnerId: string; subject: StudentSubject; onClose: () => void }) {
   const tx = useCopy()
   const add = useAddSubjectPackage(learnerId)
+  const existing = useSubjects(learnerId)
   const [lessons, setLessons] = useState('')
   const [planMonths, setPlanMonths] = useState('')
   const [startsOn, setStartsOn] = useState('')
   const [note, setNote] = useState('')
   const [invalid, setInvalid] = useState(false)
+  // The subject's current weekly times come filled in and can be changed; with none, they are asked for.
+  const hasTimes = (subject.times ?? []).length > 0
+  const [rows, setRows] = useState<TimeRow[]>(hasTimes ? subject.times.map((x) => ({ weekday: String(x.weekday), time: x.time })) : [emptyTimeRow()])
+  const [duration, setDuration] = useState(String(subject.durationMinutes ?? 30))
+  const [tried, setTried] = useState(false)
+  const minutes = Number(duration)
+  const durationBad = !Number.isInteger(minutes) || minutes < 15 || minutes > 240
+  const problems = timesProblems(rows)
+  const clash = clashWithOthers(toTimes(rows), durationBad ? 30 : minutes, existing.data ?? [], subject.id)
   const submit = () => {
+    setTried(true)
     const n = Number(lessons)
     if (!Number.isInteger(n) || n < 1 || n > 1000) return setInvalid(true)
     setInvalid(false)
+    if (durationBad || problems.missing || problems.bad.length > 0 || clash) return
     add.mutate(
-      { id: subject.id, lessons: n, ...(planMonths ? { planMonths: Number(planMonths) } : {}), ...(startsOn ? { startsOn } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
+      {
+        id: subject.id,
+        lessons: n,
+        ...(planMonths ? { planMonths: Number(planMonths) } : {}),
+        ...(startsOn ? { startsOn } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+        schedule: toTimes(rows),
+        durationMinutes: minutes,
+      },
       { onSuccess: onClose },
     )
   }
@@ -149,8 +221,16 @@ export function AddSubjectPackageDialog({ learnerId, subject, onClose }: { learn
         )}
       </Field>
       <Field label={tx(B.startsOn)}>
-        {(id) => <input id={id} className="input" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />}
+        {(id) => <input id={id} className="input" type="date" dir="ltr" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />}
       </Field>
+      {!hasTimes && <p className="banner banner--warn" role="status">{tx(B.noTimesYet)}</p>}
+      <WeeklyTimesFields rows={rows} onChange={setRows} duration={duration} onDuration={setDuration} missing={tried && problems.missing} badRows={tried ? problems.bad : []} />
+      <p className="field__hint">{tx(B.timesHint)}</p>
+      {clash && (
+        <p className="banner banner--danger" role="alert">
+          {tx(B.clash, { mine: courseName(subject, tx(B.noCourse)), time: clash.time, other: courseName(clash.other, tx(B.noCourse)), otherTime: clash.otherTime })}
+        </p>
+      )}
       <Field label={tx(B.note)}>
         {(id) => <textarea id={id} className="input tf-textarea" dir="auto" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}
       </Field>
