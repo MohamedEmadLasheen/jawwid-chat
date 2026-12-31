@@ -41,6 +41,9 @@ interface Unit {
   rows: TimeRow[]
   duration: string
 }
+/** Weekday 1 = Monday … 7 (or 0) = Sunday, in the reader's language. */
+const dayName = (w: string, locale: string) =>
+  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, Number(w) || 7)))
 const unitKey = (learnerId: string, subjectId: string | null) => `${learnerId}:${subjectId ?? ''}`
 const minuteOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
@@ -174,7 +177,7 @@ export function GroupTimesDialog({ conversationId, name, onClose, onDone }: { co
                 />
               ) : (
                 <p dir="ltr" className="tf-muted">
-                  {u.rows.filter((r) => r.weekday).map((r) => `${r.weekday}·${r.time}`).join('  ') || '—'}
+                  {u.rows.filter((r) => r.weekday).map((r) => `${dayName(r.weekday, locale)} ${r.time}`).join('  ·  ') || '—'}
                 </p>
               )}
             </fieldset>
