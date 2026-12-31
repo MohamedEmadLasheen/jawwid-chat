@@ -90,10 +90,21 @@ void main() {
       await _until(t, () => find.byType(TextFormField).evaluate().length >= 2, maxMs: 30000);
     }
     if (find.byType(ConversationTile).evaluate().isEmpty && find.byType(TextFormField).evaluate().length >= 2) {
-      await t.enterText(find.byType(TextFormField).at(0), _email);
-      await t.enterText(find.byType(TextFormField).at(1), _pw);
+      // Android: the field must be focused before testTextInput accepts text; fall back to the controller.
+      final texts = [_email, _pw];
+      for (var i = 0; i < 2; i++) {
+        await t.tap(find.byType(TextFormField).at(i));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.enterText(find.byType(TextFormField).at(i), texts[i]);
+        await t.pump(const Duration(milliseconds: 200));
+        final ed = find.byType(EditableText).at(i).evaluate().first.widget as EditableText;
+        if (ed.controller.text != texts[i]) ed.controller.text = texts[i];
+      }
       final sw = Stopwatch()..start();
-      await t.tap(find.byType(FilledButton).first);
+      final btn = find.widgetWithText(FilledButton, 'Sign in');
+      await t.ensureVisible(btn.first);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(btn.first);
       final ok = await _until(t, () => find.byType(ConversationTile).evaluate().isNotEmpty, maxMs: 120000);
       _emit('signin_to_list', {'ms': sw.elapsedMilliseconds, 'ok': ok});
     }
@@ -145,7 +156,13 @@ void main() {
       final input = find.byKey(const ValueKey('composer-input'));
       if (input.evaluate().isNotEmpty) {
         final text = 'speedprobe $_label $run ${DateTime.now().microsecondsSinceEpoch}';
+        await t.tap(input, warnIfMissed: false);
+        await t.pump(const Duration(milliseconds: 300));
         await t.enterText(input, text);
+        await t.pump(const Duration(milliseconds: 100));
+        final ced = find.descendant(of: input, matching: find.byType(EditableText));
+        final cw = (ced.evaluate().isNotEmpty ? ced : find.byType(EditableText).last).evaluate().first.widget as EditableText;
+        if (cw.controller.text != text) cw.controller.text = text;
         await t.pump(const Duration(milliseconds: 50));
         final sw = Stopwatch()..start();
         await t.tap(find.byIcon(Icons.send).first);
