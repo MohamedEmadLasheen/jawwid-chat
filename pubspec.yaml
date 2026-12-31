@@ -138,6 +138,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # 1.0.5 speed session: integration_test/speed_probe_test.dart drives the real app and prints timings (local accounts only).
+  integration_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
   mocktail: ^1.0.5
   flutter_launcher_icons: ^0.14.4

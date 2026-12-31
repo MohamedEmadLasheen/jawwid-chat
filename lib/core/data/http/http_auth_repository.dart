@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import '../../../shared/models/auth.dart';
 import '../../../shared/models/legal.dart';
 import '../../../shared/models/user_role.dart';
+import '../../cache/cached_reads.dart';
+import '../../cache/snapshot_store.dart';
 import '../../errors/app_error.dart';
 import '../../network/api_client.dart';
 import '../../network/device_descriptor.dart';
@@ -40,17 +44,20 @@ import '../wire/wire_vocab.dart';
 /// [StoredTokenProvider] asks and returns the result. That is the single-token-authority
 /// rule, and the reason for it is that refresh rotation makes a second refresher
 /// account-fatal, not merely wasteful.
-class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutServer {
+class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutServer, CachedPrincipalReads {
   HttpAuthRepository({
+    SnapshotStore store = const NoSnapshotStore(),
     required AuthTransport transport,
     required ApiClient Function() protected,
     required DeviceDescriptor device,
     required Future<String?> Function() currentAccessToken,
-  })  : _transport = transport,
+  })  : _store = store,
+        _transport = transport,
         _protected = protected,
         _device = device,
         _currentAccessToken = currentAccessToken;
 
+  final SnapshotStore _store;
   final AuthTransport _transport;
 
   /// Deferred, because the client this returns is built with the token provider that is
@@ -121,17 +128,49 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
     // Every management role may use the app; what each opens is the server's answer, asked here
     // once (`GET /lessons/access`), and only for staff.
     if (body['kind'] == Wire.actorStaff && managementStaffRoles.contains(body['staffRole'])) {
+      Map<String, Object?>? accessBody;
       var access = StaffAccess.none;
       try {
-        access = StaffAccess.fromBody((await _protected().get<Map<String, Object?>>('/lessons/access')).data);
+        accessBody = (await _protected().get<Map<String, Object?>>('/lessons/access')).data;
+        access = StaffAccess.fromBody(accessBody);
       } on AppError catch (error) {
         // A network failure is not a verdict: let restore keep the session and retry. A refusal
         // only means no optional tabs: the account is still a management account.
         if (error.isTransient || error.terminatesSession || error.isRefreshable) rethrow;
       }
+      _remember(body, accessBody);
       return principalFrom(body, access: access);
     }
+    _remember(body, null);
     return principalFrom(body);
+  }
+
+  static const _sessionActor = '__session__';
+  static const _principalKey = 'principal';
+
+  /// 1.0.5 speed: what `/me` said, kept for the next launch so the app opens on the stored session without waiting for the
+  /// network (see [CachedPrincipalReads]). Removed with everything else on sign-out.
+  void _remember(Map<String, Object?> body, Map<String, Object?>? accessBody) {
+    _store.write(_sessionActor, _principalKey, jsonEncode({'me': body, 'access': accessBody}));
+  }
+
+  @override
+  Future<AuthUser?> cachedCurrentUser() async {
+    final raw = await _store.read(_sessionActor, _principalKey);
+    if (raw == null) return null;
+    try {
+      final data = jsonDecode(raw);
+      if (data is! Map) return null;
+      final me = (data['me'] as Map).cast<String, Object?>();
+      final accessRaw = data['access'];
+      if (me['kind'] == Wire.actorStaff && managementStaffRoles.contains(me['staffRole'])) {
+        final access = accessRaw is Map ? StaffAccess.fromBody(accessRaw.cast<String, Object?>()) : StaffAccess.none;
+        return principalFrom(me, access: access);
+      }
+      return principalFrom(me);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Ends the session server-side, in at most three requests and never more.

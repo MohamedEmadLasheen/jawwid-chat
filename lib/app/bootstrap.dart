@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
+import '../core/cache/platform_snapshot_store.dart';
 import '../core/data/fake_backend.dart';
 import '../core/data/fake_repositories.dart';
 import '../core/data/http/http_account_deletion_repository.dart';
@@ -30,6 +31,7 @@ import '../core/data/http/http_task_repository.dart';
 import '../core/data/http/http_teacher_profile_repository.dart';
 import '../core/data/http/http_trial_repository.dart';
 import '../core/errors/app_error.dart';
+import '../core/media/cached_image.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_config.dart';
 import '../core/network/device_descriptor.dart';
@@ -55,7 +57,6 @@ import '../features/group_staff/application/group_staff_providers.dart';
 import '../features/group_staff/data/group_staff_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
-import '../features/occasions/data/occasions_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
 import '../features/messages/application/drafts_controller.dart';
 import '../features/messages/data/chat_theme_repository.dart';
@@ -70,6 +71,7 @@ import '../features/messages/data/receipt_repository.dart';
 import '../features/messages/data/scheduled_message_repository.dart';
 import '../features/messages/data/typing_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
+import '../features/occasions/data/occasions_repository.dart';
 import '../features/presence/application/presence.dart';
 import '../features/presence/data/presence_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
@@ -173,7 +175,9 @@ List<Override> _httpOverrides() {
   // refresh interceptor to re-enter. See AuthTransport for the recursion this forecloses.
   final publicTransport = buildAuthTransport(config: config);
 
+  final snapshots = platformSnapshotStore();
   final auth = HttpAuthRepository(
+    store: snapshots,
     transport: publicTransport,
     protected: () => client,
     device: PlatformDeviceDescriptor(),
@@ -233,6 +237,7 @@ List<Override> _httpOverrides() {
     conversationRepositoryProvider.overrideWithValue(
       HttpConversationRepository(
         client: client,
+        store: snapshots,
         viewerRole: session.role,
         viewerActorId: session.actorId,
       ),
@@ -245,7 +250,13 @@ List<Override> _httpOverrides() {
       ),
     ),
     messageRepositoryProvider.overrideWithValue(
-      HttpMessageRepository(client: client, viewerActorId: session.actorId),
+      HttpMessageRepository(
+        client: client,
+        viewerActorId: session.actorId,
+        store: snapshots,
+        // A parent's history can be hidden by the server at any moment (a finished package): never kept on the phone.
+        mayCache: () => session.role() != UserRole.parent,
+      ),
     ),
     shieldRepositoryProvider.overrideWithValue(HttpShieldRepository(client: client)),
     groupRepositoryProvider.overrideWithValue(
@@ -444,7 +455,7 @@ List<Override> _httpOverrides() {
         // Nothing a person left unsent survives their sign-out on a shared
         // device: PD-37 chat drafts, and PD-39 board drafts (a teacher's
         // unsaved pages). Both run even if one fails.
-        clearLocalData: () => Future.wait([drafts.clearAll(), pendingMessages.clearAll(), platformBoardDraftStore().clearAll()]),
+        clearLocalData: () => Future.wait([drafts.clearAll(), pendingMessages.clearAll(), platformBoardDraftStore().clearAll(), snapshots.clearAll(), clearCachedImages()]),
         // The transport layer needs the principal too: ownership is decided by actor id and
         // approval policy by role. Before this existed, `actorId()` returned '' and `role()`
         // silently defaulted to parent, so a signed-in teacher saw their own messages as

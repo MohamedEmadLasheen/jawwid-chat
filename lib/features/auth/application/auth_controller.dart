@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/cache/cached_reads.dart';
 import '../../../core/data/repositories.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/logging/redacting_logger.dart';
@@ -162,6 +163,20 @@ class AuthController extends Notifier<AuthState> {
       return;
     }
 
+    // 1.0.5 speed: a phone that has signed in before opens on the person it last knew and asks the server in the background,
+    // so the app does not sit on a splash (or an error screen when offline) waiting for `/me`. The server still answers every
+    // request on its own, and a refusal found below ends the session exactly as before.
+    final repo = _repository;
+    if (repo is CachedPrincipalReads) {
+      final cached = await (repo as CachedPrincipalReads).cachedCurrentUser();
+      if (cached != null) {
+        _adopt(cached);
+        state = AuthAuthenticated(cached);
+        unawaited(_revalidate(cached));
+        return;
+      }
+    }
+
     try {
       final principal = await _repository.currentUser();
       _adopt(principal);
@@ -193,6 +208,42 @@ class AuthController extends Notifier<AuthState> {
       // splash or sign the user out: the tokens are kept and the retry screen is shown.
       _logger.warn('restore failed', data: {'type': error.runtimeType.toString()});
       if (state is! AuthSignedOut) state = const AuthUnreachable(error: AppError(AppErrorKind.server));
+    }
+  }
+
+  /// Asks the server who this session is, after the app opened on the stored answer. A refusal ends the session (as the
+  /// blocking read did); a network failure changes nothing (the person keeps working on what the phone has).
+  Future<void> _revalidate(AuthUser shown) async {
+    try {
+      final fresh = await _repository.currentUser();
+      if (state is! AuthAuthenticated) return;
+      final changed = fresh.id != shown.id ||
+          fresh.role != shown.role ||
+          fresh.isSuperAdmin != shown.isSuperAdmin ||
+          fresh.displayName != shown.displayName ||
+          fresh.avatarUrl != shown.avatarUrl ||
+          fresh.locale != shown.locale ||
+          fresh.timeZone != shown.timeZone ||
+          fresh.access.sales != shown.access.sales ||
+          fresh.access.operations != shown.access.operations ||
+          fresh.access.lessonManager != shown.access.lessonManager ||
+          fresh.access.calendar != shown.access.calendar ||
+          fresh.legal?.state != shown.legal?.state ||
+          fresh.legal?.required.length != shown.legal?.required.length;
+      if (!changed) return;
+      _adopt(fresh);
+      state = AuthAuthenticated(fresh);
+    } on AppError catch (error) {
+      if (state is! AuthAuthenticated) return;
+      if (AuthFailures.refusesPrincipal(error.code)) {
+        await _logoutBestEffort();
+        await _endSession(AuthSignedOut.reasonFor(error));
+      } else if (error.terminatesSession) {
+        await _endSession(AuthSignedOut.reasonFor(error));
+      }
+      // Anything else (offline, a 5xx, a 4xx that is no verdict): the session stands and the stored principal stays.
+    } catch (_) {
+      // A reply that did not decode is a defect, not a verdict: keep working.
     }
   }
 

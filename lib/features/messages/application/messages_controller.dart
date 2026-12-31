@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/cache/cached_reads.dart';
 import '../../../core/data/http/attachment_uploader.dart' show UploadCancel;
 import '../../../core/data/repositories.dart';
 import '../../../core/data/wire/wire_vocab.dart';
@@ -271,7 +272,25 @@ class MessagesController extends Notifier<MessagesState> {
   /// reachable once the transport had real network latency in it.
   bool get _alive => ref.mounted;
 
+  /// True while the log still holds what was read from the phone's own storage and the network has not answered yet.
+  bool _fromStorage = false;
+
   Future<void> loadInitial() async {
+    // 1.0.5 speed: the newest page this account last received paints at once; the network replaces it behind the bubbles.
+    if (state.log.isEmpty) {
+      final repo = _messages;
+      if (repo is CachedMessageReads) {
+        final cached = await (repo as CachedMessageReads).cachedHistory(conversationId);
+        if (!_alive) return;
+        if (cached != null && cached.items.isNotEmpty && state.log.isEmpty) {
+          _fromStorage = true;
+          state = state.copyWith(
+            log: state.log.merge(cached.items, oldestCursor: cached.nextCursor, hasMoreOlder: cached.hasMore),
+            isLoadingInitial: false,
+          );
+        }
+      }
+    }
     // A thread that already shows messages (sent, queued or failed) is never replaced by a
     // spinner or an error view while it reloads: the bubbles stay and the reload runs behind
     // them. Only an empty thread shows the loading or error state.
@@ -281,8 +300,14 @@ class MessagesController extends Notifier<MessagesState> {
     try {
       final page = await _messages.history(conversationId);
       if (!_alive) return;
+      // What came from storage is replaced, not merged: a message deleted or hidden since is gone from the server's page, and
+      // it must not stay on screen. Messages still on their way (queued, sending, failed) are kept.
+      final base = _fromStorage
+          ? MessageLog.empty().merge(state.log.messages.where((m) => m.deliveryState.isLocal))
+          : state.log;
+      _fromStorage = false;
       state = state.copyWith(
-        log: state.log.merge(
+        log: base.merge(
           page.items,
           oldestCursor: page.nextCursor,
           hasMoreOlder: page.hasMore,
@@ -292,10 +317,19 @@ class MessagesController extends Notifier<MessagesState> {
     } catch (error) {
       if (!_alive) return;
       final mapped = ErrorMapper.map(error);
+      // The chat can no longer be opened by this account: nothing of it stays on the phone, and nothing stale stays on screen.
+      if (mapped.kind == AppErrorKind.forbidden || mapped.kind == AppErrorKind.notFound) {
+        final repo = _messages;
+        if (repo is CachedMessageReads) unawaited((repo as CachedMessageReads).forgetCached(conversationId));
+        if (_fromStorage) {
+          _fromStorage = false;
+          state = state.copyWith(log: MessageLog.empty().merge(state.log.messages.where((m) => m.deliveryState.isLocal)));
+        }
+      }
       state = state.copyWith(
         isLoadingInitial: false,
         // With messages on screen a failed reload is "offline", not a replacement of the thread.
-        initialError: hasContent ? null : mapped,
+        initialError: hasContent && !_fromStorage ? null : mapped,
         isOffline: hasContent ? mapped.kind == AppErrorKind.network : null,
       );
     }

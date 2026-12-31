@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/data/wire/wire_vocab.dart';
+import '../../../core/media/cached_image.dart';
 import '../../../core/media/local_image.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
@@ -998,8 +999,10 @@ class _PhotoAttachment extends StatelessWidget {
       );
     }
 
-    return Image.network(
-      url,
+    // The small picture first (the viewer opens the full one), kept on the phone so a reopened chat shows it at once.
+    final thumb = attachment.thumbnailUrl;
+    return Image(
+      image: cachedNetworkImage(thumb != null && thumb.isNotEmpty ? thumb : url),
       fit: BoxFit.cover,
       loadingBuilder: (context, child, progress) => progress == null
           ? child
