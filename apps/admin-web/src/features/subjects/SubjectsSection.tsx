@@ -34,7 +34,10 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
   const canExtra = sub.data?.packageLock?.canGrantExtraLessons === true
   const subjects = [...q.data].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
 
+  // The dialogs sit BESIDE the card, not inside it: a card is the containing block of a fixed element (its backdrop-filter), so a
+  // dialog inside it dimmed only the card and left strips of the page undimmed at the sides (reported 2026-12-31).
   return (
+    <>
     <section className="card panel tf-section" aria-labelledby="st-subjects" data-testid="subjects-section">
       <div className="tf-section__head">
         <h2 id="st-subjects" className="tf-section__title">{tx(B.title)}</h2>
@@ -96,10 +99,11 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
           )
         })}
       </ul>
+    </section>
       {adding && <AddSubjectDialog learnerId={learnerId} studentTeacherId={studentTeacherId} onClose={() => setAdding(false)} />}
       {acting?.kind === 'package' && <AddSubjectPackageDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
       {acting?.kind === 'extra' && <GrantSubjectExtraDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
       {acting?.kind === 'change' && <ChangeSubjectDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
-    </section>
+    </>
   )
 }

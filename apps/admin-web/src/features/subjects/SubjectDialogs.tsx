@@ -83,7 +83,9 @@ export function AddSubjectDialog({
   const [rows, setRows] = useState<TimeRow[]>([emptyTimeRow()])
   const [duration, setDuration] = useState('30')
   const [tried, setTried] = useState(false)
-  const canShareChat = !!teacherId && teacherId === studentTeacherId
+  // "Same chat" needs the student's own chat to exist already (the main subject's); otherwise the subject gets its own.
+  const studentHasChat = (existing.data ?? []).some((s) => s.isPrimary && !!s.conversationId)
+  const canShareChat = !!teacherId && teacherId === studentTeacherId && studentHasChat
   const n = Number(lessons)
   const lessonsBad = !Number.isInteger(n) || n < 1 || n > 1000
   const minutes = Number(duration)
