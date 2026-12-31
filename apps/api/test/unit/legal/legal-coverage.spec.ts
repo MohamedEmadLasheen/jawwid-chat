@@ -70,8 +70,6 @@ const FIXED = [
   'POST /certificates/:id/story',
   // ENG-10 review (2026-11-07): a call card's free-text title; joining a call.
   'POST /scheduled-calls',
-  // PD-102: staff-only (schedule.manage + the per-child check); the Terms gate is for a parent's or teacher's own content, and this carries no free text.
-  'POST /schedule-batch',
   'POST /calls/:id/accept',
   'POST /calls/:id/token',
   // ENG-10 review: a staff member's profile text and photo, as /me/avatar.
