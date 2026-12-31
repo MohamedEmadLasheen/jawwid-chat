@@ -33,6 +33,9 @@
   background: linear-gradient(90deg, transparent, var(--gold-400), transparent);
 }
 .ap-hero--compact { padding-block-end: 52px; }
+/* the teachers' header is only a kicker and a title: no tall empty band under it */
+.ap-hero--plain { padding-block-end: 68px; }
+.ap-hero--plain .ap-hero__title { margin-block-end: 0; }
 .ap-hero__inner { max-inline-size: 720px; margin-inline: auto; }
 .ap-hero__logo { display: block; block-size: 40px; inline-size: auto; margin-block-end: 22px; }
 .ap-hero--compact .ap-hero__logo { margin-block-end: 0; }
@@ -220,6 +223,7 @@
 @media (min-width: 720px) {
   .ap-hero { padding-block-start: 28px; padding-block-end: 96px; }
   .ap-hero--compact { padding-block-end: 64px; }
+  .ap-hero--plain { padding-block-end: 84px; }
   .ap-hero__title { font-size: 36px; }
   .ap-hero__intro { font-size: 18px; }
   .ap-hero__logo { block-size: 48px; }

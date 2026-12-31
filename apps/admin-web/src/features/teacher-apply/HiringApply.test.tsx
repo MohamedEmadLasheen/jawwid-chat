@@ -80,6 +80,13 @@ describe('a job form', () => {
   const render = (slug = 'follow-supervisor') =>
     renderWithProviders(<Routes><Route path="/apply/jobs/:slug" element={<JobApplyPage />} /></Routes>, { locale: 'ar', route: `/apply/jobs/${slug}` })
 
+  it('a staff job keeps its own intro and chips in the header', async () => {
+    on('GET', /\/apply\/form\?job=follow-supervisor$/, () => json({ job: JOB, closed: false, formToken: 'tok.nonce', minFillMs: 0, steps: [{ step: 1, title: 'بياناتك' }], limits: LIMITS, questions: [] }))
+    const { container } = render('follow-supervisor')
+    await screen.findByRole('heading', { level: 1 })
+    expect(container.querySelector('.ap-hero__intro')).not.toBeNull()
+    expect(container.querySelector('.ap-pills')).not.toBeNull()
+  })
   it('a closed job shows "التقديم مقفول حاليًا" and no form', async () => {
     on('GET', /\/apply\/form\?job=designer$/, () => json({ job: { ...JOB, slug: 'designer', open: false }, closed: true, closedMessage: 'التقديم مقفول حاليًا' }))
     render('designer')

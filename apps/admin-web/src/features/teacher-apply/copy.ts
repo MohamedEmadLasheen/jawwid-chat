@@ -5,9 +5,6 @@ const AR = {
   hero: {
     kicker: 'باب التقديم للمعلمين',
     title: 'انضم إلى أسرة جَوِّد',
-    intro:
-      'جَوِّد أكاديمية تعلّم الأطفال القرآن واللغة العربية والرياضيات والإنجليزية والعلوم عبر الإنترنت، ويرافق فريق الإشراف كل معلم خطوة بخطوة. إن كنت تحب التعليم وتبحث عن بيئة تقدّرك وتدعمك، يسعدنا أن نتعرف عليك.',
-    pills: ['٤ خطوات قصيرة', 'نحو ٥ دقائق', 'نرد عليك عبر البريد'],
   },
   progress: (n: number, total: number) => `الخطوة ${n} من ${total}`,
   back: 'السابق',
@@ -147,9 +144,6 @@ const EN: Dict = {
   hero: {
     kicker: 'Teacher applications',
     title: 'Join the Jawwid family',
-    intro:
-      'Jawwid is an online academy teaching children the Quran, Arabic, maths, English and science, and our supervision team walks with every teacher step by step. If you love teaching and want a place that values and supports you, we would be glad to meet you.',
-    pills: ['4 short steps', 'About 5 minutes', 'We reply by email'],
   },
   progress: (n, total) => `Step ${n} of ${total}`,
   back: 'Back',

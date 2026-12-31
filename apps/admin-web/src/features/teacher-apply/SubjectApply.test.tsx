@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '@/test/utils'
 import { SubjectApplyPage } from './SubjectApplyPage'
 import type { FormDefinition, Question } from './api'
+import { resetApplyLang } from './lang'
 
 /** PD-98: /apply/subjects/<subject>: the subject's own form with the subject already chosen. */
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -33,7 +34,30 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', fetchMock)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); resetApplyLang() })
+
+describe('the header of the teachers\' forms', () => {
+  it('a subject form shows only the kicker and the title: no intro paragraph and no chips', async () => {
+    on('GET', /\/apply\/form\?subject=math$/, () => json(FORM))
+    const { container } = render('math')
+    await screen.findByLabelText(/الاسم الكامل/)
+    expect(screen.getByRole('heading', { level: 1, name: 'انضم إلى أسرة جَوِّد' })).toBeInTheDocument()
+    expect(container.querySelector('.ap-hero__kicker')).toHaveTextContent('باب التقديم للمعلمين')
+    expect(container.querySelector('.ap-hero__intro')).toBeNull()
+    expect(container.querySelector('.ap-pills')).toBeNull()
+    expect(screen.queryByText(/أكاديمية تعلّم الأطفال/)).toBeNull()
+    expect(screen.queryByText('٤ خطوات قصيرة')).toBeNull()
+    expect(container.querySelector('.ap-hero--plain')).not.toBeNull()
+  })
+  it('the same in English', async () => {
+    on('GET', /\/apply\/form\?subject=math&lang=en$|\/apply\/form\?subject=math$/, () => json(FORM))
+    const { container } = renderWithProviders(<Routes><Route path="/apply/subjects/:subject" element={<SubjectApplyPage />} /></Routes>, { locale: 'en', route: '/apply/subjects/math' })
+    await screen.findByRole('heading', { level: 1 })
+    expect(container.querySelector('.ap-hero__intro')).toBeNull()
+    expect(container.querySelector('.ap-pills')).toBeNull()
+    expect(screen.queryByText(/4 short steps/)).toBeNull()
+  })
+})
 
 describe('a subject link', () => {
   it('asks the server for that subject, shows it as chosen and does not ask for it', async () => {
