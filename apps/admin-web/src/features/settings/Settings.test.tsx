@@ -8,7 +8,7 @@ import { makeStaff, renderWithProviders } from '@/test/utils'
 import { destinationsFor, entriesOf } from '@/app/navigation'
 import { SETTINGS_SECTIONS } from './sections'
 
-/** The Settings page: five sections, a list on a phone and sections beside content on a laptop, each person's own sections, old addresses. */
+/** The Settings page: six sections, a list on a phone and sections beside content on a laptop, each person's own sections, old addresses. */
 
 const superAdmin = makeStaff({ id: 'owner_o', name: 'Owner O', role: 'super_admin' })
 const opsManager = makeStaff({ id: 'ops_m', name: 'Ops M', role: 'manager' })
@@ -77,9 +77,9 @@ afterEach(() => {
   tokenStore.clear()
 })
 
-describe('Settings: the five sections', () => {
-  it('has exactly five sections, none about payroll, each with an icon, a name and one line', () => {
-    expect(SETTINGS_SECTIONS.map((s) => s.key)).toEqual(['app-update', 'finance', 'payments', 'contact-shield', 'greetings'])
+describe('Settings: the six sections', () => {
+  it('has exactly six sections, none about payroll, each with an icon, a name and one line', () => {
+    expect(SETTINGS_SECTIONS.map((s) => s.key)).toEqual(['app-update', 'app-top-bars', 'finance', 'payments', 'contact-shield', 'greetings'])
     for (const s of SETTINGS_SECTIONS) {
       expect(s.icon).toBeTruthy()
       expect(s.label.ar.length).toBeGreaterThan(5)
@@ -88,12 +88,12 @@ describe('Settings: the five sections', () => {
     }
   })
 
-  it('phone: a simple list of the five sections; a tap opens one; the way back is the list', async () => {
+  it('phone: a simple list of the six sections; a tap opens one; the way back is the list', async () => {
     vi.stubGlobal('fetch', server())
     render('/settings')
     const list = await screen.findByRole('navigation', { name: 'أقسام الإعدادات' })
     const links = within(list).getAllByRole('link')
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/settings/app-update', '/settings/finance', '/settings/payments', '/settings/contact-shield', '/settings/greetings'])
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/settings/app-update', '/settings/app-top-bars', '/settings/finance', '/settings/payments', '/settings/contact-shield', '/settings/greetings'])
     expect(within(list).getByText('إعدادات تحديث التطبيق')).toBeInTheDocument()
     expect(within(list).getByText('إعدادات المالية')).toBeInTheDocument()
     await userEvent.click(within(list).getByText('إعدادات المالية'))

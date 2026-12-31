@@ -1,0 +1,25 @@
+/* The top-of-app bars card. Logical properties only (RTL). The preview colours match the app: calm blue for training, gold for probation, never red. */
+.hsb-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hsb-tab { min-block-size: 44px; padding-inline: var(--space-4); border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.hsb-tab[aria-selected='true'] { background: var(--surface-selected); border-color: var(--brand-200); font-weight: var(--fw-semibold); }
+.hsb-block { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.hsb-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.hsb-radio { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
+.hsb-radio input { inline-size: 20px; block-size: 20px; flex: none; }
+.hsb-grid { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .hsb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.hsb-count { color: var(--ink-muted); font-size: var(--fs-xs); }
+.hsb-previews { display: grid; gap: var(--space-2); }
+.hsb-preview-bar { display: flex; align-items: center; gap: 10px; min-block-size: 38px; padding: 6px 12px; border-radius: 12px; font-size: var(--fs-sm); font-weight: var(--fw-semibold); line-height: 1.5; }
+.hsb-preview-bar__x { margin-inline-start: auto; opacity: 0.7; }
+.hsb-preview-bar--training { background: #e6f0fa; color: #1f4b73; }
+.hsb-preview-bar--probation { background: #fbf1d3; color: #6a4d00; }
+:root[data-theme='dark'] .hsb-preview-bar--training { background: #1b2d42; color: #cfe3f8; }
+:root[data-theme='dark'] .hsb-preview-bar--probation { background: #3a3118; color: #f3e2a6; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .hsb-preview-bar--training { background: #1b2d42; color: #cfe3f8; }
+  :root:not([data-theme='light']) .hsb-preview-bar--probation { background: #3a3118; color: #f3e2a6; }
+}
+.hsb-preview-celebration { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-5); border: 1px dashed var(--line-2); border-radius: var(--radius-lg); text-align: center; }
+.hsb-preview-celebration__title { font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
+.hsb-sep { border: 0; border-block-start: 1px solid var(--line-2); inline-size: 100%; margin: 0; }

@@ -7,6 +7,7 @@ import { ForbiddenPage } from '@/app/ForbiddenPage'
 import { useDocumentTitle } from '@/features/admin/common'
 import { useText, type Bilingual } from '@/features/admin/copy'
 import { AppUpdateCard } from '@/features/app-update/AppUpdateCard'
+import { HiringStageBarCard } from '@/features/hiring-stage-bar/HiringStageBarCard'
 import { FinanceSettingsPanel } from '@/features/finance-settings/FinanceSettingsPage'
 import { SettingsTab } from '@/features/payments/SettingsTab'
 import { ContactShieldPanel } from '@/features/contact-shield/ContactShieldSettings'
@@ -27,6 +28,8 @@ function SectionBody({ sectionKey }: { sectionKey: SettingsSectionKey }) {
   switch (sectionKey) {
     case 'app-update':
       return <div className="fin"><AppUpdateCard /></div>
+    case 'app-top-bars':
+      return <div className="fin"><HiringStageBarCard /></div>
     case 'finance':
       return <FinanceSettingsPanel />
     case 'payments':

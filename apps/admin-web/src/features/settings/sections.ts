@@ -6,7 +6,7 @@ import type { IconName } from '@/shared/components/Icon'
  * A section exists only because a real, working setting sits in it. Nothing about one person's pay (salary, payout method,
  * advances) and nothing about payroll at all is here: the default deductions stay on /payroll/settings.
  */
-export type SettingsSectionKey = 'app-update' | 'finance' | 'payments' | 'contact-shield' | 'greetings'
+export type SettingsSectionKey = 'app-update' | 'app-top-bars' | 'finance' | 'payments' | 'contact-shield' | 'greetings'
 
 export interface SettingsSection {
   key: SettingsSectionKey
@@ -29,6 +29,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     purpose: {
       en: 'The latest version in the iPhone and Android stores, and whether the update is normal or required.',
       ar: 'آخر نسخة على متجر آيفون وأندرويد، وهل التحديث عادي أو ضروري.',
+    },
+    superAdminOnly: true,
+  },
+  {
+    key: 'app-top-bars',
+    icon: 'notifications',
+    label: { en: 'App top bars', ar: 'أشرطة أعلى التطبيق' },
+    purpose: {
+      en: 'The hiring-stage bar for new teachers and employees, and the celebration when their contract is done.',
+      ar: 'شريط مرحلة التعيين للمعلمين والموظفين الجدد، وشاشة التهنئة لما العقد يتم.',
     },
     superAdminOnly: true,
   },
