@@ -14,6 +14,7 @@ import 'package:jawwid_chat/main.dart' as app;
 
 const _email = String.fromEnvironment('QA_EMAIL');
 const _pw = String.fromEnvironment('QA_PW');
+const _shots = int.fromEnvironment('SHOTS', defaultValue: 0) == 1;
 
 void _emit(String step, Map<String, Object?> data) {
   // ignore: avoid_print
@@ -51,6 +52,13 @@ Future<void> _dismissPrompts(WidgetTester t) async {
     if (cont.evaluate().isNotEmpty) {
       await t.tap(cont);
       await t.pump(const Duration(seconds: 2));
+      if (_shots) {
+        // The operating system's own permission dialog is not in the widget tree: a script answers it when it sees this line.
+        // ignore: avoid_print
+        print('ALLOWNOW');
+        await Future<void>.delayed(const Duration(seconds: 6));
+        await t.pump(const Duration(seconds: 1));
+      }
       continue;
     }
     final later = find.text('لاحقًا');
@@ -62,6 +70,8 @@ Future<void> _dismissPrompts(WidgetTester t) async {
     break;
   }
 }
+
+bool _typed = false;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -92,6 +102,23 @@ void main() {
     final inApp = await _until(t, () => find.byType(NavigationBar).evaluate().isNotEmpty, maxMs: 90000);
     _emit('sign_in', {'ok': inApp, 'screen': _texts(12)});
     if (!inApp) return;
+    if (_shots) {
+      // ignore: avoid_print
+      print('SHOT ${_email.split('@').first}-start');
+      await Future<void>.delayed(const Duration(seconds: 3));
+    }
+    // The celebration, if the server has one, comes with the first answer: look for it before anything else touches the screen.
+    final earlyParty = find.byKey(const ValueKey('hiring-celebration'));
+    final sawEarly = await _until(t, () => earlyParty.evaluate().isNotEmpty, maxMs: 15000);
+    _emit('hiring_celebration_early', {'shown': sawEarly});
+    if (sawEarly) {
+      // ignore: avoid_print
+      print('SHOT ${_email.split('@').first}-party');
+      await Future<void>.delayed(const Duration(seconds: 4));
+      await t.tap(find.byKey(const ValueKey('hiring-celebration-continue')), warnIfMissed: false);
+      await t.pump(const Duration(seconds: 2));
+      _emit('hiring_celebration_closed', {'gone': find.byKey(const ValueKey('hiring-celebration')).evaluate().isEmpty});
+    }
     await t.pump(const Duration(seconds: 3));
     await _dismissPrompts(t);
     await t.pump(const Duration(seconds: 2));
@@ -103,10 +130,53 @@ void main() {
     _emit('destinations', {'labels': labels});
     final hiring = find.textContaining('اختبار');
     _emit('home_banner', {'texts': _texts(14)});
+    final bandText = find.byKey(const ValueKey('hiring-stage-bar-text'));
+    final party = find.byKey(const ValueKey('hiring-celebration'));
+    await _until(t, () => party.evaluate().isNotEmpty, maxMs: 12000);
+    if (party.evaluate().isNotEmpty) {
+      _emit('hiring_celebration', {'shown': true, 'title': _texts(6)});
+      // ignore: avoid_print
+      print('SHOT ${_email.split('@').first}-party');
+      await Future<void>.delayed(const Duration(seconds: 5));
+      await t.tap(find.byKey(const ValueKey('hiring-celebration-continue')), warnIfMissed: false);
+      await t.pump(const Duration(seconds: 2));
+      _emit('hiring_celebration_closed', {'gone': find.byKey(const ValueKey('hiring-celebration')).evaluate().isEmpty});
+    } else {
+      _emit('hiring_celebration', {'shown': false});
+    }
+    if (bandText.evaluate().isNotEmpty) {
+      _emit('hiring_bar', {'shown': true, 'text': (bandText.evaluate().first.widget as Text).data});
+      if (_shots) {
+        // ignore: avoid_print
+        print('SHOT ${_email.split('@').first}-bar');
+        await Future<void>.delayed(const Duration(seconds: 5));
+      }
+      await t.tap(find.byKey(const ValueKey('hiring-stage-bar-close')), warnIfMissed: false);
+      await t.pump(const Duration(seconds: 1));
+      _emit('hiring_bar_closed', {'goneAfterX': find.byKey(const ValueKey('hiring-stage-bar-text')).evaluate().isEmpty});
+    } else {
+      _emit('hiring_bar', {'shown': false});
+    }
     for (var i = 0; i < n; i++) {
       await t.tap(dests.at(i), warnIfMissed: false);
       await t.pump(const Duration(seconds: 4));
       await _dismissPrompts(t);
+      if (_shots) {
+        // The admin pages are a WebView: the widget tree cannot read them. A script takes a screenshot when it sees this line.
+        await t.pump(const Duration(seconds: 6));
+        if (!_typed && (labels[i] == 'الإدارة' || labels[i] == 'الجدول') && labels.contains('الإدارة')) {
+          _typed = true;
+          // The page signs in on its own the first time (by design): a script types the account into it.
+          // ignore: avoid_print
+          print('TYPE');
+          await Future<void>.delayed(const Duration(seconds: 30));
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        // ignore: avoid_print
+        print('SHOT ${_email.split('@').first}-${i}');
+        await Future<void>.delayed(const Duration(seconds: 7));
+        await t.pump(const Duration(milliseconds: 100));
+      }
       final ex = t.takeException();
       _emit('destination', {'label': labels[i], 'texts': _texts(40), 'tooltips': _tooltips(), 'exception': ex?.toString().split('\n').first});
     }
