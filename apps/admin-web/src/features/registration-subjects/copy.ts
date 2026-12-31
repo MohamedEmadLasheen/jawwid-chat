@@ -19,6 +19,8 @@ export const RS = {
   time: { en: 'Time', ar: 'الساعة' },
   addTime: { en: 'Add a day', ar: 'إضافة يوم' },
   removeTime: { en: 'Remove', ar: 'حذف' },
+  timesRequired: { en: 'Add at least one weekly day and hour: the lessons, the group and the reports follow them.', ar: 'أضف يومًا وساعة واحدة على الأقل كل أسبوع: الحصص والمجموعة والتقارير تتبعها.' },
+  lessonLength: { en: 'Lesson length (minutes)', ar: 'مدة الحصة (بالدقائق)' },
   total: { en: 'Total of all the packages', ar: 'إجمالي كل الباقات' },
   hint: {
     en: 'Each subject has its own teacher, package and times. A subject with the same teacher as the first shares its chat; otherwise it gets its own chat.',

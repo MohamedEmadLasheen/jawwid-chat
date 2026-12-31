@@ -1,3 +1,5 @@
+import { useI18n } from '@/core/i18n/I18nProvider'
+import { WEEKDAY } from '@/features/trials/copy'
 import { useState } from 'react'
 import { Badge, type Tone } from '@/shared/components/Badge'
 import { useSubscription } from '@/features/subscriptions/hooks'
@@ -22,6 +24,7 @@ type Acting = { kind: 'package' | 'extra' | 'change'; subject: StudentSubject } 
  */
 export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: string; studentTeacherId: string | null }) {
   const tx = useCopy()
+  const { locale } = useI18n()
   const q = useSubjects(learnerId)
   const sub = useSubscription(learnerId)
   const [adding, setAdding] = useState(false)
@@ -31,7 +34,10 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
   const canExtra = sub.data?.packageLock?.canGrantExtraLessons === true
   const subjects = [...q.data].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
 
+  // The dialogs sit BESIDE the card, not inside it: a card is the containing block of a fixed element (its backdrop-filter), so a
+  // dialog inside it dimmed only the card and left strips of the page undimmed at the sides (reported 2026-12-31).
   return (
+    <>
     <section className="card panel tf-section" aria-labelledby="st-subjects" data-testid="subjects-section">
       <div className="tf-section__head">
         <h2 id="st-subjects" className="tf-section__title">{tx(B.title)}</h2>
@@ -64,12 +70,22 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
                     tx(B.packageCounter, { used: p.used ?? 0, included: p.included, left: p.left ?? 0 })
                   )}
                 </dd>
+                <dt>{tx(B.weeklyTimes)}</dt>
+                <dd>
+                  {(s.times ?? []).length === 0 ? (
+                    <span className="tf-muted" data-testid={`subject-no-times-${s.id}`}>{s.isPrimary ? '—' : tx(B.noTimes)}</span>
+                  ) : (
+                    <bdi dir="ltr">{s.times.map((x) => `${locale === 'ar' ? WEEKDAY[x.weekday]!.ar : WEEKDAY[x.weekday]!.en} ${x.time}`).join(' · ')}</bdi>
+                  )}
+                </dd>
               </dl>
               {s.extrasLeft > 0 && <p className="field__hint">{tx(B.extrasLeft, { n: s.extrasLeft })}</p>}
               {!s.isPrimary && (canManage || canExtra) && (
               <div className="subj-actions">
                 {canManage && !s.isPrimary && (
-                  <button type="button" className="btn btn--sm" onClick={() => setActing({ kind: 'package', subject: s })}>{tx(B.addPackage)}</button>
+                  <button type="button" className="btn btn--sm" onClick={() => setActing({ kind: 'package', subject: s })}>
+                    {(s.times ?? []).length === 0 ? tx(B.setTimes) : tx(B.addPackage)}
+                  </button>
                 )}
                 {canExtra && !s.isPrimary && (
                   <button type="button" className="btn btn--sm" onClick={() => setActing({ kind: 'extra', subject: s })}>{tx(B.grantExtra)}</button>
@@ -83,10 +99,11 @@ export function SubjectsSection({ learnerId, studentTeacherId }: { learnerId: st
           )
         })}
       </ul>
+    </section>
       {adding && <AddSubjectDialog learnerId={learnerId} studentTeacherId={studentTeacherId} onClose={() => setAdding(false)} />}
       {acting?.kind === 'package' && <AddSubjectPackageDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
       {acting?.kind === 'extra' && <GrantSubjectExtraDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
       {acting?.kind === 'change' && <ChangeSubjectDialog learnerId={learnerId} subject={acting.subject} onClose={() => setActing(null)} />}
-    </section>
+    </>
   )
 }
