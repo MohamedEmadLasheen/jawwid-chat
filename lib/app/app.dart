@@ -7,6 +7,7 @@ import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/app_update/presentation/app_update_host.dart';
 import '../features/auth/presentation/web_portal_gate.dart';
 import '../features/calls/presentation/call_presenter.dart';
+import '../features/hiring_stage/presentation/hiring_stage_host.dart';
 import '../features/legal/presentation/legal_gate.dart';
 import '../features/occasions/presentation/occasion_celebration.dart';
 import '../features/rewards/presentation/reward_celebration.dart';
@@ -105,10 +106,14 @@ class JawwidApp extends ConsumerWidget {
           child: AppUpdateHost(
             child: RewardCelebrationHost(
               child: WebPortalGate(
-                // PD-74: a birthday / join-anniversary celebration -- it waits for a call, the lock and the terms gate.
-                child: OccasionCelebrationHost(
-                  child: CallPresenter(
-                    child: sessionGates(child ?? const SizedBox.shrink()),
+                // Hiring stage (training / probation bar under the update bar; the contract celebration, once): it waits for a
+                // call, the lock and the terms gate. Teachers' and staff accounts only (`hiring_stage_host.dart`).
+                child: HiringStageHost(
+                  // PD-74: a birthday / join-anniversary celebration -- it waits for a call, the lock and the terms gate.
+                  child: OccasionCelebrationHost(
+                    child: CallPresenter(
+                      child: sessionGates(child ?? const SizedBox.shrink()),
+                    ),
                   ),
                 ),
               ),

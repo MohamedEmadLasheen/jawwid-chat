@@ -10,6 +10,7 @@ import { LocationPicker, type LocationValue } from '@/shared/location/LocationPi
 import { useCountries } from '@/shared/location/api'
 import './trials.css'
 import { SubjectsEditor } from '@/features/registration-subjects/SubjectsEditor'
+import { CourseSelect } from '@/features/registration-subjects/CourseSelect'
 import { childTotal, draftOf, subjectErrors, toSubjectInput, type SubjectDraft } from '@/features/registration-subjects/model'
 import { RS, useRs } from '@/features/registration-subjects/copy'
 import { formatMoney } from '@/features/instalments/copy'
@@ -254,7 +255,10 @@ export function SubscriptionForm({
               {text(`c${i}.age`, TR.childAge, c.age, (v) => setChild(i, { age: v }), { type: 'number', inputMode: 'numeric', dir: 'ltr' })}
             </div>
             <div className="tj-row">
-              {text(`c${i}.course`, TR.course, c.course, (v) => setChild(i, { course: v }))}
+              <div className="field">
+                <label className="field__label" htmlFor={`${uid}-c${i}.course`}>{tx(TR.course)}</label>
+                <CourseSelect id={`${uid}-c${i}.course`} value={c.course} invalid={errors.has(`c${i}.course`)} onValueChange={(v) => setChild(i, { course: v })} />
+              </div>
               <div className="field">
                 <label className="field__label" htmlFor={`${uid}-c${i}.teacherId`}>{tx(TR.assignedTeacher)}</label>
                 <SearchableSelect

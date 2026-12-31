@@ -588,6 +588,22 @@ abstract final class RewardPalette {
   static const confetti = [gold, red, blue, green, purple, orange];
 }
 
+/// PD-101: the hiring-stage bar's two tones, light and dark. Calm blue for training, gold for probation; nothing here is red.
+abstract final class HiringBarPalette {
+  static const trainingDarkBackground = Color(0xFF1B2D42);
+  static const trainingDarkForeground = Color(0xFFCFE3F8);
+  static const trainingDarkAccent = Color(0xFF7DB4EA);
+  static const trainingLightBackground = Color(0xFFE6F0FA);
+  static const trainingLightForeground = Color(0xFF1F4B73);
+  static const trainingLightAccent = Color(0xFF3F84C6);
+  static const probationDarkBackground = Color(0xFF3A3118);
+  static const probationDarkForeground = Color(0xFFF3E2A6);
+  static const probationDarkAccent = Color(0xFFE2B93B);
+  static const probationLightBackground = Color(0xFFFBF1D3);
+  static const probationLightForeground = Color(0xFF6A4D00);
+  static const probationLightAccent = Color(0xFFC79A12);
+}
+
 /// The palette the admin web uses for a label (`.cw-tone--1..8`), so a label looks the same on both.
 const labelTones = <String, Color>{
   '1': Color(0xFFA4532F),

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-903 routes.
+908 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -313,6 +313,10 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/hiring-applications/meetings` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.meetings` |
 | DELETE | `/api/v1/hiring-applications/tasks/:taskId` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.removeTask` |
 | PATCH | `/api/v1/hiring-applications/tasks/:taskId` | self-service | `teacher-file/applications/hiring-application.controller.ts#HiringApplicationController.updateTask` |
+| GET | `/api/v1/hiring-stage/me` | self-service | `hiring-stage-bar/hiring-stage-bar.controller.ts#HiringStageBarController.me` |
+| POST | `/api/v1/hiring-stage/me/celebration-seen` | self-service | `hiring-stage-bar/hiring-stage-bar.controller.ts#HiringStageBarController.seen` |
+| GET | `/api/v1/hiring-stage/settings` | org.view | `hiring-stage-bar/hiring-stage-bar.controller.ts#HiringStageBarController.settings` |
+| PUT | `/api/v1/hiring-stage/settings` | org.view | `hiring-stage-bar/hiring-stage-bar.controller.ts#HiringStageBarController.save` |
 | POST | `/api/v1/improvement-goals/:id/status` | teacher_files.evaluate | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.goalStatus` |
 | POST | `/api/v1/improvement-plans/:id/share` | teacher_files.evaluate | `teacher-file/teacher-evaluation.controller.ts#TeacherEvaluationController.sharePlan` |
 | GET | `/api/v1/instalments` | billing.view | `billing/billing.controller.ts#BillingController.list` |
@@ -695,6 +699,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/sales-pipeline/leads/:leadId/convert` | new_students.manage | `sales-pipeline/sales-pipeline.controller.ts#SalesPipelineController.convert` |
 | POST | `/api/v1/sales-pipeline/leads/:leadId/owner` | new_students.manage | `sales-pipeline/sales-pipeline.controller.ts#SalesPipelineController.reassign` |
 | GET | `/api/v1/sales-pipeline/owners` | new_students.view | `sales-pipeline/sales-pipeline.controller.ts#SalesPipelineController.owners` |
+| POST | `/api/v1/schedule-batch` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.setScheduleBatch` |
 | POST | `/api/v1/schedule-change-requests/:id/decide` | schedule.manage | `lessons/scheduling.controller.ts#SchedulingController.decideChange` |
 | GET | `/api/v1/scheduled-calls` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.upcoming` |
 | POST | `/api/v1/scheduled-calls` | calls.use | `scheduled-calls/scheduled-call.controller.ts#ScheduledCallController.create` |

@@ -14,6 +14,7 @@ import '@/features/trials/trials.css'
 import { OccasionDatesFields, NO_DATES, datesBody, datesErrors, type OccasionDatesValue } from '@/features/occasions/OccasionDatesFields'
 import { D as OD } from '@/features/occasions/copy'
 import { SubjectsEditor } from '@/features/registration-subjects/SubjectsEditor'
+import { CourseSelect } from '@/features/registration-subjects/CourseSelect'
 import { findClash, subjectErrors, toSubjectInput, type SubjectDraft } from '@/features/registration-subjects/model'
 
 interface ChildDraft {
@@ -360,7 +361,7 @@ export function IntakeDialog({
                         <option value="non_arab">{tx(I.originNonArab)}</option>
                       </select>
                     ))}
-                    {field(`c${i}.course`, tx(I.course), (id) => <input id={id} className="input" dir="auto" value={c.course} onChange={(e) => setChild(i, { course: e.target.value })} />)}
+                    {field(`c${i}.course`, tx(I.course), (id) => <CourseSelect id={id} value={c.course} onValueChange={(v) => setChild(i, { course: v })} />)}
                     {field(`c${i}.age`, tx(I.age), (id) => <input id={id} className="input" type="number" inputMode="numeric" dir="ltr" value={c.age} onChange={(e) => setChild(i, { age: e.target.value })} />)}
                     {field(`c${i}.birth`, tx(I.birthDate), (id) => <input id={id} className="input" type="date" dir="ltr" value={c.birthDate} onChange={(e) => setChild(i, { birthDate: e.target.value })} />)}
                     {field(`c${i}.joined`, tx(OD.joinedOn), (id) => <input id={id} className="input" type="date" dir="ltr" value={c.joinedOn} aria-invalid={bad(`c${i}.joined`)} onChange={(e) => setChild(i, { joinedOn: e.target.value })} />, { error: bad(`c${i}.joined`) ? tx(OD.futureError) : undefined })}
