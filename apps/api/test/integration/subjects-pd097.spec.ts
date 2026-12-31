@@ -297,6 +297,11 @@ describe('PD-97 lessons, times and closing are per subject', () => {
     // Its own chat is closed; the student's own chat is not.
     expect(await closure(s.parent.subject, sub.conversationId)).toMatchObject({ closed: true });
     expect(await closure(s.parent.subject, s.groupId)).toBeNull();
+    // The parent's push names the subject; the group did lock for it, so the teacher's push is the plain one with the subject in the name.
+    const parentPush = await g.prisma.notification.findMany({ where: { recipientId: s.parent.id, eventType: 'package_closed' } });
+    expect(parentPush.map((n) => [n.templateKey, n.variables])).toEqual([['package_closed_parent_subject', { subject: 'QA Maths' }]]);
+    const teacherPush = await g.prisma.notification.findMany({ where: { recipientId: other.id, eventType: 'package_stopped' } });
+    expect((teacherPush[0]!.variables as any).learner).toBe(`${s.child.name} · QA Maths`);
     // The closing notice names the subject and goes to the subject's chat only.
     const events = await g.prisma.$queryRawUnsafe<Array<{ kind: string }>>(`select kind from chat.package_event where subject_id = $1::uuid`, sub.id);
     expect(events.map((e) => e.kind)).toEqual(['closed']);
@@ -338,6 +343,10 @@ describe('PD-97 lessons, times and closing are per subject', () => {
 describe('PD-97 a chat that holds two subjects closes only when both are closed (case B)', () => {
   it('the primary subject closed alone does not close the shared chat while the added subject has lessons left', async () => {
     const s = await student();
+    await g.prisma.learnerEnrollment.upsert({
+      where: { learnerId: s.child.id }, update: { courseId: courseA },
+      create: { learnerId: s.child.id, organizationId: orgId, courseId: courseA, updatedBy: m.superAdmin.id },
+    });
     const added = await http(m.superAdmin.subject, 'POST', `/learners/${s.child.id}/subjects`, { courseId: courseB, teacherId: s.teacher.id, sameChat: true });
     const sub = (added.json as any[]).find((x) => !x.isPrimary);
     expect((await http(m.superAdmin.subject, 'POST', `/learner-subjects/${sub.id}/packages`, { lessons: 5, startsOn: addDays(today(), -6) })).status).toBe(201);
@@ -354,6 +363,13 @@ describe('PD-97 a chat that holds two subjects closes only when both are closed 
     expect(cards).toHaveLength(1);
     expect(cards[0]!.body).toContain('تبقى المحادثة مفتوحة');
     expect(cards[0]!.body).not.toContain('للقراءة فقط');
+    // The pushes name the subject: the parent's ("QA Quran" ended), the teacher's only that subject stopped (the student is not).
+    const parentPush = await g.prisma.notification.findMany({ where: { recipientId: s.parent.id, eventType: 'package_closed' } });
+    expect(parentPush).toHaveLength(1);
+    expect(parentPush[0]).toMatchObject({ templateKey: 'package_closed_parent_subject', variables: { subject: 'QA Quran' } });
+    const teacherPush = await g.prisma.notification.findMany({ where: { recipientId: s.teacher.id, eventType: 'package_stopped' } });
+    expect(teacherPush).toHaveLength(1);
+    expect((teacherPush[0]!.variables as any).learner).toBe(`${s.child.name} (حصص QA Quran فقط)`);
   });
 });
 
