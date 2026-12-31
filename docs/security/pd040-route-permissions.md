@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-904 routes.
+905 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -660,6 +660,7 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/payroll-engine/slips/:kind/:id/unapprove` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.unapprove` |
 | GET | `/api/v1/payroll-engine/student-count` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.studentCount` |
 | PUT | `/api/v1/payroll-engine/student-count` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.adjustStudentCount` |
+| PUT | `/api/v1/payroll-engine/student-count/subject` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setStudentCountSubject` |
 | GET | `/api/v1/payroll-engine/student-tiers` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.studentTierSettings` |
 | PUT | `/api/v1/payroll-engine/student-tiers` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.setStudentTierSettings` |
 | POST | `/api/v1/payroll-engine/submissions` | chat.use | `payroll-engine/payroll-engine.controller.ts#PayrollEngineController.submit` |

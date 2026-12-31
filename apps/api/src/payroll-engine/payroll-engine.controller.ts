@@ -65,8 +65,8 @@ export class PayrollEngineController {
 
   @Requires('chat.use')
   @Get('student-count')
-  studentCount(@ActorId() actorId: string, @Query('teacherId') teacherId: string, @Query('month') month?: string) {
-    return this.studentTiers.count(actorId, teacherId, month);
+  studentCount(@ActorId() actorId: string, @Query('teacherId') teacherId: string, @Query('month') month?: string, @Query('courses') courses?: string) {
+    return this.studentTiers.count(actorId, teacherId, month, courses);
   }
 
   @Requires('chat.use')
@@ -74,6 +74,14 @@ export class PayrollEngineController {
   @Put('student-count')
   adjustStudentCount(@ActorId() actorId: string, @Body() body: unknown) {
     return this.studentTiers.adjust(actorId, obj(body));
+  }
+
+  // PD-93 amendment: switch a subject on or off for one teacher's count (lasting); the super admin, the Teachers manager and the Teachers department
+  @Requires('chat.use')
+  @RequiresLegal()
+  @Put('student-count/subject')
+  setStudentCountSubject(@ActorId() actorId: string, @Body() body: unknown) {
+    return this.studentTiers.setCourse(actorId, obj(body));
   }
 
   @Requires('chat.use')

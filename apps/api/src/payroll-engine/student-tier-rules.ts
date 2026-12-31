@@ -4,10 +4,14 @@ import type { EngineViewer } from './payroll-rules';
 /**
  * PD-93: the hourly rate of a teacher depends on the number of students. The pure rules (no database), so every number is unit-testable.
  *
- *  - Only an HOURLY teacher whose profile says they teach Arabs or both; only lessons (with a report) of a student whose course type is
- *    Quran or Arabic foundation, and who is Arab as the teacher's scope says, are paid at the tier rate. Other hours keep the teacher's own rate.
- *  - A student COUNTS for a teacher when active with them at least `minDays` days of the academy month (paused days excluded; after a transfer
- *    each teacher has only their own days), once per teacher; a super admin or the teachers manager may add or remove one student for the month.
+ *  - Only an HOURLY teacher whose profile says they teach Arabs or both; only lessons (with a report) of a COUNTED SUBJECT, of a student who is
+ *    Arab as the teacher's scope says, are paid at the tier rate. Other hours keep the teacher's own rate. A counted subject is one whose
+ *    course category is Quran (by itself), or one a person switched on for this teacher (every month until switched off). The subject is the
+ *    LESSON's own subject (a student's added subject is its own course, not the primary one).
+ *  - A student COUNTS for a teacher when, in the subjects counted for that teacher, they were active with them at least `minDays` days of the
+ *    academy month (a day of a pause or stop, or of a closed package -- ended and not renewed -- is not active; after a transfer each teacher
+ *    has only their own days; the days of several counted subjects are joined), once per teacher. A person who enters the teachers' pay may add
+ *    or remove one student for the month, with a written reason.
  *  - The tiers pay from `startMonth` on (2027-01): an earlier month never changes. An approved slip is frozen anyway.
  */
 
@@ -19,8 +23,8 @@ export function parseTeacherScope(v: unknown): TeacherScope | null {
   throw invalid('studentScope must be arab, non_arab or both');
 }
 
-/** The course types whose lessons the tier can pay. */
-export const TIER_CATEGORIES: readonly string[] = ['quran', 'arabic_foundation'];
+/** The course types that count BY THEMSELVES (owner, 2026-12-31): Quran only. Foundation and Noorani rule alone, Arabic and the others are switched on per teacher. */
+export const TIER_CATEGORIES: readonly string[] = ['quran'];
 
 export interface Tier { from: number; rateMinor: number }
 export interface TierSettings { minDays: number; startMonth: string; tiers: Tier[] }
@@ -104,51 +108,117 @@ export function scopeAccepts(scope: TeacherScope | null, isArab: boolean | null)
 /** The tier can apply to this teacher at all. */
 export const scopeUsesTier = (scope: TeacherScope | null): boolean => scope === 'arab' || scope === 'both';
 
-/** A student's lessons are tier hours: a Quran or Arabic-foundation course, and a student the scope accepts. */
-export const isTierStudent = (scope: TeacherScope | null, isArab: boolean | null, category: string | null): boolean =>
-  category !== null && TIER_CATEGORIES.includes(category) && scopeAccepts(scope, isArab);
+/** Does this subject count for this teacher: its course type counts by itself, or the teacher's list has it. */
+export const subjectCounts = (category: string | null, courseId: string | null, optIns: ReadonlySet<string>): boolean =>
+  (category !== null && TIER_CATEGORIES.includes(category)) || (courseId !== null && optIns.has(courseId));
+
+/**
+ * A lesson is a tier hour: its OWN subject counts for the teacher (or the student was added by hand for the month), the lesson is not a trial,
+ * and the student is one the teacher's scope accepts.
+ */
+export const isTierLesson = (
+  scope: TeacherScope | null, isArab: boolean | null, category: string | null, courseId: string | null,
+  optIns: ReadonlySet<string>, addedByHand: boolean,
+): boolean => scopeAccepts(scope, isArab) && (addedByHand || subjectCounts(category, courseId, optIns));
 
 // ---------------------------------------------------------------- the count
 
 export type NotCountedWhy = 'few_days' | 'not_arab' | 'not_marked' | 'other_course' | 'removed';
-export interface StudentDays { learnerId: string; name: string; days: number; isArab: boolean | null; category: string | null }
+
+/** One subject of one student with one teacher in the month: the active day numbers and the two dates behind the notices. */
+export interface SubjectDays {
+  learnerId: string; name: string; isArab: boolean | null;
+  subjectId: string | null; courseId: string | null; courseName: string | null; category: string | null;
+  days: readonly number[];
+  /** The day the subject's package closed (ended, not renewed: its group locked), when that falls in or before the month and is still the standing state. */
+  closedSince: string | null;
+  /** The day the student's pause or stop began, when it overlaps the month. */
+  pausedSince: string | null;
+}
 export interface CountAdjust { learnerId: string; action: 'add' | 'remove'; reason: string }
-export interface CountedStudent { learnerId: string; name: string; days: number; added: boolean; reason: string | null }
-export interface NotCountedStudent { learnerId: string; name: string; days: number; why: NotCountedWhy; reason: string | null }
-export interface StudentCount { count: number; counted: CountedStudent[]; notCounted: NotCountedStudent[] }
+export interface SubjectLine { courseId: string | null; courseName: string | null; counted: boolean; days: number }
+export interface StudentNotice { pausedSince: string | null; closedSince: string | null; closedSubject: string | null; lastLessonOn: string | null }
+export interface CountedStudent { learnerId: string; name: string; days: number; added: boolean; reason: string | null; subjects: SubjectLine[]; notice: StudentNotice }
+export interface NotCountedStudent { learnerId: string; name: string; days: number; why: NotCountedWhy; reason: string | null; subjects: SubjectLine[]; notice: StudentNotice }
+/** How many students the teacher has in one subject, and whether the subject counts (by itself, or switched on). */
+export interface SubjectBreakdown { courseId: string | null; courseName: string | null; category: string | null; counted: boolean; byCategory: boolean; students: number; active: number }
+export interface StudentCount {
+  count: number; counted: CountedStudent[]; notCounted: NotCountedStudent[]; subjects: SubjectBreakdown[];
+  /** The subjects switched on for this teacher that this count used, and the students added by hand (their hours are tier hours). */
+  optIns: string[]; addedLearners: string[];
+}
+
+const noticeOf = (rows: readonly SubjectDays[], lastLessonOn: string | null): StudentNotice => {
+  const closed = rows.filter((r) => r.closedSince !== null).sort((a, b) => (a.closedSince! < b.closedSince! ? -1 : 1))[0];
+  const paused = rows.map((r) => r.pausedSince).filter((d): d is string => d !== null).sort()[0] ?? null;
+  return { pausedSince: paused, closedSince: closed?.closedSince ?? null, closedSubject: closed?.courseName ?? null, lastLessonOn };
+};
 
 /**
- * Who counts for one teacher in one month: a student with at least `minDays` days, of a tier course, accepted by the scope; plus any student a
- * manager added; minus any a manager removed. One row per student whatever the rows given.
+ * Who counts for one teacher in one month. A student's days are the union of the days of their COUNTED subjects with the teacher (so two
+ * counted subjects are one student, and one ended subject does not remove a student who still has another); they count with at least `minDays`,
+ * when the scope accepts them; plus any a person added; minus any a person removed. One row per student. `lastLessonOn`: the student's last
+ * held lesson with the teacher, for the notice.
  */
-export function countStudents(scope: TeacherScope | null, rows: readonly StudentDays[], adjusts: readonly CountAdjust[], minDays: number): StudentCount {
-  const byId = new Map<string, StudentDays>();
-  for (const r of rows) {
-    const had = byId.get(r.learnerId);
-    byId.set(r.learnerId, had ? { ...had, days: Math.max(had.days, r.days) } : r);
-  }
+export function countStudents(
+  scope: TeacherScope | null, rows: readonly SubjectDays[], adjusts: readonly CountAdjust[], minDays: number,
+  optIns: ReadonlySet<string> = new Set(), lastLessonOf: ReadonlyMap<string, string> = new Map(),
+): StudentCount {
+  const byStudent = new Map<string, SubjectDays[]>();
+  for (const r of rows) byStudent.set(r.learnerId, [...(byStudent.get(r.learnerId) ?? []), r]);
   const adj = new Map(adjusts.map((a) => [a.learnerId, a]));
   const counted: CountedStudent[] = [];
   const notCounted: NotCountedStudent[] = [];
-  for (const r of [...byId.values()].sort((a, b) => a.name.localeCompare(b.name) || a.learnerId.localeCompare(b.learnerId))) {
-    const a = adj.get(r.learnerId);
-    if (a?.action === 'remove') { notCounted.push({ learnerId: r.learnerId, name: r.name, days: r.days, why: 'removed', reason: a.reason }); continue; }
-    if (a?.action === 'add') { counted.push({ learnerId: r.learnerId, name: r.name, days: r.days, added: true, reason: a.reason }); continue; }
-    if (r.category === null || !TIER_CATEGORIES.includes(r.category)) { notCounted.push({ learnerId: r.learnerId, name: r.name, days: r.days, why: 'other_course', reason: null }); continue; }
-    if (!scopeAccepts(scope, r.isArab)) {
-      notCounted.push({ learnerId: r.learnerId, name: r.name, days: r.days, why: r.isArab === null ? 'not_marked' : 'not_arab', reason: null });
-      continue;
+  const perSubject = new Map<string, SubjectBreakdown>();
+  const key = (r: SubjectDays) => r.courseId ?? '-';
+
+  const ordered = [...byStudent.entries()].sort(([ia, a], [ib, b]) => a[0]!.name.localeCompare(b[0]!.name) || ia.localeCompare(ib));
+  for (const [learnerId, mine] of ordered) {
+    const first = mine[0]!;
+    const isOn = (r: SubjectDays) => subjectCounts(r.category, r.courseId, optIns);
+    const joined = new Set<number>();
+    for (const r of mine) if (isOn(r)) for (const d of r.days) joined.add(d);
+    const days = joined.size;
+    const lines: SubjectLine[] = mine.map((r) => ({ courseId: r.courseId, courseName: r.courseName, counted: isOn(r), days: r.days.length }));
+    const notice = noticeOf(mine, lastLessonOf.get(learnerId) ?? null);
+    const accepts = scopeAccepts(scope, first.isArab);
+    const meets = accepts && days >= minDays;
+
+    // The breakdown: how many students the teacher has in each subject (those who would count with it on).
+    for (const r of mine) {
+      const b = perSubject.get(key(r)) ?? { courseId: r.courseId, courseName: r.courseName, category: r.category, counted: isOn(r), byCategory: r.category !== null && TIER_CATEGORIES.includes(r.category), students: 0, active: 0 };
+      if (accepts && r.days.length >= minDays) b.students += 1;
+      if (accepts && r.days.length > 0) b.active += 1;
+      perSubject.set(key(r), b);
     }
-    if (r.days < minDays) { notCounted.push({ learnerId: r.learnerId, name: r.name, days: r.days, why: 'few_days', reason: null }); continue; }
-    counted.push({ learnerId: r.learnerId, name: r.name, days: r.days, added: false, reason: null });
+
+    const a = adj.get(learnerId);
+    const base = { learnerId, name: first.name, days, subjects: lines, notice };
+    if (a?.action === 'remove') { notCounted.push({ ...base, why: 'removed', reason: a.reason }); continue; }
+    if (a?.action === 'add') { counted.push({ ...base, added: true, reason: a.reason }); continue; }
+    if (!mine.some(isOn)) { notCounted.push({ ...base, why: 'other_course', reason: null }); continue; }
+    if (!accepts) { notCounted.push({ ...base, why: first.isArab === null ? 'not_marked' : 'not_arab', reason: null }); continue; }
+    if (!meets) { notCounted.push({ ...base, why: 'few_days', reason: null }); continue; }
+    counted.push({ ...base, added: false, reason: null });
   }
-  return { count: counted.length, counted, notCounted };
+  const subjects = [...perSubject.values()].sort((a, b) => Number(b.byCategory) - Number(a.byCategory) || (a.courseName ?? '').localeCompare(b.courseName ?? ''));
+  return {
+    count: counted.length, counted, notCounted, subjects,
+    optIns: [...optIns].sort(), addedLearners: counted.filter((c) => c.added).map((c) => c.learnerId),
+  };
 }
 
 // ---------------------------------------------------------------- who may do what
 
 /** Changing the tier settings and a month's count, and the teacher's scope: the super admin and the manager of the Teachers department. */
 export const canEditTiers = (v: EngineViewer): boolean => v.role === 'super_admin' || v.managedKinds.has('teachers');
+
+/**
+ * A month's count (add or remove a student, switch a subject on or off for a teacher): the super admin, the manager of the Teachers
+ * department, and the Teachers department's members who enter the teachers' pay. Never wider than who sees the teachers' payroll.
+ */
+export const canEditCount = (v: EngineViewer): boolean =>
+  v.role === 'super_admin' || v.managedKinds.has('teachers') || v.memberKinds?.has('teachers') === true;
 
 /** The Arab mark of a student: the super admin, the managers of Operations and Teachers, and the members of those two departments. */
 export function canSetArabMark(v: { role: string; managedKinds: ReadonlySet<string>; memberKinds?: ReadonlySet<string> }): boolean {

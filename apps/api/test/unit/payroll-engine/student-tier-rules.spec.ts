@@ -1,6 +1,6 @@
 import {
-  DEFAULT_TIER_SETTINGS, canEditTiers, canSetArabMark, countStudents, isTierStudent, parseTierSettingsPatch, scopeAccepts, tierRateFor, tierSettingsFromConfig,
-  tiersApplyTo, type StudentDays,
+  DEFAULT_TIER_SETTINGS, canEditTiers, canSetArabMark, canEditCount, countStudents, isTierLesson, parseTierSettingsPatch, scopeAccepts, tierRateFor, tierSettingsFromConfig,
+  tiersApplyTo, type SubjectDays,
 } from '../../../src/payroll-engine/student-tier-rules';
 import { DEFAULT_RATES, buildSlip, type PaidLesson, type SlipInput } from '../../../src/payroll-engine/payroll-rules';
 
@@ -38,8 +38,12 @@ describe('PD-93 tier price by number of students', () => {
 });
 
 describe('PD-93 who counts', () => {
-  const st = (id: string, days: number, over: Partial<StudentDays> = {}): StudentDays => ({ learnerId: id, name: id, days, isArab: true, category: 'quran', ...over });
-  const count = (rows: StudentDays[], adj: Parameters<typeof countStudents>[2] = [], scope: Parameters<typeof countStudents>[0] = 'arab') => countStudents(scope, rows, adj, 15);
+  const days = (n: number, from = 1) => Array.from({ length: n }, (_, i) => from + i);
+  const st = (id: string, n: number, over: Partial<SubjectDays> = {}): SubjectDays => ({
+    learnerId: id, name: id, isArab: true, subjectId: null, courseId: 'c-quran', courseName: 'Quran', category: 'quran', days: days(n), closedSince: null, pausedSince: null, ...over,
+  });
+  const count = (rows: SubjectDays[], adj: Parameters<typeof countStudents>[2] = [], scope: Parameters<typeof countStudents>[0] = 'arab', optIns: string[] = []) =>
+    countStudents(scope, rows, adj, 15, new Set(optIns));
 
   it('14 days does not count, 15 days does', () => {
     expect(count([st('a', 14)]).count).toBe(0);
@@ -50,11 +54,63 @@ describe('PD-93 who counts', () => {
     expect(countStudents('arab', [st('a', 10)], [], 10).count).toBe(1);
     expect(countStudents('arab', [st('a', 19)], [], 20).count).toBe(0);
   });
-  it('Quran and Arabic foundation count; other Arabic, other and no course do not', () => {
-    const rows = [st('q', 20), st('f', 20, { category: 'arabic_foundation' }), st('o', 20, { category: 'arabic_other' }), st('x', 20, { category: 'other' }), st('n', 20, { category: null })];
+  it('only Quran counts by itself; foundation, Noorani rule, Arabic and the others do not until a person switches them on', () => {
+    const rows = [
+      st('q', 20), st('f', 20, { category: 'arabic_foundation', courseId: 'c-f', courseName: 'Foundation' }), st('o', 20, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' }),
+      st('x', 20, { category: 'other', courseId: 'c-x' }), st('n', 20, { category: null, courseId: null }),
+    ];
+    const off = count(rows);
+    expect(off.counted.map((c) => c.learnerId)).toEqual(['q']);
+    expect(off.notCounted.map((c) => c.why)).toEqual(['other_course', 'other_course', 'other_course', 'other_course']);
+    const on = count(rows, [], 'arab', ['c-f', 'c-o']);
+    expect(on.counted.map((c) => c.learnerId)).toEqual(['f', 'o', 'q']);
+  });
+  it('the breakdown lists each subject with its students, whether it counts and whether it counts by itself', () => {
+    const rows = [st('a', 20), st('b', 20), st('c', 20, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' }), st('d', 5, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' })];
     const r = count(rows);
-    expect(r.counted.map((c) => c.learnerId)).toEqual(['f', 'q']);
-    expect(r.notCounted.map((c) => c.why)).toEqual(['other_course', 'other_course', 'other_course']);
+    expect(r.subjects).toEqual([
+      expect.objectContaining({ courseName: 'Quran', students: 2, counted: true, byCategory: true }),
+      expect.objectContaining({ courseName: 'Arabic', students: 1, active: 2, counted: false, byCategory: false }),
+    ]);
+    expect(count(rows, [], 'arab', ['c-o']).count).toBe(3);
+    expect(count(rows, [], 'arab', ['c-o']).subjects[1]).toMatchObject({ counted: true });
+  });
+  it('a student with two subjects with the same teacher is ONE; the days of the counted subjects are joined', () => {
+    const q = st('a', 8, { subjectId: null });
+    const ar = st('a', 8, { subjectId: 's1', category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic', days: days(8, 9) });
+    const r = count([q, ar], [], 'arab', ['c-o']);
+    expect(r.count).toBe(1);
+    expect(r.counted[0]).toMatchObject({ days: 16 });
+    expect(count([q, ar]).count).toBe(0);
+    expect(count([q, ar]).notCounted[0]).toMatchObject({ why: 'few_days', days: 8 });
+  });
+  it('one ended subject does not remove a student who still has another counted subject active', () => {
+    const quran = st('a', 20);
+    const ended = st('a', 3, { subjectId: 's1', category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic', days: [1, 2, 3], closedSince: '2027-01-04' });
+    const r = count([quran, ended], [], 'arab', ['c-o']);
+    expect(r.count).toBe(1);
+    expect(r.counted[0]!.notice.closedSince).toBe('2027-01-04');
+    expect(r.counted[0]!.notice.closedSubject).toBe('Arabic');
+  });
+  it('a student who passed the 15 days and then stopped (pause) stays counted with a notice; before the 15 days he is out', () => {
+    const late = count([st('a', 20, { days: days(20), pausedSince: '2027-01-21' })]);
+    expect(late.count).toBe(1);
+    expect(late.counted[0]!.notice.pausedSince).toBe('2027-01-21');
+    const early = count([st('b', 10, { pausedSince: '2027-01-11' })]);
+    expect(early.count).toBe(0);
+    expect(early.notCounted[0]).toMatchObject({ why: 'few_days', notice: { pausedSince: '2027-01-11' } });
+  });
+  it('a closed package (ended, not renewed): 15 days before it and still counted, 14 and out; the notice names the day and the subject', () => {
+    expect(count([st('a', 15, { closedSince: '2027-01-16' })]).counted[0]!.notice).toMatchObject({ closedSince: '2027-01-16', closedSubject: 'Quran' });
+    expect(count([st('b', 14, { closedSince: '2027-01-15' })]).count).toBe(0);
+  });
+  it('a renewal after a gap: the days before and after the gap are both counted (the gap days are not in the list)', () => {
+    expect(count([st('a', 0, { days: [...days(8), ...days(9, 20)] })]).count).toBe(1);
+    expect(count([st('b', 0, { days: [...days(8), ...days(6, 20)] })]).count).toBe(0);
+  });
+  it('the last held lesson is shown beside the student', () => {
+    const r = countStudents('arab', [st('a', 20)], [], 15, new Set(), new Map([['a', '2027-01-12']]));
+    expect(r.counted[0]!.notice.lastLessonOn).toBe('2027-01-12');
   });
   it('scope arab: every eligible student counts, marked or not', () => {
     expect(count([st('a', 20, { isArab: null }), st('b', 20, { isArab: false })], [], 'arab').count).toBe(2);
@@ -68,15 +124,11 @@ describe('PD-93 who counts', () => {
     expect(count([st('a', 20)], [], 'non_arab').count).toBe(0);
     expect(count([st('a', 20)], [], null).count).toBe(0);
   });
-  it('a student appearing twice for one teacher counts once (the larger days)', () => {
-    const r = count([st('a', 10), st('a', 20)]);
-    expect(r.count).toBe(1);
-    expect(r.counted[0]!.days).toBe(20);
-  });
-  it('a manager adds one student (even one with few days or none) and removes one, with the reason', () => {
-    const r = count([st('a', 20), st('b', 3), st('c', 0, { isArab: null, category: null })], [{ learnerId: 'a', action: 'remove', reason: 'left' }, { learnerId: 'b', action: 'add', reason: 'taught all month' }, { learnerId: 'c', action: 'add', reason: 'new' }]);
+  it('a person adds one student (even a Quran one with few days or none) and removes one, with the reason; added students are listed for the hours', () => {
+    const r = count([st('a', 20), st('b', 3, { category: 'other', courseId: 'c-x' }), st('c', 0, { isArab: null, category: null, courseId: null, days: [] })], [{ learnerId: 'a', action: 'remove', reason: 'left' }, { learnerId: 'b', action: 'add', reason: 'taught all month' }, { learnerId: 'c', action: 'add', reason: 'new' }]);
     expect(r.counted.map((c) => [c.learnerId, c.added, c.reason])).toEqual([['b', true, 'taught all month'], ['c', true, 'new']]);
     expect(r.notCounted).toEqual([expect.objectContaining({ learnerId: 'a', why: 'removed', reason: 'left' })]);
+    expect(r.addedLearners).toEqual(['b', 'c']);
   });
   it('25 students = 80 an hour; the 26th makes it 90; 35 = 90; 36 = 100', () => {
     const rows = (n: number) => Array.from({ length: n }, (_, i) => st(`s${String(i).padStart(3, '0')}`, 20));
@@ -85,16 +137,33 @@ describe('PD-93 who counts', () => {
     expect(tierRateFor(count(rows(35)).count, S)).toBe(9000);
     expect(tierRateFor(count(rows(36)).count, S)).toBe(10000);
   });
-  it('isTierStudent: the lesson is tier hours only for a Quran / foundation course and an accepted student', () => {
-    expect(isTierStudent('arab', null, 'quran')).toBe(true);
-    expect(isTierStudent('arab', false, 'arabic_foundation')).toBe(true);
-    expect(isTierStudent('arab', true, 'arabic_other')).toBe(false);
-    expect(isTierStudent('arab', true, null)).toBe(false);
-    expect(isTierStudent('both', null, 'quran')).toBe(false);
-    expect(isTierStudent('both', true, 'quran')).toBe(true);
-    expect(isTierStudent('non_arab', true, 'quran')).toBe(false);
-    expect(isTierStudent(null, true, 'quran')).toBe(false);
+  it('switching a subject on moves the total across a tier line (25 -> 26)', () => {
+    const quran = Array.from({ length: 25 }, (_, i) => st(`q${i}`, 20));
+    const arabic = st('z', 20, { category: 'arabic_other', courseId: 'c-o', courseName: 'Arabic' });
+    expect(tierRateFor(count([...quran, arabic]).count, S)).toBe(8000);
+    expect(tierRateFor(count([...quran, arabic], [], 'arab', ['c-o']).count, S)).toBe(9000);
+  });
+  it('isTierLesson: the lesson\'s own subject counts (Quran by itself, another when switched on), or the student was added by hand; the scope still decides', () => {
+    const none = new Set<string>();
+    expect(isTierLesson('arab', null, 'quran', 'c-quran', none, false)).toBe(true);
+    expect(isTierLesson('arab', true, 'arabic_foundation', 'c-f', none, false)).toBe(false);
+    expect(isTierLesson('arab', true, 'arabic_foundation', 'c-f', new Set(['c-f']), false)).toBe(true);
+    expect(isTierLesson('arab', true, 'arabic_other', 'c-o', none, true)).toBe(true);
+    expect(isTierLesson('arab', true, null, null, none, false)).toBe(false);
+    expect(isTierLesson('both', null, 'quran', 'c-quran', none, false)).toBe(false);
+    expect(isTierLesson('both', true, 'quran', 'c-quran', none, false)).toBe(true);
+    expect(isTierLesson('non_arab', true, 'quran', 'c-quran', none, true)).toBe(false);
+    expect(isTierLesson(null, true, 'quran', 'c-quran', none, false)).toBe(false);
     expect(scopeAccepts('both', false)).toBe(false);
+  });
+  it('who may change the count: the owner, the Teachers manager and a Teachers department member; nobody else', () => {
+    const v = (over: Record<string, unknown>) => ({ staffId: 's', role: 'staff', managedKinds: new Set<string>(), memberKinds: new Set<string>(), ...over }) as Parameters<typeof canEditCount>[0];
+    expect(canEditCount(v({ role: 'super_admin' }))).toBe(true);
+    expect(canEditCount(v({ role: 'manager', managedKinds: new Set(['teachers']) }))).toBe(true);
+    expect(canEditCount(v({ memberKinds: new Set(['teachers']) }))).toBe(true);
+    expect(canEditCount(v({ memberKinds: new Set(['operations']) }))).toBe(false);
+    expect(canEditCount(v({ role: 'manager', managedKinds: new Set(['operations']) }))).toBe(false);
+    expect(canEditCount(v({}))).toBe(false);
   });
 });
 
