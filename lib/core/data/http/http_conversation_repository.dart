@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import '../../../shared/models/archived_conversation.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/models/user_role.dart';
+import '../../cache/cached_reads.dart';
+import '../../cache/snapshot_store.dart';
 import '../../errors/app_error.dart';
 import '../../network/api_client.dart';
 import '../repositories.dart';
@@ -23,18 +27,21 @@ import '../wire/wire_mappers.dart';
 /// `ConversationDto` now carries the learner and the caller's unread count, so
 /// the chat list's child sections and its badges come from the server. Neither
 /// is derived here: see `WireMappers.conversation`.
-class HttpConversationRepository implements ConversationRepository {
+class HttpConversationRepository implements ConversationRepository, CachedConversationReads {
   HttpConversationRepository({
     required ApiClient client,
+    SnapshotStore store = const NoSnapshotStore(),
     required UserRole Function() viewerRole,
     String Function()? viewerActorId,
   })  : _client = client,
+        _store = store,
         _viewerRole = viewerRole,
         _viewerActorId = viewerActorId ?? _noActor;
 
   static String _noActor() => '';
 
   final ApiClient _client;
+  final SnapshotStore _store;
 
   /// The signed-in role, read per call. Approval policy is per role, so the same DTO maps
   /// differently for a parent and a teacher (§26).
@@ -44,28 +51,54 @@ class HttpConversationRepository implements ConversationRepository {
   /// so the viewer must be told apart from them (`WireMappers.conversationTitle`).
   final String Function() _viewerActorId;
 
+  static const _listKey = 'conversations';
+
   @override
   Future<List<Conversation>> list({bool includeArchived = false}) async {
     final response = await _client.get<Map<String, Object?>>('/conversations');
     final rows = (response.data?['conversations'] as List?) ?? const [];
-
-    final conversations = <Conversation>[];
-    for (final row in rows) {
-      if (row is! Map<String, Object?>) continue;
-      conversations.add(
-        WireMappers.conversation(
-          row,
-          viewerRole: _viewerRole(),
-          viewerActorId: _viewerActorId(),
-        ),
-      );
-    }
-
+    final conversations = _parse(rows);
+    _remember(rows, conversations);
     // The server has no `includeArchived` parameter, so the filter is applied here. This is
-    // presentation, not authorization — the server already decided which conversations this
+    // presentation, not authorization -- the server already decided which conversations this
     // actor may see at all.
     if (includeArchived) return conversations;
     return conversations.where((c) => !c.isArchived).toList(growable: false);
+  }
+
+  List<Conversation> _parse(List<Object?> rows) {
+    final conversations = <Conversation>[];
+    for (final row in rows) {
+      if (row is! Map<String, Object?>) continue;
+      conversations.add(WireMappers.conversation(row, viewerRole: _viewerRole(), viewerActorId: _viewerActorId()));
+    }
+    return conversations;
+  }
+
+  /// Keeps what the server just said, for the next open. Chats this account no longer has lose their stored messages too.
+  void _remember(List<Object?> rows, List<Conversation> parsed) {
+    final actor = _viewerActorId();
+    if (actor.isEmpty) return;
+    () async {
+      await _store.write(actor, _listKey, jsonEncode(rows));
+      await _store.retain(actor, 'messages_', {for (final c in parsed) 'messages_${c.id}'});
+    }();
+  }
+
+  @override
+  Future<List<Conversation>?> cachedList({bool includeArchived = false}) async {
+    final actor = _viewerActorId();
+    if (actor.isEmpty) return null;
+    final raw = await _store.read(actor, _listKey);
+    if (raw == null) return null;
+    try {
+      final rows = jsonDecode(raw);
+      if (rows is! List) return null;
+      final all = _parse(rows.cast<Object?>());
+      return includeArchived ? all : all.where((c) => !c.isArchived).toList(growable: false);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
