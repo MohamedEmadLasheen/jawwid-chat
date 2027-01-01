@@ -52,6 +52,7 @@ import { StudentProfilePage } from '@/features/profiles/StudentProfilePage'
 import { ParentMoneyPage } from '@/features/parent-money/ParentMoneyPage'
 import { ExpensesPage } from '@/features/money-out/ExpensesPage'
 import { MonthResultPage } from '@/features/month-result/MonthResultPage'
+import { SupervisorMonthPage } from '@/features/supervisor-month/SupervisorMonthPage'
 import { FinanceHubPage } from '@/features/finance-hub/FinanceHubPage'
 import { PayslipPage } from '@/features/finance-hub/PayslipPage'
 import { ItemsPage } from '@/features/finance-hub/ItemsPage'
@@ -263,6 +264,8 @@ export function AppRoutes() {
         <Route path="/expenses" element={<HubOr tab="expenses"><Area area="expenses"><ExpensesPage /></Area></HubOr>} />
         {/* Phase 5: Month result; shown only when GET /month-result/access enables it. */}
         <Route path="/month-result" element={<HubOr tab="result"><Area area="month-result"><MonthResultPage /></Area></HubOr>} />
+        {/* PD-103: the supervisor month; shown only when GET /supervisor-month/access enables it. */}
+        <Route path="/supervisor-month" element={<Area area="supervisor-month"><SupervisorMonthPage /></Area>} />
         <Route path="/finance" element={<HubArea><FinanceHubPage /></HubArea>} />
         <Route path="/finance/payslip/:kind/:id" element={<HubArea><PayslipPage /></HubArea>} />
         <Route path="/finance/items/:departmentId" element={<HubArea><ItemsPage /></HubArea>} />

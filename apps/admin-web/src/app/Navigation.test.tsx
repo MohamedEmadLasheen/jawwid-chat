@@ -162,6 +162,8 @@ describe('The navigation registry', () => {
           ...(visibleAreas(role).includes('expenses') ? ['expenses'] : []),
           // Phase 5: Month result waits for GET /month-result/access.
           ...(visibleAreas(role).includes('month-result') ? ['month-result'] : []),
+          // PD-103: the supervisor month waits for GET /supervisor-month/access.
+          ...(visibleAreas(role).includes('supervisor-month') ? ['supervisor-month'] : []),
         ]
         expect(visibleAreas(role).filter((a) => !navAreas(role, { lessonManager, billingReader }).includes(a)), role).toEqual(withheld)
         expect(listed.some((p) => p.startsWith('/admin/')), role).toBe(false)
