@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/cache/cached_reads.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/conversation.dart';
@@ -69,8 +72,27 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
     _reportedThrough.clear();
     _includeArchived = false;
 
+    return _loadCachedThenNetwork();
+  }
+
+  /// 1.0.5 speed: a phone that has opened the app before shows its last list at once (from its own storage) and the network
+  /// refreshes it behind the screen. The stored list is what the server told THIS account earlier and is replaced by the
+  /// next answer; a refresh that fails keeps it on screen (see [refresh]). No stored list: the ordinary load.
+  Future<List<ConversationSection>> _loadCachedThenNetwork() async {
+    final repository = ref.read(conversationRepositoryProvider);
+    if (repository is CachedConversationReads) {
+      final cached = await (repository as CachedConversationReads).cachedList(includeArchived: _includeArchived);
+      if (cached != null && cached.isNotEmpty && ref.mounted) {
+        _conversations = _withoutStaffGroupsUnlessKnown(cached);
+        unawaited(Future<void>.microtask(refresh));
+        return _sectioned();
+      }
+    }
     return _load();
   }
+
+  /// A stored list is shown before the staff-groups flag is known: the flag fails closed, so staff groups wait for the load.
+  List<Conversation> _withoutStaffGroupsUnlessKnown(List<Conversation> all) => [for (final c in all) if (!c.isStaffGroup) c];
 
   Future<List<ConversationSection>> _load() async {
     final repository = ref.read(conversationRepositoryProvider);
