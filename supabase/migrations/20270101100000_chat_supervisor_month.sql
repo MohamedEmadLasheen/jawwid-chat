@@ -16,12 +16,19 @@ alter table chat.payment
 create index if not exists payment_org_paid_on_idx on chat.payment (organization_id, paid_on);
 create index if not exists payment_credited_idx on chat.payment (credited_supervisor_id, paid_on) where credited_supervisor_id is not null;
 
--- The person who did a trial: who recorded it as "subscribed" (recorded_by is never changed by a correction).
+-- The person who did a trial: whoever made its result "subscribed". That is recorded_by when "subscribed" was recorded at first, or the
+-- person whose correction turned it into "subscribed" (recorded_by is never changed by a correction). A later correction that leaves it
+-- "subscribed" does not move the credit; a flip to another result and back credits whoever flipped it back.
 create or replace function chat.trial_supervisor(p_lesson uuid) returns uuid
 language sql stable
 set search_path = chat, pg_temp
 as $$
-  select o.recorded_by from chat.trial_outcome o where o.lesson_id = p_lesson and o.result = 'subscribed'
+  select coalesce(
+           (select r.corrected_by from chat.trial_outcome_revision r
+             where r.lesson_id = o.lesson_id and r.result = 'subscribed' and r.previous_result <> 'subscribed'
+             order by r.corrected_at desc, r.id desc limit 1),
+           o.recorded_by)
+    from chat.trial_outcome o where o.lesson_id = p_lesson and o.result = 'subscribed'
 $$;
 
 -- The student's supervisor at an instant: the current one when it was assigned by then; otherwise the one the audit log of supervisor

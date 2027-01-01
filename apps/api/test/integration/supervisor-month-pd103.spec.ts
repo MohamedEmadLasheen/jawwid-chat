@@ -106,6 +106,26 @@ async function trialBy(by: string): Promise<string> {
   return id;
 }
 
+/** A trial whose first recorded result was `first` (by `by`); `no_show` is the teacher's own "did not attend". */
+async function trialFirst(first: 'no_show' | 'not_subscribed' | 'subscribed', by: string): Promise<string> {
+  const id = randomUUID();
+  await x(`insert into chat.lesson (id, organization_id, learner_id, teacher_id, kind, prospect_id, starts_at, ends_at, created_by_kind, created_by)
+           values ($1::uuid, chat.default_organization_id(), null, $2::uuid, 'trial', $3::uuid, '2026-12-20T10:00:00Z', '2026-12-20T10:30:00Z', 'staff', $4::uuid)`, id, s.teacherId, prospectId, ownerId);
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`update chat.lesson set outcome = $3, outcome_by_kind = 'teacher', outcome_by = $1::uuid, outcome_at = '2026-12-20T11:00:00Z' where id = $2::uuid`, s.teacherId, id, first === 'no_show' ? 'student_no_show' : 'held'),
+    prisma.$executeRawUnsafe(`insert into chat.trial_outcome (lesson_id, organization_id, result, reason_code, recorded_by) values ($1::uuid, chat.default_organization_id(), $2, $3, $4::uuid)`, id, first, first === 'not_subscribed' ? 'price' : null, by),
+  ]);
+  return id;
+}
+/** A correction the way the trial service makes it: the flags on, the lesson's attendance and the outcome changed together. */
+async function correct(lesson: string, result: 'no_show' | 'not_subscribed' | 'subscribed', by: string): Promise<void> {
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`select set_config('chat.correcting_trial', 'on', true), set_config('chat.trial_correction_reason', 'test correction', true)`),
+    prisma.$executeRawUnsafe(`update chat.lesson set outcome = $2 where id = $1::uuid and outcome is distinct from $2`, lesson, result === 'no_show' ? 'student_no_show' : 'held'),
+    prisma.$executeRawUnsafe(`update chat.trial_outcome set result = $2, reason_code = $3, corrected_by = $4::uuid where lesson_id = $1::uuid`, lesson, result, result === 'not_subscribed' ? 'price' : null, by),
+  ]);
+}
+
 interface PayOpts { amount?: number; currency?: string; paidOn?: string; requestId?: string; instalmentId?: string; learnerId?: string | null; trial?: string; familyId?: string | null; recordedAt?: string }
 async function payment(k: Kid | null, o: PayOpts = {}): Promise<string> {
   const id = randomUUID();
@@ -176,6 +196,39 @@ describe('A + B. who counts, and the payment keeps it', () => {
     expect(byName(rows, 'Salma')).toMatchObject({ new: 1, renewal: 0 });
     expect(byName(rows, 'Amal')).toBeUndefined();
     expect(byName(rows, 'Basma')).toBeUndefined();
+  });
+
+  it('a trial first marked "no show" and then corrected to "subscribed" counts for the one who corrected it', async () => {
+    const lesson = await trialFirst('no_show', opsA);
+    await correct(lesson, 'subscribed', salesS);
+    expect(await q<{ s: string }>(`select chat.trial_supervisor($1::uuid)::text as s`, lesson)).toEqual([{ s: salesS }]);
+    const k = await kid('Corrected', opsB, null);
+    await asData(`insert into chat.student_enrolment (organization_id, lesson_id, family_id, contact_id, learner_ids, origin, kind, assigned_by)
+             values (chat.default_organization_id(), $1::uuid, $2::uuid, $3::uuid, array[$4::uuid], 'trial', 'added_children', $5::uuid)`, lesson, k.familyId, await contactOf(k.familyId), k.learnerId, ownerId);
+    const p = await payment(k);
+    expect(await credited(p)).toEqual({ sup: salesS, basis: 'trial' });
+    const rows = await rowOf(ownerId);
+    expect(byName(rows, 'Salma')).toMatchObject({ new: 1 });
+    expect(byName(rows, 'Amal')).toBeUndefined();
+  });
+
+  it('a later correction that leaves the result "subscribed" does not move the credit', async () => {
+    const lesson = await trialFirst('subscribed', salesS);
+    await correct(lesson, 'subscribed', opsA);
+    expect(await q<{ s: string }>(`select chat.trial_supervisor($1::uuid)::text as s`, lesson)).toEqual([{ s: salesS }]);
+    const late = await trialFirst('no_show', opsB);
+    await correct(late, 'subscribed', opsA);
+    await correct(late, 'subscribed', salesS);
+    expect(await q<{ s: string }>(`select chat.trial_supervisor($1::uuid)::text as s`, late)).toEqual([{ s: opsA }]);
+  });
+
+  it('a trial that is not "subscribed" credits nobody, and one flipped away and back credits whoever flipped it back', async () => {
+    const lesson = await trialFirst('not_subscribed', opsA);
+    expect(await q<{ s: string | null }>(`select chat.trial_supervisor($1::uuid)::text as s`, lesson)).toEqual([{ s: null }]);
+    await correct(lesson, 'subscribed', salesS);
+    await correct(lesson, 'not_subscribed', opsB);
+    await correct(lesson, 'subscribed', opsB);
+    expect(await q<{ s: string }>(`select chat.trial_supervisor($1::uuid)::text as s`, lesson)).toEqual([{ s: opsB }]);
   });
 
   it('an Operations supervisor who did the trial herself (a referral) gets the new student', async () => {
