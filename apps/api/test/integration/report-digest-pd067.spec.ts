@@ -92,8 +92,16 @@ let slot = 40;
 /** A lesson that ended long ago and has no outcome yet, for the child. */
 async function unreported(childId: string): Promise<string> {
   slot += 1;
+  // The statistics are for the academy's calendar month, so a lesson "long ago" must still be in this month --
+  // on the 1st and 2nd of a month `now - 41h` is last month and the counts read 0. Place them at the start of the month, 20 minutes
+  // apart, when that is so.
+  const [{ month_start }] = await g.prisma.$queryRawUnsafe<Array<{ month_start: Date }>>(
+    `select (date_trunc('month', now() at time zone z.zone) at time zone z.zone) as month_start
+       from (select coalesce((select value #>> '{}' from chat.config where key = 'stats.zone'), 'Africa/Cairo') as zone) z`);
+  const early = Date.now() - slot * HOUR < month_start.getTime();
+  const start = new Date(early ? month_start.getTime() + (slot - 40) * 20 * 60_000 : Date.now() - slot * HOUR);
   return (await addLesson(g, app.get(LessonService), m.teachersManager.id, {
-    learnerId: childId, startsAt: new Date(Date.now() - slot * HOUR).toISOString(), endsAt: new Date(Date.now() - slot * HOUR + HOUR / 2).toISOString(),
+    learnerId: childId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + (early ? HOUR / 4 : HOUR / 2)).toISOString(),
   })).id;
 }
 async function report(subject: string, lessonId: string) {
