@@ -3,9 +3,10 @@ import type { Pair } from '@/features/organization/copy'
 export { useCopy, type Pair } from '@/features/organization/copy'
 
 export const M = {
-  title: { en: 'Money in', ar: 'الفلوس الداخلة' },
+  title: { en: 'Supervisor month', ar: 'حصيلة المشرفات' },
   tabs: { en: 'Money in views', ar: 'أقسام الفلوس الداخلة' },
-  listTab: { en: 'Money in', ar: 'الفلوس الداخلة' },
+  listTab: { en: 'All payments', ar: 'كل الدفعات' },
+  supervisorsTab: { en: 'Supervisors', ar: 'المشرفات' },
   breakdownTab: { en: 'Customer breakdown', ar: 'تقسيم العملاء' },
   month: { en: 'Month', ar: 'الشهر' },
   department: { en: 'Department', ar: 'القسم' },

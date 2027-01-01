@@ -42,9 +42,9 @@ const open = (route: string, staff = manager) => renderWithProviders(<><AppRoute
 describe('parent money: one page', () => {
   it('has exactly the three tabs, named as before, and opens on المدفوعات', async () => {
     open('/payments')
-    await waitFor(async () => expect(within(await strip()).getAllByRole('button').map((b) => b.textContent)).toEqual(['الأقساط', 'المدفوعات', 'الفلوس الداخلة']))
+    await waitFor(async () => expect(within(await strip()).getAllByRole('button').map((b) => b.textContent)).toEqual(['الأقساط', 'المدفوعات', 'حصيلة المشرفات']))
     expect(within(await strip()).getByRole('button', { name: 'المدفوعات' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: 'الفلوس الداخلة', pressed: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'حصيلة المشرفات', pressed: true })).not.toBeInTheDocument()
   })
 
   it('switching tabs changes ?section= and shows that page', async () => {
@@ -52,9 +52,9 @@ describe('parent money: one page', () => {
     await userEvent.click(within(await strip()).getByRole('button', { name: 'الأقساط' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/payments?section=instalments'))
     expect(await screen.findByRole('heading', { level: 1, name: /الأقساط/ })).toBeInTheDocument()
-    await userEvent.click(within(await strip()).getByRole('button', { name: 'الفلوس الداخلة' }))
+    await userEvent.click(within(await strip()).getByRole('button', { name: 'حصيلة المشرفات' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/payments?section=income'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'الفلوس الداخلة' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'حصيلة المشرفات' })).toBeInTheDocument()
     await userEvent.click(within(await strip()).getByRole('button', { name: 'المدفوعات' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/payments'))
   })
@@ -66,7 +66,7 @@ describe('parent money: one page', () => {
     a.unmount()
     const b = open('/money-in')
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/payments?section=income'))
-    expect(within(await strip()).getByRole('button', { name: 'الفلوس الداخلة' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(await strip()).getByRole('button', { name: 'حصيلة المشرفات' })).toHaveAttribute('aria-pressed', 'true')
     b.unmount()
     // PR #759's own link: Money in as a tab of Payments.
     open('/payments?tab=income')
@@ -82,7 +82,7 @@ describe('parent money: one page', () => {
     // Money in only (not a billing reader): no strip, the one page is Money in.
     access = { billingReader: false, moneyIn: true }
     open('/money-in')
-    expect(await screen.findByRole('heading', { level: 1, name: 'الفلوس الداخلة' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'حصيلة المشرفات' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'أقسام مدفوعات أولياء الأمور' })).not.toBeInTheDocument()
   })
 

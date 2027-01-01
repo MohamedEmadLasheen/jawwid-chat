@@ -91,9 +91,12 @@ function MovedTo({ to, search, section }: { to: string; search?: string; section
 }
 
 /** The old Instalments and Money-in pages: tabs of parent payments now (the super admin's own copy under /admin). */
-function ParentMoneyMoved({ section }: { section: 'instalments' | 'income' }) {
+function ParentMoneyMoved({ section, tab }: { section: 'instalments' | 'income'; tab?: string }) {
   const { staff } = useSession()
-  return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/payments' : '/payments'} section={section} />
+  const here = useLocation()
+  const params = new URLSearchParams(here.search)
+  if (tab && !params.get('tab')) params.set('tab', tab)
+  return <MovedTo to={staff && isSuperAdmin(staff.role) ? '/admin/payments' : '/payments'} search={params.toString()} section={section} />
 }
 
 /** The old /admin/conversations: ?c=<id> opens that conversation in Chat; ?state=waiting_on_jawwid is Chat's waiting view. */
@@ -263,6 +266,8 @@ export function AppRoutes() {
         <Route path="/expenses" element={<HubOr tab="expenses"><Area area="expenses"><ExpensesPage /></Area></HubOr>} />
         {/* Phase 5: Month result; shown only when GET /month-result/access enables it. */}
         <Route path="/month-result" element={<HubOr tab="result"><Area area="month-result"><MonthResultPage /></Area></HubOr>} />
+        {/* PD-103: the supervisor month is the first view of the "حصيلة المشرفات" tab; its own address leads there (month and staff kept). */}
+        <Route path="/supervisor-month" element={<ParentMoneyMoved section="income" tab="supervisors" />} />
         <Route path="/finance" element={<HubArea><FinanceHubPage /></HubArea>} />
         <Route path="/finance/payslip/:kind/:id" element={<HubArea><PayslipPage /></HubArea>} />
         <Route path="/finance/items/:departmentId" element={<HubArea><ItemsPage /></HubArea>} />

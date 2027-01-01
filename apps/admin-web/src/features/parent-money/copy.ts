@@ -4,5 +4,5 @@ export const PM = {
   tabs: { en: 'Parent payments sections', ar: 'أقسام مدفوعات أولياء الأمور' },
   instalments: { en: 'Instalments', ar: 'الأقساط' },
   payments: { en: 'Payments', ar: 'المدفوعات' },
-  income: { en: 'Money in', ar: 'الفلوس الداخلة' },
+  income: { en: 'Supervisor month', ar: 'حصيلة المشرفات' },
 } as const

@@ -3,6 +3,7 @@ import { useSession } from '@/core/auth/SessionProvider'
 import { canOpenArea, isSuperAdmin } from '@/core/permissions/capabilities'
 import { useInstalmentAccess } from '@/features/instalments/hooks'
 import { useMoneyInAccess } from '@/features/money-in/hooks'
+import { useSupervisorMonthAccess } from '@/features/supervisor-month/hooks'
 import { useDestinations } from '@/app/useDestinations'
 import { entriesOf } from '@/app/navigation'
 
@@ -18,6 +19,8 @@ export function useParentMoneyAccess(waitForIncome = false): { loading: boolean;
   const operator = staff !== null && !isSuperAdmin(staff.role)
   const billing = useInstalmentAccess(operator)
   const moneyIn = useMoneyInAccess(staff !== null)
+  // PD-103: the supervisor month is a view of the same tab, on its own server answer (the super admin and a department manager).
+  const supervisorMonth = useSupervisorMonthAccess(staff !== null)
   return useMemo(() => {
     if (!staff) return { loading: true, sections: [] }
     // Only an explicit "no" from the server hides the instalment and payment tabs (the route already needs the role, as the pages did).
@@ -25,10 +28,10 @@ export function useParentMoneyAccess(waitForIncome = false): { loading: boolean;
     const sections: ParentMoneySection[] = []
     if (reader && canOpenArea(staff.role, 'instalments')) sections.push('instalments')
     if (reader && canOpenArea(staff.role, 'payments')) sections.push('payments')
-    if (moneyIn.data?.enabled === true && canOpenArea(staff.role, 'money-in')) sections.push('income')
+    if ((moneyIn.data?.enabled === true && canOpenArea(staff.role, 'money-in')) || (supervisorMonth.data?.enabled === true && (canOpenArea(staff.role, 'payments') || canOpenArea(staff.role, 'money-in')))) sections.push('income')
     // A link to the Money in tab waits for the server's word before falling back to Payments.
-    return { loading: waitForIncome && moneyIn.isLoading, sections }
-  }, [staff, billing.data, moneyIn.data, moneyIn.isLoading, waitForIncome])
+    return { loading: waitForIncome && (moneyIn.isLoading || supervisorMonth.isLoading), sections }
+  }, [staff, billing.data, moneyIn.data, moneyIn.isLoading, supervisorMonth.data, supervisorMonth.isLoading, waitForIncome])
 }
 
 /** Where parent money lives for this person (the Payments item's path, `/payments` or `/admin/payments`), and the paths of the tabs they have: null when they have not that tab. */
