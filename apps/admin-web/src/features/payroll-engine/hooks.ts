@@ -50,8 +50,14 @@ export function useNameRequests(teacherId: string, month: string, enabled = true
 export function useStudentTiers(enabled = true) {
   return useQuery({ queryKey: payrollEngineKeys.studentTiers, queryFn: payrollEngineApi.studentTiers, enabled })
 }
-export function useStudentCount(teacherId: string, month: string, enabled = true) {
-  return useQuery({ queryKey: payrollEngineKeys.studentCount(teacherId, month), queryFn: () => payrollEngineApi.studentCount(teacherId, month), enabled })
+/** `preview`: the subjects to count instead of the saved ones (null = the saved choice), so the total shows before anyone saves. */
+export function useStudentCount(teacherId: string, month: string, enabled = true, preview: string[] | null = null) {
+  return useQuery({
+    queryKey: [...payrollEngineKeys.studentCount(teacherId, month), preview === null ? 'saved' : [...preview].sort().join(',')],
+    queryFn: () => payrollEngineApi.studentCount(teacherId, month, preview ?? undefined),
+    enabled,
+    placeholderData: (prev) => prev,
+  })
 }
 
 /** Every step changes the same payslip, the department list and (once approved) the month result. */
@@ -76,6 +82,7 @@ export const useSetPayee = () => useStep((v: Parameters<typeof payrollEngineApi.
 export const useSetNameRequest = () => useStep((v: Parameters<typeof payrollEngineApi.setNameRequest>[0]) => payrollEngineApi.setNameRequest(v))
 
 export const useSetStudentTiers = () => useStep((v: Parameters<typeof payrollEngineApi.setStudentTiers>[0]) => payrollEngineApi.setStudentTiers(v))
+export const useSetCountSubject = () => useStep((v: Parameters<typeof payrollEngineApi.setCountSubject>[0]) => payrollEngineApi.setCountSubject(v))
 export const useAdjustStudentCount = () => useStep((v: Parameters<typeof payrollEngineApi.adjustStudentCount>[0]) => payrollEngineApi.adjustStudentCount(v))
 
 // ---- phase 7: the owner-set bonus rates and the cross-sale marker

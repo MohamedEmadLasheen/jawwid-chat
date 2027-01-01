@@ -1,6 +1,6 @@
 import { TeacherPayFeedReader } from '../teacher-file/teacher-pay-feed.reader';
 import { StudentTierReader } from './student-tier.reader';
-import { isTierStudent, scopeUsesTier, tierRateFor, tiersApplyTo, type StudentCount, type TeacherScope, type TierSettings } from './student-tier-rules';
+import { isTierLesson, scopeUsesTier, tierRateFor, tiersApplyTo, type StudentCount, type TeacherScope, type TierSettings } from './student-tier-rules';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
@@ -737,9 +737,10 @@ export class PayrollEngineService {
 
     // The hourly teachers' lessons: counted by chat.lesson_counts (the one rule) or a held trial whose student subscribed; paid only with a report.
     const hourlyIds = teachers.filter((t) => terms.find((x) => x.teacher_id === t.id)?.salary_type === 'hourly').map((t) => t.id);
-    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean; category: string | null; is_arab: boolean | null; group_id: string | null; group_rate: string | null; group_currency: string | null }[]>`
+    const lessonRows = hourlyIds.length === 0 ? [] : await this.prisma.$queryRaw<{ teacher_id: string; minutes: number; kind: string; name_requested: boolean; has_report: boolean; category: string | null; course_id: string | null; learner_id: string | null; is_arab: boolean | null; group_id: string | null; group_rate: string | null; group_currency: string | null }[]>`
       select l.teacher_id::text, round(extract(epoch from (l.ends_at - l.starts_at)) / 60)::int as minutes, l.kind,
-             (select c.category from chat.learner_enrollment e join chat.course c on c.id = e.course_id where e.learner_id = l.learner_id) as category,
+             -- PD-93 amendment: the lesson's OWN subject (an added subject is its own course), else the student's main course.
+             c.category as category, c.id::text as course_id, l.learner_id::text as learner_id,
              (select m.is_arab from chat.learner_arab_mark m where m.learner_id = l.learner_id) as is_arab,
              exists (select 1 from chat.payroll_name_request n where n.learner_id = l.learner_id and n.teacher_id = l.teacher_id) as name_requested,
              -- A trial has no written report by design (the Sales outcome closes it); a subscribed one is paid like any lesson.
@@ -747,6 +748,9 @@ export class PayrollEngineService {
              -- PD-94: a group lesson, or a trial for a whole group, is paid on its own line at the group's rate in force on the lesson's day.
              coalesce(l.group_id, tp.lesson_group_id)::text as group_id, gp.hourly_rate::text as group_rate, gp.currency as group_currency
         from chat.lesson l
+        left join chat.learner_subject js on js.id = l.subject_id
+        left join chat.learner_enrollment en on en.learner_id = l.learner_id and l.subject_id is null
+        left join chat.course c on c.id = coalesce(js.course_id, en.course_id)
         left join chat.trial_prospect tp on tp.id = l.prospect_id
         left join lateral (select p.hourly_rate, p.currency from chat.lesson_group_pay p
                             where p.group_id = coalesce(l.group_id, tp.lesson_group_id)
@@ -802,7 +806,7 @@ export class PayrollEngineService {
       // PD-94: only private lessons can be tier hours (`mine` holds no group lesson and no group trial).
       const paid: PaidLesson[] = mine.filter((r) => r.has_report).map((r) => ({
         minutes: r.minutes, nameRequested: r.name_requested, trial: r.kind === 'trial',
-        tier: myCount !== undefined && r.kind !== 'trial' && isTierStudent(myScope, r.is_arab, r.category),
+        tier: myCount !== undefined && r.kind !== 'trial' && isTierLesson(myScope, r.is_arab, r.category, r.course_id, new Set(myCount.optIns), r.learner_id !== null && myCount.addedLearners.includes(r.learner_id)),
       }));
       const manualOf = (kind: 'bonus' | 'deduction'): InputLine[] => p.kind === 'staff' ? [] : lines.filter((l) => l.payee_id === p.rowId && l.kind === kind)
         .map((l) => ({ id: l.id, amountMinor: toNum(l.amount_minor), reason: l.reason, source: 'manual' as const }));
