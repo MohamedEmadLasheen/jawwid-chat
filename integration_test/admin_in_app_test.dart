@@ -42,14 +42,6 @@ List<String> _texts([int max = 45]) => find
     .take(max)
     .toList();
 
-List<String> _tooltips() => find
-    .byType(Tooltip)
-    .evaluate()
-    .map((e) => (e.widget as Tooltip).message ?? '')
-    .where((x) => x.isNotEmpty)
-    .toSet()
-    .toList();
-
 Future<void> _dismissPrompts(WidgetTester t) async {
   for (var i = 0; i < 5; i++) {
     final cont = find.byKey(const ValueKey('push-explainer-continue'));
@@ -74,8 +66,6 @@ Future<void> _dismissPrompts(WidgetTester t) async {
     break;
   }
 }
-
-bool _typed = false;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
