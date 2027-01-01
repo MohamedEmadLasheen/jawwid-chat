@@ -1,0 +1,44 @@
+/* PD-103: the supervisor month. Tables on wide screens; cards below 768px, so a phone never scrolls sideways. */
+.svm-page { min-inline-size: 0; }
+.svm-intro, .svm-note { margin-block: var(--space-3); color: var(--ink-muted); line-height: 1.6; }
+.svm-month { max-inline-size: 220px; margin-block: var(--space-3); }
+.svm-month .input { inline-size: 100%; min-block-size: 44px; }
+.svm-total { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); padding: var(--space-4); margin-block: var(--space-4); background: var(--surface, #fff); border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); }
+.svm-total > div { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
+.svm-label { font-size: var(--fs-sm); color: var(--ink-muted); }
+.svm-big { font-size: var(--fs-lg, 1.4rem); }
+.svm-sub { display: block; font-size: var(--fs-sm); color: var(--ink-muted); line-height: 1.5; }
+.svm-muted { color: var(--ink-muted); }
+.svm-plus { color: var(--ink-muted); }
+.svm-paid { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px; }
+.svm-notice { margin: 0 0 var(--space-4); padding: 10px var(--space-4); border-radius: var(--radius-md, 8px); background: var(--waiting-bg, #fff6e0); color: var(--ink); line-height: 1.5; }
+.svm-sheet { background: var(--surface, #fff); border: 1px solid var(--line-2, #e5e5e5); border-radius: var(--radius-md, 8px); margin-block-end: var(--space-5); overflow-wrap: anywhere; }
+.svm-undecided { border-color: var(--waiting, #d9a400); }
+.svm-h { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--fs-md); }
+.svm-sheet > .svm-sub { padding-inline: var(--space-4); padding-block-end: var(--space-2); }
+.svm-table { inline-size: 100%; border-collapse: collapse; }
+.svm-table th, .svm-table td { padding: 10px var(--space-3); text-align: start; vertical-align: top; border-block-end: 1px solid var(--line-2, #eee); }
+.svm-table thead th { font-size: var(--fs-sm); color: var(--ink-muted); font-weight: 600; }
+.svm-table tfoot th, .svm-table tfoot td { font-weight: 700; border-block-end: 0; }
+.svm-who { font-weight: 600; }
+.svm-act { text-align: end; }
+.svm-facts { display: flex; flex-wrap: wrap; gap: var(--space-5); margin: 0; padding: var(--space-3) var(--space-4); }
+.svm-facts dt { font-size: var(--fs-sm); color: var(--ink-muted); }
+.svm-facts dd { margin: 0; font-weight: 600; }
+.svm-tag { display: inline-block; margin-inline-start: 8px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-sm); background: var(--line-2, #eee); color: var(--ink); }
+.svm-tag--yes { background: var(--ok-bg, #e3f5ea); }
+.svm-back { margin-block: var(--space-2) var(--space-3); min-block-size: 44px; }
+.svm-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (max-width: 767px) {
+  .svm-table, .svm-table tbody, .svm-table tfoot, .svm-table tr, .svm-table td, .svm-table tfoot th, .svm-table tbody th { display: block; inline-size: 100%; box-sizing: border-box; }
+  .svm-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .svm-row { padding: var(--space-3); border-block-end: 1px solid var(--line-2, #eee); }
+  .svm-table td, .svm-table tbody th { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: var(--space-3); }
+  .svm-table tbody th.svm-who { display: block; font-size: var(--fs-md); }
+  .svm-table td[data-label]::before { content: attr(data-label); color: var(--ink-muted); font-size: var(--fs-sm); flex: none; }
+  .svm-table tfoot td, .svm-table tfoot th { display: flex; justify-content: space-between; padding: var(--space-3); }
+  .svm-act { justify-content: flex-end; }
+  .svm-act .btn { inline-size: 100%; min-block-size: 44px; }
+}
+.svm-act .btn { min-block-size: 44px; }

@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-909 routes.
+912 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -765,6 +765,9 @@ Only staff callers are checked. The service behind each route still decides depa
 | POST | `/api/v1/subscriptions/:id/void` | billing.record | `billing/subscriptions.controller.ts#SubscriptionsController.void` |
 | GET | `/api/v1/subscriptions/renewal-requests` | subscriptions.view | `billing/subscriptions.controller.ts#SubscriptionsController.renewalRequests` |
 | POST | `/api/v1/supervision-conversations/ensure-all` | supervision.chats | `supervision/supervision.controller.ts#SupervisionController.ensureAll` |
+| GET | `/api/v1/supervisor-month` | org.view | `supervisor-month/supervisor-month.controller.ts#SupervisorMonthController.list` |
+| GET | `/api/v1/supervisor-month/:staffId` | org.view | `supervisor-month/supervisor-month.controller.ts#SupervisorMonthController.detail` |
+| GET | `/api/v1/supervisor-month/access` | org.view | `supervisor-month/supervisor-month.controller.ts#SupervisorMonthController.access` |
 | GET | `/api/v1/suspensions` | students.view | `lessons/lifecycle.controller.ts#LifecycleController.suspensions` |
 | POST | `/api/v1/suspensions/:id/end` | students.manage | `lessons/lifecycle.controller.ts#LifecycleController.end` |
 | POST | `/api/v1/suspensions/:id/extend` | students.manage | `lessons/lifecycle.controller.ts#LifecycleController.extend` |
