@@ -148,7 +148,6 @@ export const AREA_DESTINATION: Record<NavArea, DestinationKey | null> = {
   'money-in': 'finance',
   expenses: 'finance',
   'month-result': 'finance',
-  'supervisor-month': 'finance',
   payroll: 'finance',
   'sales-pipeline': 'sales',
   'lesson-groups': 'scheduling',
@@ -206,7 +205,6 @@ export const AREA_PATH: Record<OperatorArea, string> = {
   'money-in': '/money-in',
   expenses: '/expenses',
   'month-result': '/month-result',
-  'supervisor-month': '/supervisor-month',
   payroll: '/payroll',
 }
 
@@ -243,7 +241,6 @@ const AREA_ICON: Record<OperatorArea, IconName> = {
   'money-in': 'payments',
   expenses: 'payments',
   'month-result': 'payments',
-  'supervisor-month': 'payments',
   payroll: 'payments',
 }
 
@@ -322,8 +319,6 @@ const ADMIN_AREA_ENTRIES: readonly AdminAreaEntry[] = [
   { area: 'expenses', destination: 'finance' },
   // Phase 5: Month result, on the server's word (GET /month-result/access).
   { area: 'month-result', destination: 'finance' },
-  // PD-103: the supervisor month (حصيلة المشرفات), on the server's word (GET /supervisor-month/access).
-  { area: 'supervisor-month', destination: 'finance' },
   // Teacher pay is finance, not login accounts: Payroll (المرتبات), first tab Teacher pay, then its settings.
   { area: 'payroll', destination: 'finance' },
 ]
@@ -369,7 +364,6 @@ function adminDestinations(access: DepartmentAccess = {}): Map<DestinationKey, N
   for (const e of ADMIN_AREA_ENTRIES) {
     if (e.area === 'expenses' && (access.moneyOut !== true || hubOn(access))) continue
     if (e.area === 'month-result' && (access.monthResult !== true || hubOn(access))) continue
-    if (e.area === 'supervisor-month' && access.supervisorMonth !== true) continue
     const hub = e.area === 'payroll' && hubOn(access)
     const entry: NavEntry = {
       key: e.area,

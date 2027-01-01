@@ -9,7 +9,7 @@ import { canOpenArea, isDepartment, isManager, isOperator, isSuperAdmin, navArea
 
 const KEYS: Array<keyof DepartmentAccess> = [
   'lessonManager', 'sales', 'operations', 'billingReader', 'materialsWorkspace', 'calendar', 'supervisionPage', 'teacherFiles', 'certificates',
-  'teacherAttendance', 'teacherGrants', 'moderation', 'announcements', 'moneyIn', 'moneyOut', 'monthResult', 'supervisorMonth', 'payrollTabs',
+  'teacherAttendance', 'teacherGrants', 'moderation', 'announcements', 'moneyIn', 'moneyOut', 'monthResult', 'payrollTabs',
 ]
 
 /** Every on/off combination would be 2^17; each key alone, none and all cover every branch of the area table. */

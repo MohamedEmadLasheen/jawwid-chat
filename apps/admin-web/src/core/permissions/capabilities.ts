@@ -51,7 +51,6 @@ export type NavArea =
   | 'money-in'
   | 'expenses'
   | 'month-result'
-  | 'supervisor-month'
   | 'payroll'
   | 'settings'
 
@@ -105,7 +104,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // `materials` (PD-29) is offered under More beside the Admin Portal's sections.
     // `schedule` (PD-38) is offered under People beside the Admin Portal's sections.
     // `certificates` (PD-41) is offered under People: the page and its types.
-    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'calls', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'hiring', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'supervisor-month', 'settings']
+    return ['chat', 'tasks', 'dashboard', 'stories', 'teachers', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'calls', 'accounts', 'materials', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'cases', 'certificates', 'hiring', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
   }
   if (isManager(role)) {
     // PD-8: the department's structure -- children's supervisors and backups.
@@ -118,7 +117,7 @@ export function visibleAreas(role: StaffRole): NavArea[] {
     // the Teachers manager (see SERVER_CONFIRMED_AREAS).
     // PD-38: the scheduling calendar -- offered only when the server confirms it.
     // PD-41: the Certificates page -- offered when GET /certificates/access opens it.
-    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'hiring', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'supervisor-month', 'settings']
+    return ['chat', 'calls', 'organization', 'teachers', 'schedule', 'teacher-schedules', 'student-schedules', 'students', 'needs-action', 'instalments', 'parents', 'payments', 'sales-pipeline', 'lesson-groups', 'trials', 'new-students', 'tasks', 'dashboard', 'stories', 'announcements', 'accounts', 'materials', 'cases', 'certificates', 'hiring', 'moderation', 'teacher-attendance', 'payroll', 'money-in', 'expenses', 'month-result', 'settings']
   }
   if (isOperator(role)) {
     // No coverage configuration, no manager dashboard, no config editing.
@@ -225,8 +224,6 @@ export interface DepartmentAccess {
   moneyOut?: boolean
   /** Phase 5: GET /month-result/access answers enabled -- the Month result page. */
   monthResult?: boolean
-  /** PD-103: GET /supervisor-month/access answers enabled -- the supervisor month page (حصيلة المشرفات). */
-  supervisorMonth?: boolean
   /** Payroll tabs: GET /payroll-tabs/access answers enabled -- the department tabs of Payroll (المرتبات). */
   payrollTabs?: boolean
 }
@@ -282,8 +279,6 @@ const SERVER_CONFIRMED_AREAS: Partial<Record<NavArea, (a: DepartmentAccess) => b
   expenses: (a) => a.moneyOut === true,
   // Phase 5: Month result, on GET /month-result/access.
   'month-result': (a) => a.monthResult === true,
-  // PD-103: the supervisor month, on GET /supervisor-month/access (the super admin and a department manager).
-  'supervisor-month': (a) => a.supervisorMonth === true,
   // Payroll (Finance): the teacher pay screens keep the teacher file's own gate -- the super admin and the Teachers department.
   // ...and the department tabs, on GET /payroll-tabs/access (a Sales or Operations manager has no teacher-file gate).
   payroll: (a) => a.lessonManager === true || a.payrollTabs === true,

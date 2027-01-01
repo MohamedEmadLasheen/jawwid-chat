@@ -1,6 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { PageHeader } from '@/shared/components/PageHeader'
 import { LoadingState, QueryBoundary } from '@/shared/components/States'
 import { Money as Amount } from '@/features/payments/Money'
 import { currentMonth } from '@/features/money-in/format'
@@ -44,7 +43,8 @@ function Section({ title, children, testId }: { title: string; children: ReactNo
   )
 }
 
-export function SupervisorMonthPage({ eyebrow }: { eyebrow?: string }) {
+/** The "المشرفات" view of the حصيلة المشرفات tab (no page header of its own: the tab holds it). Its month and staff live in the address. */
+export function SupervisorMonthPage() {
   const tx = useCopy()
   const [params, setParams] = useSearchParams()
   const access = useSupervisorMonthAccess()
@@ -64,7 +64,6 @@ export function SupervisorMonthPage({ eyebrow }: { eyebrow?: string }) {
   )
   return (
     <div className="svm-page">
-      <PageHeader eyebrow={eyebrow} title={tx(S.title)} />
       {access.isLoading ? (
         <LoadingState />
       ) : access.data?.enabled !== true ? (

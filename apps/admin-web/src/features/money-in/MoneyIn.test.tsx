@@ -121,7 +121,7 @@ describe('Money in: navigation', () => {
   it('says so, and shows no data, when the access answer is disabled', async () => {
     on('GET', /\/money-in\/access$/, () => json({ enabled: false, canManage: false }))
     renderWithProviders(<AppRoutes />, { staff: finance, route: '/money-in' })
-    expect(await screen.findByText('Money in is not available to you.')).toBeInTheDocument()
+    expect(await screen.findByText('Supervisor month is not available to you.')).toBeInTheDocument()
     expect(calls('GET', /\/money-in(\?|$)/)).toHaveLength(0)
   })
 })

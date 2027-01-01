@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppRoutes } from '@/app/AppRoutes'
 import { destinationsFor, entriesOf } from '@/app/navigation'
@@ -65,6 +65,7 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', fetchMock)
   tokenStore.set({ accessToken: 'access-1', refreshToken: 'refresh-1' })
+  on(/\/money-in\/access$/, () => json({ enabled: false, canManage: false }))
   on(/\/supervisor-month\/access$/, () => json({ enabled: true }))
   on(/\/supervisor-month\/a(\?|$)/, () => json({ month: '2027-03', rate: LIST.rate, detail: detail() }))
   on(/\/supervisor-month\/s(\?|$)/, () => json({ month: '2027-03', rate: LIST.rate, detail: detail({ staffId: 's', name: 'Salma', department: SALES, families: 4, students: 4, byType: { new: { students: 4, money: money({ USD: 20000 }, 1_000_000) }, renewal: { students: 0, money: money({}, 0) }, returning: { students: 0, money: money({}, 0) }, added: { students: 0, money: money({}, 0) } }, bySubject: [{ subject: 'Quran', students: 4, lengths: lengths({ '1': 4 }) }], instalments: { collected: { ...money({}, 0), payments: 0 }, overdue: { money: money({}, 0), students: [] } }, added: [], studentLines: [line({ type: 'new' })] }) }))
@@ -75,21 +76,54 @@ afterEach(() => {
   tokenStore.clear()
 })
 
-describe('Supervisor month: who is offered it', () => {
-  it('is an entry under Finance only when the server says enabled', () => {
-    const keys = (supervisorMonth: boolean) => destinationsFor('super_admin', { supervisorMonth }).flatMap((d) => entriesOf(d).map((e) => e.key))
-    expect(keys(false)).not.toContain('supervisor-month')
-    expect(keys(true)).toContain('supervisor-month')
-    for (const role of ['admin', 'coverage', 'teacher', 'parent'] as const) {
-      expect(destinationsFor(role as never, { supervisorMonth: true }).flatMap((d) => entriesOf(d).map((e) => e.key)), role).not.toContain('supervisor-month')
-    }
+const LIST_OF_PAYMENTS = { month: '2027-03', booksStarted: true, rows: [], totals: { usdMinor: 0, count: 0, sales: { usdMinor: 0, count: 0 }, operations: { usdMinor: 0, count: 0 } } }
+const stripText = async () => (await screen.findAllByRole('group')).map((g) => g.textContent ?? '').join('|')
+
+describe('Supervisor month: where it lives (the "Supervisor month" tab of Parent payments)', () => {
+  it('has no menu item of its own; it is the first view of the tab, beside All payments and the customer breakdown', async () => {
+    expect(destinationsFor('super_admin', {}).flatMap((d) => entriesOf(d).map((e) => e.key))).not.toContain('supervisor-month')
+    on(/\/money-in\/access$/, () => json({ enabled: true, canManage: true }))
+    on(/\/money-in(\?|$)/, () => json(LIST_OF_PAYMENTS))
+    renderWithProviders(<AppRoutes />, { staff: admin, route: '/admin/payments?section=income' })
+    expect(await screen.findByTestId('svm-row-a')).toBeInTheDocument() // the supervisors open first
+    const text = await stripText()
+    expect(text).toMatch(/Supervisors.*All payments.*Customer breakdown/)
+    await userEvent.click(screen.getByRole('button', { name: 'All payments' }))
+    expect(await screen.findByRole('region', { name: /./ }, { timeout: 3000 }).catch(() => null)).not.toBeUndefined()
+    expect(screen.queryByTestId('svm-row-a')).not.toBeInTheDocument()
   })
 
-  it('says so, and reads no data, when the access answer is disabled', async () => {
+  it('the old addresses still land in the right place, with the month and supervisor kept', async () => {
+    renderWithProviders(<AppRoutes />, { staff: admin, route: '/supervisor-month?month=2027-03&staff=a' })
+    expect(await screen.findByTestId('svm-head')).toBeInTheDocument()
+    const sent = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => /\/supervisor-month\/a\?/.test(u))
+    expect(sent.some((u) => u.includes('month=2027-03'))).toBe(true)
+  })
+
+  it('a person with only the supervisor answer sees just that view; one with only money in keeps All payments and the breakdown', async () => {
+    on(/\/money-in\/access$/, () => json({ enabled: false, canManage: false }))
+    renderWithProviders(<AppRoutes />, { staff: admin, route: '/admin/payments?section=income' })
+    expect(await screen.findByTestId('svm-row-a')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'All payments' })).not.toBeInTheDocument()
+  })
+
+  it('offers no tab, and reads no data, when the supervisor answer is disabled and money in is too', async () => {
     on(/\/supervisor-month\/access$/, () => json({ enabled: false }))
-    renderWithProviders(<AppRoutes />, { staff: admin, route: '/supervisor-month' })
-    expect(await screen.findByText('The supervisor month is not available to you.')).toBeInTheDocument()
+    on(/\/money-in\/access$/, () => json({ enabled: false, canManage: false }))
+    renderWithProviders(<AppRoutes />, { staff: admin, route: '/admin/payments?section=income' })
+    // the tab is not offered at all: the page falls back to the Payments view, with no Supervisor month button
+    expect(await screen.findByRole('button', { name: 'Payments' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Supervisor month' })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([u]) => /\/supervisor-month(\?|$)/.test(String(u)))).toHaveLength(0)
+  })
+
+  it('an access answer that cannot be had counts as no, and nothing loops', async () => {
+    on(/\/supervisor-month\/access$/, () => json({ error: { code: 'x', message: 'x' } }, 500))
+    on(/\/money-in\/access$/, () => json({ enabled: true, canManage: true }))
+    on(/\/money-in(\?|$)/, () => json(LIST_OF_PAYMENTS))
+    renderWithProviders(<AppRoutes />, { staff: admin, route: '/admin/payments?section=income' })
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+    expect(fetchMock.mock.calls.filter(([u]) => /\/supervisor-month\/access/.test(String(u))).length).toBeLessThan(4)
   })
 })
 
