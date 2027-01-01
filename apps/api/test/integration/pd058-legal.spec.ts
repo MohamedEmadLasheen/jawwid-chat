@@ -45,6 +45,7 @@ import { applyInfrastructure } from '../../src/infra/http/bootstrap';
 import { TeacherFileModule } from '../../src/teacher-file/teacher-file.module';
 import { LessonModule } from '../../src/lessons/lesson.module';
 import { StaffAccountsModule } from '../../src/staff-accounts/staff-accounts.module';
+import { HiringStageBarModule } from '../../src/hiring-stage-bar/hiring-stage-bar.module';
 import { WhiteboardModule } from '../../src/whiteboards/whiteboard.module';
 import { BillingModule } from '../../src/billing/billing.module';
 import { ScheduledCallModule } from '../../src/scheduled-calls/scheduled-call.module';
@@ -233,7 +234,7 @@ beforeAll(async () => {
   process.env.REDIS_URL = REDIS_URL;
   const moduleRef = await Test.createTestingModule({
     imports: [
-      PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule,
+      PlatformModule, AuthModule, CommunicationModule, TeacherFileModule, LessonModule, StaffAccountsModule, HiringStageBarModule,
       WhiteboardModule, BillingModule, ScheduledCallModule, ScheduledMessageModule, AccountDeletionModule, AccountAdminModule, LessonAudioModule,
       ModerationModule, RewardModule, CertificateModule, StaffProfileModule, OccasionsModule, FinanceModule, MoneyInModule, MoneyOutModule, MonthResultModule, PayrollTabsModule, PayrollEngineModule, StudentArabMarkModule, AppUpdateModule, StudentSubjectsModule,
     ],

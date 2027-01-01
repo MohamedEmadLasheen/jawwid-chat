@@ -1205,6 +1205,12 @@ export class PayrollEngineService {
         insert into chat.fin_fx_rate (organization_id, currency, rate_date, units_per_usd, source, note, created_by)
         values (${w.orgId}::uuid, 'EGP', ${day}::date, ${rate}, 'manual', ${note}, ${w.staffId}::uuid) returning id::text`;
       await this.audit.audit(tx, { actorId: w.staffId, action: 'finance.rate_overridden', entity: 'fin_fx_rate', entityId: r.id, after: { currency: 'EGP', date: day }, reason: note ?? 'payroll rate override' });
+      // The month's slips that are not approved yet follow the edited rate, the ones already submitted to the owner too (every department):
+      // the rate frozen with a submission is replaced. An approved slip keeps its own rate (chat.payroll_slip), an approved department keeps its
+      // record, a slip's status does not change, advances stay in EGP.
+      await tx.$executeRaw`
+        update chat.payroll_submission set rate_egp_per_usd = ${rate}, rate_date = ${day}::date, rate_source = 'manual'
+         where organization_id = ${w.orgId}::uuid and month = ${first}::date and status = 'submitted'`;
     });
     return this.rate(actorId, first.slice(0, 7));
   }

@@ -6145,6 +6145,12 @@ class L10nAr extends L10n {
   String get appUpdateRequiredTitle => 'لازم تحدّث التطبيق عشان تكمل';
 
   @override
+  String get hiringStageClose => 'إغلاق';
+
+  @override
+  String get hiringStageContinue => 'متابعة';
+
+  @override
   String get occasionCelebrationClose => 'إغلاق';
 
   @override

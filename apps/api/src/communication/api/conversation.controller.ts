@@ -118,6 +118,7 @@ export class ConversationController {
       this.mentions ? this.mentions.viewerMentions(ids, actor.actorId) : Promise.resolve(new Map<string, ViewerMentionDto>()),
     ]);
     // The viewer's PRIVATE labels (staff only); families never get the field.
+    const subjectTags = await this.conversations.subjectTagsFor(rows);
     const labels = actor.kind === 'staff' && this.tools ? await this.tools.labelsFor(actor.actorId, ids) : null;
     const speakAs = actor.kind === 'staff' ? await this.conversations.speakAsOptions(actor, ids) : new Map<string, { supervisorId: string; supervisorName: string }>();
     const supervisors = actor.kind === 'staff' ? await this.conversations.supervisorsOf(ids) : new Map<string, { id: string; name: string }>();
@@ -171,6 +172,7 @@ export class ConversationController {
             : null,
           // The group's own photo first, its one child's second (a 1:1 has neither: a client pictures it by the other member).
           avatarUrl: c.type === 'direct' ? null : groupAvatarUrl(c.id, actor.actorId, c.avatarObjectKey, children.get(c.id)),
+          ...(subjectTags.has(c.id) ? { subject: subjectTags.get(c.id) } : {}),
           ...(labels ? { labels: labels.get(c.id) ?? [] } : {}),
           cover: covers.get(c.id) ?? null,
           speakAs: speakAs.get(c.id) ?? null,
@@ -327,7 +329,9 @@ export class ConversationController {
     const packageClosure = await this.packageClosureView(actor, conversation);
     const packageExtras = await this.packageExtrasView(actor, conversation);
     const hiddenHistory = await this.authz.historyHiddenFrom(actor, conversation.id);
+    const subjectTag = (await this.conversations.subjectTagsFor([conversation])).get(conversation.id);
     const dto = toConversationDto(conversation, members.map((m) => (away.has(m.actorId) ? { ...m, away: away.get(m.actorId) } : m)), {
+      ...(subjectTag ? { subject: subjectTag } : {}),
       unreadCount: hiddenHistory ? 0 : await this.messages.unreadCount(id, actorId),
       viewerRequiresApproval: false, // PD-14
       ...(this.shield ? { lessonLink: await this.shield.lessonLinkFor(conversation, members.some((m) => m.actorKind === 'teacher')) } : {}),

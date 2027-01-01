@@ -10,6 +10,7 @@ import { NotificationService } from '../communication/notifications/notification
 import { LessonWriter } from '../lessons/lesson-writer';
 import { ReminderService } from '../communication/notifications/reminder.service';
 import { NotificationPipeline } from '../communication/notifications/notification-pipeline.service';
+import { stoppedPushLearner } from '../platform/package-lock-notice';
 import { lockScreenTemplate } from '../billing/lock-screen-push';
 import { CardKind } from '../communication/contracts/vocab';
 import { LessonService } from '../lessons/lesson.service';
@@ -259,13 +260,20 @@ export class SubscriptionEffects {
       const groups = added
         ? added.conversationId ? await tx.conversation.findMany({ where: { id: added.conversationId, archivedAt: null } }) : []
         : await this.groupsOf(tx, learner.id);
+      // The teacher reads the student's own group only (never a family group): the push says "only this subject" when THAT chat stays open.
+      let someChatStaysOpen = false;
       for (const group of groups) {
-        await this.lessons.postCardInto(tx, group, null, null, kind, subject, lang);
+        // PD-97 case B: a closed subject whose chat still holds an open subject does NOT lock the chat; the card must not say it does.
+        const chatStaysOpen =
+          ev.kind === 'closed' && (await tx.$queryRaw<Array<{ closed: boolean }>>`SELECT chat.conversation_package_closed(${group.id}::uuid) AS closed`)[0]?.closed === false;
+        if (chatStaysOpen && group.type === 'student_group') someChatStaysOpen = true;
+        await this.lessons.postCardInto(tx, group, null, null, kind, chatStaysOpen ? { ...subject, chatStaysOpen: true } : subject, lang);
       }
+      const stoppedSubjectName = added ? (addedCourse?.name ?? null) : primaryCourseName;
       // Group package lock (owner, 2026-12-20): the parent and the teacher are told when the group locks, once per closing
       // (the event row is the memory). Nothing is pushed for a reopening: the group simply works again.
       return ev.kind === 'closed'
-        ? [() => this.stopLessonReminders(learner.id, added?.id ?? null), () => this.pushPackageClosed(ev, { ...learner, name: shownName }, lang, added?.teacherId ?? null)]
+        ? [() => this.stopLessonReminders(learner.id, added?.id ?? null), () => this.pushPackageClosed(ev, { ...learner, name: shownName }, lang, added?.teacherId ?? null, someChatStaysOpen ? stoppedSubjectName : null, stoppedSubjectName)]
         : [() => this.resumeLessonReminders(learner.id)];
     }
     // last_lesson: the family's direct chat with its supervisor, never the group (the teacher reads that), and one push.
@@ -302,18 +310,24 @@ export class SubscriptionEffects {
     learner: { id: string; name: string; familyId: string },
     lang: CardLanguage,
     subjectTeacherId: string | null = null,
+    /** Set only when the chat stays open for another subject: the subject whose lessons alone stopped. */
+    stayingOpenSubject: string | null = null,
+    /** Set only for a student with added subjects: the subject whose package ended (named in the parent's push). */
+    subjectName: string | null = null,
   ): Promise<void> {
+    const namedSubject = subjectName?.trim() ? subjectName.trim() : null;
     const parents = await this.prisma.contact.findMany({ where: { familyId: learner.familyId, isActive: true }, select: { id: true } });
     for (const p of parents) {
       await this.notifications.schedule({
         dedupeKey: `package_closed_parent:${ev.id}:${p.id}`,
-        templateKey: 'package_closed_parent',
+        // PD-97: a student with several subjects: the push names the subject that ended (no name: today's text).
+        templateKey: namedSubject ? 'package_closed_parent_subject' : 'package_closed_parent',
         eventType: 'package_closed',
         recipientId: p.id,
         locale: lang,
         priority: 'normal',
         familyId: learner.familyId,
-        variables: {},
+        variables: namedSubject ? { subject: namedSubject } : {},
         scheduledAt: new Date(),
       });
     }
@@ -331,7 +345,7 @@ export class SubscriptionEffects {
         priority: 'normal',
         respectQuietHours: false,
         familyId: learner.familyId,
-        variables: { learner: learner.name },
+        variables: { learner: stoppedPushLearner(learner.name, stayingOpenSubject, stayingOpenSubject !== null, 'ar') },
         scheduledAt: new Date(),
       });
     }

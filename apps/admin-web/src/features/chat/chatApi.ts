@@ -180,6 +180,8 @@ export interface ChatConversation {
   viewerMayWrite?: boolean
   /** Whose chat this is: the supervisor who runs the group / holds the private chat with a parent (staff viewers). */
   supervisor?: { id: string; name: string } | null
+  /** PD-97: the subject of this student group, only for a student with added subjects (the primary subject's chat too). */
+  subject?: { id: string | null; name: string } | null
   /** PD-36: people asked to step in who are not members (detail route). */
   summoned?: ChatSummoned[]
   /** PD-30: the group is locked for payment (detail route only); null otherwise. */

@@ -3,10 +3,13 @@ import { useParams } from 'react-router-dom'
 import { ApiError } from '@/core/api/errors'
 import { Badge } from '@/shared/components/Badge'
 import { Dialog, DialogCancelButton } from '@/shared/components/Dialog'
+import { useSession } from '@/core/auth/SessionProvider'
+import { holdsAny } from '@/core/permissions/capabilities'
+import { NewStaffAccountDialog, type AccountSubmitter } from '@/features/staff-accounts/NewStaffAccountDialog'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { QueryBoundary } from '@/shared/components/States'
 import { zonedLocalToIso } from '@/features/teacher-applicants/time'
-import { hiringApi, H_STAGE_LABEL, type HiringDetail, type HiringMove, type StoredAnswer } from './api'
+import { hiringApi, H_STAGE_LABEL, type HiringDetail, type HiringMove, type HiringMoveBody, type StoredAnswer } from './api'
 import { useAssignees, useHiringDetail, useHiringMutations } from './hooks'
 import './hiring.css'
 
@@ -37,6 +40,23 @@ function Detail({ d }: { d: HiringDetail }) {
   const m = useHiringMutations(d.id)
   const [move, setMove] = useState<HiringMove | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  const { staff } = useSession()
+  const [makeAccount, setMakeAccount] = useState(false)
+  // PD-101: a move into training or probation made by someone who may make accounts asks for the role in the same step.
+  const [withAccount, setWithAccount] = useState<HiringMoveBody | null>(null)
+  const submitter: AccountSubmitter | undefined = withAccount
+    ? {
+        mutate: (acct, o) => {
+          const { applicationId: _a, name: _n, email: _e, ...account } = acct
+          void _a; void _n; void _e
+          m.move.mutate({ ...withAccount, account }, { onSuccess: (r) => { if (r.account) o.onSuccess(r.account) } })
+        },
+        isPending: m.move.isPending,
+        error: m.move.error,
+        reset: m.move.reset,
+      }
+    : undefined
+  const accountStage = d.stage === 'training' || d.stage === 'probation' || d.stage === 'contract'
   return (
     <div className="hr-detail">
       <section className="sheet hr-card">
@@ -65,6 +85,13 @@ function Detail({ d }: { d: HiringDetail }) {
             ))}
           </div>
         )}
+        {accountStage && d.accountStaffId && <p className="rw-sub" role="status">تم إنشاء حساب لهذا المتقدم، ويظهر له شريط مرحلته في التطبيق.</p>}
+        {accountStage && !d.accountStaffId && holdsAny(staff, ['staff_accounts.create']) && (
+          <div className="hr-moves">
+            <button type="button" className="btn" onClick={() => setMakeAccount(true)}>إنشاء حساب للموظف</button>
+            <p className="rw-sub">يُنشأ الحساب بالبريد الذي كتبه في الاستمارة ويُربط بطلبه. من يعمل معنا بالفعل لا يحتاج هذا.</p>
+          </div>
+        )}
         {!d.can.manage && d.moves.length === 0 && d.stage !== 'contract' && d.stage !== 'rejected' && <p className="rw-sub">القرار في هذه المرحلة للمالك.</p>}
       </section>
 
@@ -75,11 +102,21 @@ function Detail({ d }: { d: HiringDetail }) {
       <MessageCard d={d} />
       <NotesCard d={d} onNote={m.note} />
       <HistoryCard d={d} />
+      {makeAccount && <NewStaffAccountDialog application={{ id: d.id, name: d.name, email: d.email }} onClose={() => setMakeAccount(false)} />}
+      {withAccount && submitter && (
+        <NewStaffAccountDialog
+          application={{ id: d.id, name: d.name, email: d.email }}
+          submitter={submitter}
+          title={`نقل إلى: ${H_STAGE_LABEL[withAccount.to]} وإنشاء حساب الموظف`}
+          onClose={() => { setWithAccount(null); setDone(`تم النقل: ${H_STAGE_LABEL[withAccount.to]} وأُنشئ حساب الموظف`) }}
+        />
+      )}
       {move && (
         <MoveDialog
           d={d}
           move={move}
           onClose={() => setMove(null)}
+          onAccount={(b) => { setMove(null); setWithAccount(b) }}
           onMoved={(label, emailed) => { setMove(null); setDone(`تم النقل: ${label}${emailed === true ? ' وأُرسلت الرسالة بالبريد' : emailed === false ? ' (لم يُرسل البريد، استخدم واتساب)' : ''}`) }}
         />
       )}
@@ -286,7 +323,7 @@ function HistoryCard({ d }: { d: HiringDetail }) {
   )
 }
 
-function MoveDialog({ d, move, onClose, onMoved }: { d: HiringDetail; move: HiringMove; onClose: () => void; onMoved: (label: string, emailed: boolean | null) => void }) {
+function MoveDialog({ d, move, onClose, onMoved, onAccount }: { d: HiringDetail; move: HiringMove; onClose: () => void; onMoved: (label: string, emailed: boolean | null) => void; onAccount: (body: HiringMoveBody) => void }) {
   const m = useHiringMutations(d.id)
   const [zone, setZone] = useState('Africa/Cairo')
   const [at, setAt] = useState('')
@@ -324,6 +361,8 @@ function MoveDialog({ d, move, onClose, onMoved }: { d: HiringDetail; move: Hiri
       if (internal.trim()) body.internalReason = internal.trim()
     }
     if (override.trim()) body.messageOverride = override.trim()
+    // into training or probation, by someone who may make accounts, for an applicant with none: the role is asked in the next step
+    if ((move.to === 'training' || move.to === 'probation') && d.can.createAccounts && !d.accountStaffId) return onAccount(body)
     m.move.mutate(body, { onSuccess: (r) => onMoved(H_STAGE_LABEL[move.to], r.emailed), onError: (e) => setError(msg(e)) })
   }
   return (
