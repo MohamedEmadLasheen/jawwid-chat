@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show immutable, kIsWeb;
+import 'package:flutter/foundation.dart' show immutable, kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/cache/cached_reads.dart';
 import '../../../core/data/http/attachment_uploader.dart' show UploadCancel;
 import '../../../core/data/repositories.dart';
 import '../../../core/data/wire/wire_vocab.dart';
@@ -271,7 +272,31 @@ class MessagesController extends Notifier<MessagesState> {
   /// reachable once the transport had real network latency in it.
   bool get _alive => ref.mounted;
 
+  /// True while the log still holds what was read from the phone's own storage and the network has not answered yet.
+  bool _fromStorage = false;
+
+  /// What the phone's storage seeded, so the network answer can tell it apart from what arrived since (an older page the person
+  /// scrolled to, a live message): only the seeded part is replaced, and the cursor of an older page already loaded is kept.
+  Set<String> _seededIds = const {};
+  bool _olderWhileSeeded = false;
+
   Future<void> loadInitial() async {
+    // 1.0.5 speed: the newest page this account last received paints at once; the network replaces it behind the bubbles.
+    if (state.log.isEmpty) {
+      final repo = _messages;
+      if (repo is CachedMessageReads) {
+        final cached = await (repo as CachedMessageReads).cachedHistory(conversationId);
+        if (!_alive) return;
+        if (cached != null && cached.items.isNotEmpty && state.log.isEmpty) {
+          _fromStorage = true;
+          _seededIds = {for (final m in cached.items) if (m.id != null) m.id!};
+          state = state.copyWith(
+            log: state.log.merge(cached.items, oldestCursor: cached.nextCursor, hasMoreOlder: cached.hasMore),
+            isLoadingInitial: false,
+          );
+        }
+      }
+    }
     // A thread that already shows messages (sent, queued or failed) is never replaced by a
     // spinner or an error view while it reloads: the bubbles stay and the reload runs behind
     // them. Only an empty thread shows the loading or error state.
@@ -281,17 +306,38 @@ class MessagesController extends Notifier<MessagesState> {
     try {
       final page = await _messages.history(conversationId);
       if (!_alive) return;
+      // What came from storage is replaced, not merged: a message deleted or hidden since is gone from the server's page, and
+      // it must not stay on screen. Messages still on their way (queued, sending, failed) are kept.
+      final olderLoaded = _fromStorage && _olderWhileSeeded;
+      final base = _fromStorage
+          ? MessageLog.empty().merge(state.log.messages.where((m) => m.deliveryState.isLocal || (m.id == null || !_seededIds.contains(m.id))))
+          : state.log;
+      final keepCursor = olderLoaded;
+      final keptCursor = state.log.oldestCursor;
+      final keptHasMore = state.log.hasMoreOlder;
+      _fromStorage = false;
+      _seededIds = const {};
+      _olderWhileSeeded = false;
       state = state.copyWith(
-        log: state.log.merge(
+        log: base.merge(
           page.items,
-          oldestCursor: page.nextCursor,
-          hasMoreOlder: page.hasMore,
+          oldestCursor: keepCursor ? keptCursor : page.nextCursor,
+          hasMoreOlder: keepCursor ? keptHasMore : page.hasMore,
         ),
         isLoadingInitial: false,
       );
     } catch (error) {
       if (!_alive) return;
       final mapped = ErrorMapper.map(error);
+      // The chat can no longer be opened by this account: nothing of it stays on the phone, and nothing stale stays on screen.
+      if (mapped.kind == AppErrorKind.forbidden || mapped.kind == AppErrorKind.notFound) {
+        final repo = _messages;
+        if (repo is CachedMessageReads) unawaited((repo as CachedMessageReads).forgetCached(conversationId));
+        if (_fromStorage) {
+          _fromStorage = false;
+          state = state.copyWith(log: MessageLog.empty().merge(state.log.messages.where((m) => m.deliveryState.isLocal)));
+        }
+      }
       state = state.copyWith(
         isLoadingInitial: false,
         // With messages on screen a failed reload is "offline", not a replacement of the thread.
@@ -314,6 +360,8 @@ class MessagesController extends Notifier<MessagesState> {
         beforeCursor: state.log.oldestCursor,
       );
       if (!_alive) return;
+      if (_fromStorage) _olderWhileSeeded = true;
+      _olderRetries = 0;
       state = state.copyWith(
         log: state.log.merge(
           page.items,
@@ -324,12 +372,27 @@ class MessagesController extends Notifier<MessagesState> {
       );
     } catch (error) {
       if (!_alive) return;
+      final mapped = ErrorMapper.map(error);
       state = state.copyWith(
         isLoadingOlder: false,
-        olderError: ErrorMapper.map(error),
+        olderError: mapped,
       );
+      // A dropped connection while the person is at the top of the thread: nothing would ask again (the scroll no longer moves),
+      // so try again by itself, a few times, with a growing pause. A person who scrolls away and back asks sooner anyway.
+      if (mapped.kind == AppErrorKind.network && _olderRetries < 6) {
+        _olderRetries++;
+        unawaited(Future<void>.delayed(olderRetryPause * _olderRetries, () {
+          if (_alive && state.olderError != null) loadOlder();
+        }));
+      }
     }
   }
+
+  int _olderRetries = 0;
+
+  /// The pause before the first automatic retry of an older page after a dropped connection (grows with each try).
+  @visibleForTesting
+  static Duration olderRetryPause = const Duration(seconds: 2);
 
   /// Compose and enqueue. Returns the client id so a caller can track this message.
   String send(String body, {ReplyPreview? replyTo, List<MessageMention> mentions = const []}) {

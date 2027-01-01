@@ -81,7 +81,8 @@ describe('TEACHER-025: the achievement date', () => {
   });
 
   it('at most five years back, from 1 January -- as the app\'s picker offers', async () => {
-    const year = new Date().getUTCFullYear();
+    // The server counts the year on the earliest calendar in use (UTC-12), so on 1 January UTC it is still last year there.
+    const year = new Date(Date.now() - 12 * 3_600_000).getUTCFullYear();
     expect(await answer(certificates.suggest(s.teacherId, suggestion({ achievedOn: `${year - 5}-01-02` })))).toBe('created');
     expect(await answer(certificates.suggest(s.teacherId, suggestion({ title: 'Older', achievedOn: `${year - 6}-12-31` })))).toMatchObject({
       code: CommErrorCode.VALIDATION,

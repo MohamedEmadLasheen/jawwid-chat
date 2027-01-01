@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:cross_file/cross_file.dart';
 
 import '../../../shared/models/message.dart';
+import '../../cache/cached_reads.dart';
+import '../../cache/snapshot_store.dart';
 import '../../errors/app_error.dart';
 import '../../network/api_client.dart';
 import '../repositories.dart';
@@ -31,16 +35,27 @@ import 'attachment_uploader.dart';
 /// * `after` catches up from a watermark — the reconnect path.
 ///
 /// Arrival order does not matter to the app: `MessageLog` re-sorts by `seq`.
-class HttpMessageRepository implements MessageRepository {
+class HttpMessageRepository implements MessageRepository, CachedMessageReads {
   HttpMessageRepository({
     required ApiClient client,
     required String Function() viewerActorId,
     AttachmentUploader? uploads,
+    SnapshotStore store = const NoSnapshotStore(),
+    bool Function()? mayCache,
   })  : _client = client,
+        _store = store,
+        _mayCache = mayCache ?? _always,
+
         _viewerActorId = viewerActorId,
         _uploads = uploads ?? DioAttachmentUploader();
 
   final ApiClient _client;
+  final SnapshotStore _store;
+
+  /// False for a role whose history can be hidden by the server at any moment (a parent whose group package ended): its
+  /// messages are never kept on the phone, so nothing a lock hides can be shown from storage.
+  final bool Function() _mayCache;
+  static bool _always() => true;
 
   /// Deliberately NOT [ApiClient].
   ///
@@ -71,6 +86,7 @@ class HttpMessageRepository implements MessageRepository {
 
     final messages = _parseMessages(response.data?['messages']);
     final nextBefore = response.data?['nextBefore'] as String?;
+    if (beforeCursor == null && limit == 30) _remember(conversationId, response.data);
 
     return Page(
       items: messages,
@@ -79,6 +95,36 @@ class HttpMessageRepository implements MessageRepository {
       // exactly "there may be more".
       hasMore: nextBefore != null,
     );
+  }
+
+  static String _key(String conversationId) => 'messages_$conversationId';
+
+  void _remember(String conversationId, Map<String, Object?>? data) {
+    final actor = _viewerActorId();
+    if (actor.isEmpty || data == null || !_mayCache()) return;
+    _store.write(actor, _key(conversationId), jsonEncode(data));
+  }
+
+  @override
+  Future<Page<Message>?> cachedHistory(String conversationId) async {
+    final actor = _viewerActorId();
+    if (actor.isEmpty || !_mayCache()) return null;
+    final raw = await _store.read(actor, _key(conversationId));
+    if (raw == null) return null;
+    try {
+      final data = jsonDecode(raw);
+      if (data is! Map<String, Object?>) return null;
+      final nextBefore = data['nextBefore'] as String?;
+      return Page(items: _parseMessages(data['messages']), nextCursor: nextBefore, hasMore: nextBefore != null);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> forgetCached(String conversationId) async {
+    final actor = _viewerActorId();
+    if (actor.isNotEmpty) await _store.delete(actor, _key(conversationId));
   }
 
   @override

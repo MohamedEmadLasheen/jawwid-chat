@@ -9,6 +9,8 @@ import '../../../core/errors/error_presenter.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/conversation.dart';
+import '../../conversations/application/conversations_controller.dart';
+import '../../conversations/domain/conversation_list.dart';
 import '../../group_staff/presentation/added_staff_seat_bar.dart';
 import '../../trials/presentation/trial_group_join_banner.dart';
 import 'chat_screen.dart';
@@ -34,6 +36,11 @@ final conversationRouteProvider =
 });
 
 class ChatScreenRoute extends ConsumerWidget {
+  Conversation? _listedRow(WidgetRef ref) {
+    final sections = ref.read(conversationsControllerProvider).value;
+    return sections == null ? null : _listedRowIn(sections, conversationId);
+  }
+
   const ChatScreenRoute({
     super.key,
     required this.conversationId,
@@ -74,7 +81,11 @@ class ChatScreenRoute extends ConsumerWidget {
       });
     });
 
+    // 1.0.5 speed: the chat list the person just tapped in already describes this chat, so it opens at once on that row and the
+    // fuller answer (`GET /conversations/:id`: package closure, banners) replaces it a moment later. No full-page spinner.
+    final listed = conversation.hasValue ? null : _listedRow(ref);
     return switch (conversation) {
+      AsyncLoading() when listed != null => _chat(context, ref, l10n, listed),
       AsyncLoading() => Scaffold(
           appBar: AppBar(),
           body: const JawwidLoadingView(),
@@ -95,7 +106,12 @@ class ChatScreenRoute extends ConsumerWidget {
             },
           ),
         ),
-      AsyncData(:final value) => ChatScreen(
+      AsyncData(:final value) => _chat(context, ref, l10n, value),
+    };
+  }
+
+  Widget _chat(BuildContext context, WidgetRef ref, L10n l10n, Conversation value) {
+    return ChatScreen(
           conversationId: conversationId,
           focusMessageId: focusMessageId,
           conversation: value,
@@ -154,9 +170,18 @@ class ChatScreenRoute extends ConsumerWidget {
                   onJoined: () => ref.invalidate(conversationRouteProvider(conversationId)),
                 )
               : null,
-        ),
-    };
+        );
   }
+}
+
+/// The row of this chat in the chat list this account already holds, or null.
+Conversation? _listedRowIn(List<ConversationSection> sections, String id) {
+  for (final section in sections) {
+    for (final c in section.conversations) {
+      if (c.id == id) return c;
+    }
+  }
+  return null;
 }
 
 /// The strip above a private chat the viewer only reads: whose it is, and that they cannot write in it.
