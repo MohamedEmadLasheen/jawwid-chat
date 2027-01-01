@@ -214,7 +214,10 @@ describe('2. the ladder', () => {
     expect(out.violation).toMatchObject({ decision: 'warning', step: 1, decidedBy: { name: 'tsup_a' } });
     expect(await code(discipline.decide(tsupId, v2, { decision: 'warning' }))).toBe(CommErrorCode.DISCIPLINE_STATE);
 
-    const month = await discipline.teacherMonth(tsupId, s.teacherId);
+    // The violations belong to the month of their lesson (3 h ahead), which is next month in the last hours of a
+    // month -- ask for that month, as the app does, not for whatever month it is now.
+    const { month: stored } = await g.prisma.teacherViolation.findUniqueOrThrow({ where: { id: v1 }, select: { month: true } });
+    const month = await discipline.teacherMonth(tsupId, s.teacherId, stored.toISOString().slice(0, 7));
     expect(month).toMatchObject({ counted: 2, nextStep: 'deduction_2' });
   });
 });
