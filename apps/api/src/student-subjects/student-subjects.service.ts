@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
 import { AUDIT_SERVICE, REALTIME_REVOCATION, SUBSCRIPTION_LOCK } from '../platform/tokens';
@@ -13,7 +14,8 @@ import { BillingService } from '../billing/billing.service';
 import { SchedulingService } from '../lessons/scheduling.service';
 import { childSubscriptions, academyToday } from '../billing/subscription-reads';
 import { dateOnly, day, invalid } from '../billing/validate';
-import { parseExtraLessons, parseNewSubject, parseSubjectPackage, parseSubjectPatch, subjectSupervisorSwap, supervisorOfSubject } from './subject-rules';
+import { parseExtraLessons, parseNewSubject, parseSubjectPackage, parseSubjectPatch, parseSubjectTimes, subjectSupervisorSwap, supervisorOfSubject, type NewSubjectPackage, type SubjectTimes } from './subject-rules';
+import { minuteOf } from './registration-subjects';
 import { standingOf, subjectStandings, type SubjectPackageStanding } from './subject-packages';
 
 export interface SubjectView {
@@ -26,6 +28,9 @@ export interface SubjectView {
   conversationId: string | null;
   package: { included: number | null; used: number | null; left: number | null; state: 'open' | 'closed' | 'none' };
   extrasLeft: number;
+  /** The subject's current weekly times (none = no lessons will be made for it) and the length of a lesson. */
+  times: Array<{ weekday: number; time: string }>;
+  durationMinutes: number | null;
 }
 
 /**
@@ -77,6 +82,8 @@ export class StudentSubjectsService {
     if (existing || enrolment?.courseId === input.courseId) {
       throw new CommError(CommErrorCode.SUBSCRIPTION_STATE, 'the student already studies this subject', 409);
     }
+    const startsOn = await this.packageStart(input.package);
+    await this.refuseClash(learner.id, null, input.times, course.name);
     const supervisorId = supervisorOfSubject(input.supervisorId, ownSupervision?.supervisorId ?? null);
     if (!supervisorId) throw new CommError(CommErrorCode.LEARNER_UNSUPERVISED, 'the student has no supervisor yet; choose one for this subject', 409);
     let sharedChatId: string | null = null;
@@ -113,17 +120,21 @@ export class StudentSubjectsService {
         await tx.learnerSubject.update({ where: { id: subject.id }, data: { conversationId: conv.id } });
         conversationId = conv.id;
       }
+      // The weekly times and the first package are saved with the subject, in this same transaction (PD-102).
+      await this.applyTimesTx(tx, actor, learner, subject.id, teacher.id, input.times, startsOn);
+      await this.createPackageTx(tx, actor, { organizationId: org, id: subject.id, learnerId: learner.id }, input.package, startsOn);
       await this.audit.audit(tx, {
         actorId: actor.actorId,
         action: 'student_subject.added',
         entity: 'learner',
         entityId: learner.id,
-        after: { subjectId: subject.id, courseId: course.id, teacherId: teacher.id, supervisorId: input.supervisorId, conversationId, sameChat: input.sameChat },
+        after: { subjectId: subject.id, courseId: course.id, teacherId: teacher.id, supervisorId: input.supervisorId, conversationId, sameChat: input.sameChat, lessons: input.package.lessons, schedule: input.times.schedule, durationMinutes: input.times.durationMinutes },
         reason: 'subject added',
       });
       return subject.id;
     });
     void subjectId;
+    await this.materializeNow();
     return this.present(learner.id);
   }
 
@@ -201,40 +212,29 @@ export class StudentSubjectsService {
     return this.present(learner.id);
   }
 
-  /** { lessons, planMonths?, startsOn?, note? } -- the three roles; earns no commission (it is not a learner_subscription). */
+  /**
+   * { lessons, planMonths?, startsOn?, note?, schedule?, durationMinutes? } -- the three roles; earns no commission (it is not a
+   * learner_subscription). A package is never saved without weekly times (PD-102): `schedule` replaces the subject's times from the
+   * package's start; without it the subject must already have times, which stay as they are.
+   */
   async addPackage(actorId: string, subjectId: string, body: Record<string, unknown>): Promise<SubjectView[]> {
     const { actor, access } = await this.requireGrantor(actorId);
     const subject = await this.requireSubject(actor, access, subjectId);
     const input = parseSubjectPackage(body ?? {});
-    const today = await academyToday(this.prisma);
-    const startsOn = input.startsOn ?? today;
-    const earliest = day(new Date(dateOnly(today).getTime() - 7 * 86_400_000));
-    const latest = day(new Date(dateOnly(today).getTime() + 30 * 86_400_000));
-    if (startsOn < earliest || startsOn > latest) throw invalid(`startsOn: from ${earliest} to ${latest}`);
+    const times = parseSubjectTimes(body ?? {}, false);
+    const startsOn = await this.packageStart(input);
+    const current = await this.prisma.learnerScheduleSlot.count({ where: { subjectId: subject.id, validTo: null } });
+    if (!times && current === 0) {
+      throw invalid('schedule: this subject has no weekly times yet; choose at least one weekly lesson time (a day and an hour) with the package');
+    }
+    if (times) await this.refuseClash(subject.learnerId, subject.id, times, null);
+    const learner = await this.requireLearner(actor, access, subject.learnerId);
     await this.prisma.$transaction(async (tx) => {
       await this.conversations.assertActorLive(tx, actor);
-      const row = await tx.subjectPackage.create({
-        data: {
-          organizationId: subject.organizationId,
-          subjectId: subject.id,
-          learnerId: subject.learnerId,
-          lessonsIncluded: input.lessons,
-          planMonths: input.planMonths,
-          startsOn: dateOnly(startsOn),
-          source: 'manual',
-          note: input.note,
-          createdBy: actor.actorId,
-        },
-      });
-      await this.audit.audit(tx, {
-        actorId: actor.actorId,
-        action: 'subject_package.added',
-        entity: 'learner',
-        entityId: subject.learnerId,
-        after: { subjectId: subject.id, packageId: row.id, lessonsIncluded: input.lessons, planMonths: input.planMonths, startsOn },
-        reason: input.note ?? 'package added to a subject',
-      });
+      if (times) await this.applyTimesTx(tx, actor, learner, subject.id, subject.teacherId, times, startsOn);
+      await this.createPackageTx(tx, actor, subject, input, startsOn);
     });
+    if (times) await this.materializeNow();
     return this.present(subject.learnerId);
   }
 
@@ -279,6 +279,107 @@ export class StudentSubjectsService {
   }
 
   // ------------------------------------------------------------------
+  // PD-102: a subject's package and its weekly times are one thing
+  // ------------------------------------------------------------------
+
+  /** The change is committed; the worker's sweep makes the lessons if this does not. */
+  private async materializeNow() {
+    await this.scheduling.materialize().catch(() => undefined);
+  }
+
+  /** The package's start: today by default, from a week back to a month ahead. */
+  private async packageStart(input: NewSubjectPackage): Promise<string> {
+    const today = await academyToday(this.prisma);
+    const startsOn = input.startsOn ?? today;
+    const earliest = day(new Date(dateOnly(today).getTime() - 7 * 86_400_000));
+    const latest = day(new Date(dateOnly(today).getTime() + 30 * 86_400_000));
+    if (startsOn < earliest || startsOn > latest) throw invalid(`startsOn: from ${earliest} to ${latest}`);
+    return startsOn;
+  }
+
+  private async createPackageTx(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    subject: { id: string; organizationId: string; learnerId: string },
+    input: NewSubjectPackage,
+    startsOn: string,
+  ) {
+    const row = await tx.subjectPackage.create({
+      data: {
+        organizationId: subject.organizationId,
+        subjectId: subject.id,
+        learnerId: subject.learnerId,
+        lessonsIncluded: input.lessons,
+        planMonths: input.planMonths,
+        startsOn: dateOnly(startsOn),
+        source: 'manual',
+        note: input.note,
+        createdBy: actor.actorId,
+      },
+    });
+    await this.audit.audit(tx, {
+      actorId: actor.actorId,
+      action: 'subject_package.added',
+      entity: 'learner',
+      entityId: subject.learnerId,
+      after: { subjectId: subject.id, packageId: row.id, lessonsIncluded: input.lessons, planMonths: input.planMonths, startsOn },
+      reason: input.note ?? 'package added to a subject',
+    });
+  }
+
+  /** Replace ONE subject's weekly times, from the package's start (never in the past) -- the lessons are made by the materializer. */
+  private async applyTimesTx(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    learner: { id: string; organizationId: string },
+    subjectId: string,
+    teacherId: string,
+    times: SubjectTimes,
+    startsOn: string,
+  ) {
+    const timezone = await this.scheduling.teacherZone(teacherId);
+    const today = await this.scheduling.teacherToday(teacherId);
+    const from = startsOn > today ? startsOn : today;
+    await this.scheduling.applyScheduleTx(
+      tx, actor, learner, teacherId, timezone,
+      times.schedule.map((x) => ({ weekday: x.weekday, startMinute: minuteOf(x.time), durationMinutes: times.durationMinutes })),
+      from, [], subjectId,
+    );
+  }
+
+  /**
+   * One student cannot be in two lessons at once: the new times of a subject must not overlap a current weekly time of any OTHER
+   * subject of the student. The sentence names both subjects. (The database says the same, less kindly, at save time.)
+   */
+  private async refuseClash(learnerId: string, subjectId: string | null, times: SubjectTimes, newName: string | null) {
+    const others = await this.prisma.learnerScheduleSlot.findMany({
+      where: { learnerId, validTo: null, ...(subjectId ? { OR: [{ subjectId: null }, { subjectId: { not: subjectId } }] } : {}) },
+      select: { weekday: true, startMinute: true, durationMinutes: true, subjectId: true },
+    });
+    if (others.length === 0) return;
+    const [enrolment, added, own] = await Promise.all([
+      this.prisma.learnerEnrollment.findUnique({ where: { learnerId }, select: { course: { select: { name: true } } } }),
+      this.prisma.learnerSubject.findMany({ where: { learnerId }, select: { id: true, courseId: true } }),
+      subjectId ? this.prisma.learnerSubject.findUnique({ where: { id: subjectId }, select: { courseId: true } }) : Promise.resolve(null),
+    ]);
+    const courses = await this.prisma.course.findMany({ where: { id: { in: [...added.map((a) => a.courseId), ...(own ? [own.courseId] : [])] } }, select: { id: true, name: true } });
+    const courseName = new Map(courses.map((c) => [c.id, c.name]));
+    const nameOf = (sid: string | null) => (sid === null ? enrolment?.course?.name ?? 'the first subject' : courseName.get(added.find((a) => a.id === sid)?.courseId ?? '') ?? 'another subject');
+    const mine = newName ?? courseName.get(own?.courseId ?? '') ?? 'this subject';
+    for (const t of times.schedule) {
+      const a = minuteOf(t.time);
+      for (const o of others) {
+        if (o.weekday === t.weekday && a < o.startMinute + o.durationMinutes && o.startMinute < a + times.durationMinutes) {
+          const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+          throw invalid(
+            `schedule: ${mine} at ${t.time} (weekday ${t.weekday}) clashes with ${nameOf(o.subjectId)} at ${hhmm(o.startMinute)}: a student cannot have two lessons at once`,
+          );
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
 
   /** The primary subject first, then each live added subject. */
   private async present(learnerId: string): Promise<SubjectView[]> {
@@ -291,6 +392,18 @@ export class StudentSubjectsService {
       childSubscriptions(this.prisma, learner.familyId, [learnerId]),
     ]);
     const standings = await subjectStandings(this.prisma, subjects.map((s) => s.id));
+    const slots = await this.prisma.learnerScheduleSlot.findMany({
+      where: { learnerId, validTo: null },
+      select: { subjectId: true, weekday: true, startMinute: true, durationMinutes: true },
+      orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
+    });
+    const timesOf = (subjectId: string | null) => {
+      const mine = slots.filter((x) => x.subjectId === subjectId);
+      return {
+        times: mine.map((x) => ({ weekday: x.weekday, time: `${String(Math.floor(x.startMinute / 60)).padStart(2, '0')}:${String(x.startMinute % 60).padStart(2, '0')}` })),
+        durationMinutes: mine[0]?.durationMinutes ?? null,
+      };
+    };
     const staffIds = [supervision?.supervisorId, ...subjects.flatMap((s) => [s.supervisorId, supervision?.supervisorId ?? null])].filter((x): x is string => !!x);
     const teacherIds = [learner.teacherId, ...subjects.map((s) => s.teacherId)].filter((x): x is string => !!x);
     const courseIds = subjects.map((s) => s.courseId);
@@ -321,6 +434,7 @@ export class StudentSubjectsService {
         supervisor: person(staffName, supervision?.supervisorId ?? null),
         conversationId: primaryChat?.id ?? null,
         ...view(primaryStanding),
+        ...timesOf(null),
       },
       ...subjects.map((s) => ({
         id: s.id,
@@ -330,6 +444,7 @@ export class StudentSubjectsService {
         supervisor: person(staffName, supervisorOfSubject(s.supervisorId, supervision?.supervisorId ?? null)),
         conversationId: s.conversationId,
         ...view(standings.get(s.id) ?? standingOf(null, null, false, 0)),
+        ...timesOf(s.id),
       })),
     ];
   }

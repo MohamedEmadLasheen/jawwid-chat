@@ -25,6 +25,7 @@ export const qk = {
   financeOverview: ['finance', 'overview'] as const,
   // App update notice (inside Finance settings): everything under ['app-update'].
   appUpdate: ['app-update'] as const,
+  hiringStageBar: ['hiring-stage-bar'] as const,
   // Occasions (birthdays and joining days): everything under ['occasions'].
   occasionsAll: ['occasions'] as const,
   occasionPerson: (kind: string, id: string) => ['occasions', 'person', kind, id] as const,

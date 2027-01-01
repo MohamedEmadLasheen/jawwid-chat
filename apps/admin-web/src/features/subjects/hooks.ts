@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { subscriptionKeys } from '@/features/subscriptions/api'
-import { subjectKeys, subjectsApi, type NewSubject, type NewSubjectPackage } from './api'
+import { subjectKeys, subjectsApi, type NewSubject, type SubjectPackageBody } from './api'
 
 /** The student's subjects. A refusal (not a billing reader, old server) simply yields no data and no section. */
 export function useSubjects(learnerId: string, enabled = true) {
@@ -34,7 +34,7 @@ export const useAddSubject = (learnerId: string) => useWrite(learnerId, (b: NewS
 export const useUpdateSubject = (learnerId: string) =>
   useWrite(learnerId, ({ id, ...body }: { id: string; teacherId?: string; supervisorId?: string | null }) => subjectsApi.update(id, body))
 export const useAddSubjectPackage = (learnerId: string) =>
-  useWrite(learnerId, ({ id, ...body }: { id: string } & NewSubjectPackage) => subjectsApi.addPackage(id, body))
+  useWrite(learnerId, ({ id, ...body }: { id: string } & SubjectPackageBody) => subjectsApi.addPackage(id, body))
 
 /** Extra lessons reopen a chat: re-read everything, as the student-level grant does. */
 export function useGrantSubjectExtra(learnerId: string) {

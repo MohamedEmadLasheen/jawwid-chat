@@ -52,6 +52,13 @@ export class SchedulingController {
     return this.scheduling.setSchedule(actorId, id, body ?? {});
   }
 
+  /** PD-102: several children's / subjects' weekly times in one step, all or nothing (the group's "change times"). */
+  @Requires('schedule.manage')
+  @Post('schedule-batch')
+  setScheduleBatch(@ActorId() actorId: string, @Body() body: Record<string, unknown>) {
+    return this.scheduling.setScheduleBatch(actorId, body ?? {});
+  }
+
   /** PD-31: `teacherId` -- another teacher's options, for staff changing the teacher. */
   @Requires('schedule.view')
   @Get('learners/:id/schedule-options')

@@ -246,6 +246,12 @@ export function renderCardBody(kind: string, p: Record<string, unknown>, lang: C
     // PD-63 stage 4. Plain words, no code and no flag: what happened and what it means for the family. The group card is read
     // by the teacher too, so it carries nothing financial.
     case CardKind.PACKAGE_CLOSED:
+      // PD-97 case B: one subject of a chat that holds several finished, the chat itself stays open for the others.
+      if (p.chatStaysOpen === true) {
+        return ar
+          ? `🔒 انتهت حصص باقة ${learner}. تتوقف حصص هذه المادة فقط، وتبقى المحادثة مفتوحة لباقي المواد.`
+          : `🔒 ${learner}'s package is finished. Only the lessons of this subject stop; this group stays open for the other subjects.`;
+      }
       return ar
         ? `🔒 انتهت حصص باقة ${learner}. تبقى المحادثة للقراءة فقط للأسرة حتى تجديد الباقة، ولا تُحجز حصص جديدة.`
         : `🔒 ${learner}'s package is finished. The family can read this group but not write in it until the package is renewed, and no new lessons are booked.`;

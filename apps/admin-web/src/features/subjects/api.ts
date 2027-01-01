@@ -20,10 +20,17 @@ export interface StudentSubject {
   conversationId: string | null
   package: { included: number | null; used: number | null; left: number | null; state: SubjectPackageState }
   extrasLeft: number
+  /** Its current weekly times (none: no lessons are made for it) and the length of a lesson. */
+  times: Array<{ weekday: number; time: string }>
+  durationMinutes: number | null
 }
 
-export type NewSubject = { courseId: string; teacherId: string; supervisorId?: string; sameChat: boolean }
+/** PD-102: a package and at least one weekly time are saved together. */
+export type SubjectTimes = { schedule: Array<{ weekday: number; time: string }>; durationMinutes: number }
 export type NewSubjectPackage = { lessons: number; planMonths?: number | null; startsOn?: string; note?: string }
+export type NewSubject = { courseId: string; teacherId: string; supervisorId?: string; sameChat: boolean } & NewSubjectPackage & SubjectTimes
+/** Renewing: `schedule` replaces the subject's times; leave it out to keep them (the subject must already have some). */
+export type SubjectPackageBody = NewSubjectPackage & Partial<SubjectTimes>
 
 const enc = encodeURIComponent
 
@@ -32,7 +39,7 @@ export const subjectsApi = {
   add: (learnerId: string, body: NewSubject) => api.post<StudentSubject>(`/learners/${enc(learnerId)}/subjects`, body),
   update: (id: string, body: { teacherId?: string; supervisorId?: string | null }) =>
     api.patch<StudentSubject>(`/learner-subjects/${enc(id)}`, body),
-  addPackage: (id: string, body: NewSubjectPackage) => api.post<unknown>(`/learner-subjects/${enc(id)}/packages`, body),
+  addPackage: (id: string, body: SubjectPackageBody) => api.post<unknown>(`/learner-subjects/${enc(id)}/packages`, body),
   extraLessons: (id: string, body: { lessons: number; reason: string }) =>
     api.post<unknown>(`/learner-subjects/${enc(id)}/extra-lessons`, body),
 }
