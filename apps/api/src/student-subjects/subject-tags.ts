@@ -47,3 +47,55 @@ export function subjectPart(tags: SubjectTags, learnerId: string | null | undefi
   }
   return { subject: tags.primary.get(learnerId) as SubjectTag };
 }
+
+export interface ChatSubjectRow {
+  id: string;
+  type: string;
+  learnerId: string | null;
+  subjectId?: string | null;
+}
+
+/**
+ * The subject name shown on a student's group chat in the chat list. Only a chat of a student that has added subjects gets one,
+ * and the PRIMARY subject's chat gets it too (its own course, plus the added subjects that share that chat, case B), so the chats
+ * of one student can be told apart. A student with one subject: no tag, the payload is unchanged.
+ */
+export function chatSubjectTag(
+  tags: SubjectTags,
+  row: ChatSubjectRow,
+  sharedNames: ReadonlyArray<string> = [],
+): SubjectTag | null {
+  if (row.type !== 'student_group') return null;
+  const own = subjectPart(tags, row.learnerId, row.subjectId ?? null).subject;
+  if (!own) return null;
+  if (row.subjectId || sharedNames.length === 0) return own;
+  return { id: null, name: [own.name, ...sharedNames].filter((n) => n).join(' · ') };
+}
+
+/** One query for the tags of a page of chats; chats of students with a single subject are absent from the result. */
+export async function loadChatSubjectTags(
+  db: Pick<PrismaService, '$queryRaw'>,
+  rows: ReadonlyArray<ChatSubjectRow>,
+): Promise<Map<string, SubjectTag>> {
+  const out = new Map<string, SubjectTag>();
+  const groups = rows.filter((r) => r.type === 'student_group' && r.learnerId);
+  if (groups.length === 0) return out;
+  const tags = await loadSubjectTags(db, groups.map((r) => r.learnerId));
+  if (tags.primary.size === 0) return out;
+  const ids = groups.filter((r) => !r.subjectId && tags.primary.has(r.learnerId as string)).map((r) => r.id);
+  const shared = new Map<string, string[]>();
+  if (ids.length > 0) {
+    const rowsShared = await db.$queryRaw<Array<{ conversation_id: string; name: string }>>`
+      SELECT j.conversation_id::text AS conversation_id, c.name AS name
+        FROM chat.learner_subject j
+        JOIN chat.course c ON c.id = j.course_id
+       WHERE j.conversation_id = ANY(${ids}::uuid[])
+       ORDER BY j.created_at`;
+    for (const r of rowsShared) shared.set(r.conversation_id, [...(shared.get(r.conversation_id) ?? []), r.name]);
+  }
+  for (const r of groups) {
+    const tag = chatSubjectTag(tags, r, shared.get(r.id) ?? []);
+    if (tag) out.set(r.id, tag);
+  }
+  return out;
+}

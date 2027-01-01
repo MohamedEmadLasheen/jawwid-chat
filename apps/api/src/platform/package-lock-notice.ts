@@ -33,3 +33,15 @@ export function packageEndedParentNotice(subjectNames: ReadonlyArray<string | nu
     en: `Your ${names.join(' and ')} package has ended. Contact the supervisor to renew or to activate more lessons.`,
   };
 }
+
+/**
+ * PD-97 case B: the `{learner}` of the teacher's push "{learner} متوقف لحين التجديد" / "{learner} is stopped until renewal".
+ * When one subject of a chat shared by several subjects finished and another subject there is still open, the student is NOT
+ * stopped: only that subject's lessons are, so the name carries that ("Adam (Maths lessons only)"). The template's own words stay
+ * (no migration); in every other case the name is returned unchanged, so the push reads exactly as before.
+ */
+export function stoppedPushLearner(learnerName: string, subjectName: string | null | undefined, chatStaysOpen: boolean, lang: 'ar' | 'en'): string {
+  if (!chatStaysOpen || !subjectName) return learnerName;
+  const base = learnerName.endsWith(` · ${subjectName}`) ? learnerName.slice(0, -` · ${subjectName}`.length) : learnerName;
+  return lang === 'ar' ? `${base} (حصص ${subjectName} فقط)` : `${base} (${subjectName} lessons only)`;
+}

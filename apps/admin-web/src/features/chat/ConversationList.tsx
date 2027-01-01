@@ -509,6 +509,10 @@ function ConversationRow({
           <span className="conv-row__top">
             <span className="conv-row__name">
               <bdi className="cw-line">{name}</bdi>
+              {/* PD-97: a student with several subjects: the subject beside the name (unless the title already says it). */}
+              {c.subject?.name && !name.includes(c.subject.name) && (
+                <bdi className="cw-line cw-row__subject" data-testid="conv-subject">{c.subject.name}</bdi>
+              )}
             </span>
             {heldRow && (
               <span className="cw-row__held-mark" title={copy.heldRow} aria-label={copy.heldRow}>
