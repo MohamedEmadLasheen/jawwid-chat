@@ -202,7 +202,8 @@ export function classifyPackages(history: readonly PayRow[], facts: ReadonlyMap<
       if (before) p.type = isReturning(lastLesson(p.learnerId, p.firstPaidOn), p.firstPaidOn) ? 'returning' : 'renewal';
       else p.type = f?.trialOrigin ? 'new' : 'unknown';
     }
-    if (p.type === 'unknown') p.undecided = 'new_or_moved';
+    // A payment that names no single student cannot be told apart by type at all: that is a missing supervisor, not a missing origin.
+    if (p.type === 'unknown') p.undecided = p.learnerId ? 'new_or_moved' : 'no_supervisor';
     // A new student's money follows the trial's record when the payment stored nobody.
     if (p.type === 'new' && p.supervisorId === null && f?.trialSupervisorId) p.supervisorId = f.trialSupervisorId;
     if (p.supervisorId === null && p.undecided === null) p.undecided = 'no_supervisor';

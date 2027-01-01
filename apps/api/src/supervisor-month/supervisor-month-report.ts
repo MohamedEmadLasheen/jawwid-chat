@@ -159,7 +159,7 @@ export function buildReport(input: ReportInput): Report {
     const name = f?.name ?? r.childName;
     let reason: UndecidedItem['reason'] | null = null;
     if (r.source === 'stripe') reason = 'stripe_no_student';
-    else if (!pkg || pkg.type === 'unknown') reason = 'new_or_moved';
+    else if (!pkg || pkg.type === 'unknown') reason = pkg?.undecided === 'no_supervisor' ? 'no_supervisor' : 'new_or_moved';
     else if (sup === null) reason = 'no_supervisor';
 
     if (reason !== null || sup === null || !pkg) {
@@ -262,7 +262,6 @@ export function buildReport(input: ReportInput): Report {
   list.sort((x, y) => (y.total.egpMinor ?? 0) - (x.total.egpMinor ?? 0) || x.name.localeCompare(y.name));
 
   // The page total adds the rows as shown, so the rows and the total always agree.
-  const totalMoney = money({ ...grandPaid }, perUsd);
   const egpSum = list.reduce<number | null>((s, r) => (s === null || r.total.egpMinor === null ? null : s + r.total.egpMinor), 0);
   const undecidedMoney = money(undecidedPaid, perUsd);
   const all: Record<string, number> = {};
@@ -270,7 +269,6 @@ export function buildReport(input: ReportInput): Report {
   for (const [c, v] of Object.entries(undecidedPaid)) addTo(all, c, v);
   const allMoney = money(all, perUsd);
   allMoney.egpMinor = egpSum === null || undecidedMoney.egpMinor === null ? null : egpSum + undecidedMoney.egpMinor;
-  void totalMoney;
   items.sort((x, y) => x.paidOn.localeCompare(y.paidOn) || x.paymentId.localeCompare(y.paymentId));
   return { rows: list, details, total: { money: allMoney, ...totals }, undecided: { money: undecidedMoney, items }, paidByCurrency };
 }
