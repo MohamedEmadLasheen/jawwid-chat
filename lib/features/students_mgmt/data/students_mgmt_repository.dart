@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../chat_info/domain/chat_info_models.dart' show TeacherPreview, WeeklyTime;
 
 /// The management accounts' STUDENT PAGE and STUDENTS LIST, read from the same routes the Admin Web reads:
 /// `GET /learners` (PD-60, apps/api/src/lessons/student-directory.service.ts), `GET /learners/:id/profile` (PD-17) and
@@ -128,11 +129,15 @@ class MgmtStudent {
     this.familyName,
     this.parents = const [],
     this.familyTimeZone,
+    this.canEditDates = false,
   });
 
   final String id;
   final String name;
   final String? avatarUrl;
+
+  /// Staff only: whether the server lets THIS viewer edit the birth and joining dates.
+  final bool canEditDates;
   final int? age;
 
   /// YYYY-MM-DD; only when the server sends it to this viewer.
@@ -151,7 +156,9 @@ class MgmtStudent {
 }
 
 class LedgerLine {
-  const LedgerLine({required this.id, required this.lessonsIncluded, required this.startsOn, this.planMonths, this.source, this.note, this.voided = false});
+  const LedgerLine({required this.id, required this.lessonsIncluded, required this.startsOn, this.planMonths, this.source, this.note, this.voided = false, this.createdBy, this.voidReason});
+  final String? createdBy;
+  final String? voidReason;
   final String id;
   final int lessonsIncluded;
   final String startsOn;
@@ -162,7 +169,9 @@ class LedgerLine {
 }
 
 class ExceptionLine {
-  const ExceptionLine({required this.id, required this.kind, required this.reason, required this.validUntil, required this.active});
+  const ExceptionLine({required this.id, required this.kind, required this.reason, required this.validUntil, required this.active, this.revoked = false, this.grantedBy});
+  final bool revoked;
+  final String? grantedBy;
   final String id;
   final String kind;
   final String reason;
@@ -187,7 +196,22 @@ class StudentSubscription {
     this.held = false,
     this.subscriptions = const [],
     this.exceptions = const [],
+    this.canRecord = false,
+    this.canAddSubscription = false,
+    this.canGrantException = false,
+    this.canGrantExtraLessons = false,
+    this.currentLessons,
+    this.currentPlanMonths,
   });
+
+  /// The server's own flags for THIS viewer: void a subscription, add one, grant or revoke an exception, reopen with
+  /// exceptional lessons. Buttons are drawn from these and nothing else.
+  final bool canRecord;
+  final bool canAddSubscription;
+  final bool canGrantException;
+  final bool canGrantExtraLessons;
+  final int? currentLessons;
+  final int? currentPlanMonths;
 
   /// `open`, `grace` or `locked`.
   final String state;
@@ -209,12 +233,95 @@ class StudentSubscription {
   bool get describes => state != 'open' || lessonsIncluded != null;
 }
 
+/// A subject of a student (PD-97), main first.
+class StudentSubjectRow {
+  const StudentSubjectRow({
+    required this.id,
+    required this.isPrimary,
+    this.courseName,
+    this.teacherId,
+    this.teacherName = '',
+    this.supervisorId,
+    this.supervisorName,
+    this.included,
+    this.used,
+    this.left,
+    this.packageState = 'none',
+    this.extrasLeft = 0,
+    this.times = const [],
+  });
+  final String id;
+  final bool isPrimary;
+  final String? courseName;
+  final String? teacherId;
+  final String teacherName;
+  final String? supervisorId;
+  final String? supervisorName;
+  final int? included;
+  final int? used;
+  final int? left;
+
+  /// `open`, `closed` or `none`.
+  final String packageState;
+  final int extrasLeft;
+  final List<WeeklyTime> times;
+}
+
+/// The package carried over from Jawwid Core (PD-42), as entered, and what the server lets this viewer do with it.
+class CarriedOver {
+  const CarriedOver({this.total, this.completed, this.remaining, this.planMonths, this.enteredBy, this.enteredAt, this.canCarryOver = false, this.canCorrect = false});
+  final int? total;
+  final int? completed;
+  final int? remaining;
+  final int? planMonths;
+  final String? enteredBy;
+  final String? enteredAt;
+  final bool canCarryOver;
+  final bool canCorrect;
+  bool get hasPackage => total != null;
+}
+
+/// A student's active temporary pause, from the pause list.
+class ActivePause {
+  const ActivePause({required this.id, this.returnOn});
+  final String id;
+  final String? returnOn;
+}
+
 abstract interface class StudentsMgmtRepository {
   Future<StudentList> list(StudentQuery query);
   Future<MgmtStudent> profile(String learnerId);
 
   /// Null when the server has no standing for this student; throws when it refuses this viewer.
   Future<StudentSubscription?> subscription(String learnerId);
+
+  /// Change teacher (PD-31), one student: `GET /learners/:id/transfer-preview`, then `POST /learners/:id/transfer`.
+  Future<TeacherPreview> teacherPreview(String learnerId, {required String toTeacherId});
+  Future<void> changeTeacher(String learnerId, {required String toTeacherId, required String reason, String? handoverNote, List<WeeklyTime> slots = const []});
+
+  /// The student's active temporary pause, or null (`GET /suspensions`, temporary and active). Throws when refused.
+  Future<ActivePause?> activePause(String learnerId);
+
+  /// `POST /learners/:id/enrollment`: only the fields named here are sent (a null value clears the date).
+  Future<void> setDates(String learnerId, {bool setBirth = false, String? birth, bool setJoined = false, String? joinedOn});
+
+  /// PD-30 writes. Each answers nothing the page keeps; the page reads the subscription again.
+  Future<void> addSubscription(String learnerId, {required int lessons, required String reason, int? planMonths, String? startsOn});
+  Future<void> voidSubscription(String subscriptionId, String reason);
+  Future<void> grantException(String learnerId, {required String kind, required String reason, required String validUntil});
+  Future<void> revokeException(String exceptionId, String reason);
+  Future<void> extraLessons(String learnerId, {required int lessons, required String reason});
+
+  /// PD-97. Null when the server does not answer this viewer.
+  Future<List<StudentSubjectRow>> subjects(String learnerId);
+  Future<void> updateSubject(String subjectId, {String? teacherId, bool setSupervisor = false, String? supervisorId});
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note});
+  Future<void> subjectExtraLessons(String subjectId, {required int lessons, required String reason});
+
+  /// PD-42.
+  Future<CarriedOver?> carriedOver(String learnerId);
+  Future<void> carryOver(String learnerId, {required int total, required int completed, int? planMonths, bool confirmOver = false});
+  Future<void> voidCarryOver(String learnerId, String reason);
 }
 
 class NoStudentsMgmtRepository implements StudentsMgmtRepository {
@@ -226,6 +333,38 @@ class NoStudentsMgmtRepository implements StudentsMgmtRepository {
   Future<MgmtStudent> profile(String learnerId) async => _none();
   @override
   Future<StudentSubscription?> subscription(String learnerId) async => _none();
+  @override
+  Future<TeacherPreview> teacherPreview(String learnerId, {required String toTeacherId}) async => _none();
+  @override
+  Future<void> changeTeacher(String learnerId, {required String toTeacherId, required String reason, String? handoverNote, List<WeeklyTime> slots = const []}) async => _none();
+  @override
+  Future<ActivePause?> activePause(String learnerId) async => _none();
+  @override
+  Future<void> setDates(String learnerId, {bool setBirth = false, String? birth, bool setJoined = false, String? joinedOn}) async => _none();
+  @override
+  Future<void> addSubscription(String learnerId, {required int lessons, required String reason, int? planMonths, String? startsOn}) async => _none();
+  @override
+  Future<void> voidSubscription(String subscriptionId, String reason) async => _none();
+  @override
+  Future<void> grantException(String learnerId, {required String kind, required String reason, required String validUntil}) async => _none();
+  @override
+  Future<void> revokeException(String exceptionId, String reason) async => _none();
+  @override
+  Future<void> extraLessons(String learnerId, {required int lessons, required String reason}) async => _none();
+  @override
+  Future<List<StudentSubjectRow>> subjects(String learnerId) async => _none();
+  @override
+  Future<void> updateSubject(String subjectId, {String? teacherId, bool setSupervisor = false, String? supervisorId}) async => _none();
+  @override
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note}) async => _none();
+  @override
+  Future<void> subjectExtraLessons(String subjectId, {required int lessons, required String reason}) async => _none();
+  @override
+  Future<CarriedOver?> carriedOver(String learnerId) async => _none();
+  @override
+  Future<void> carryOver(String learnerId, {required int total, required int completed, int? planMonths, bool confirmOver = false}) async => _none();
+  @override
+  Future<void> voidCarryOver(String learnerId, String reason) async => _none();
 }
 
 /// Overridden with [HttpStudentsMgmtRepository] by the real composition root.
@@ -315,6 +454,7 @@ class HttpStudentsMgmtRepository implements StudentsMgmtRepository {
       familyName: _s(family?['name']),
       parents: [for (final p in _list(family?['parents'])) if (_s(p['id']) != null) StudentParent(id: p['id']! as String, name: _s(p['name']) ?? '')],
       familyTimeZone: _s(d['familyTimeZone']) ?? _s(d['familyTimeZoneEstimate']),
+      canEditDates: d['canEditDates'] == true,
     );
   }
 
@@ -336,6 +476,12 @@ class HttpStudentsMgmtRepository implements StudentsMgmtRepository {
       overdueLabel: _s(overdue['label']),
       overdueDueDate: _s(overdue['dueDate']),
       held: standing['held'] == true,
+      canRecord: d['canRecord'] == true,
+      canAddSubscription: d['canAddSubscription'] == true,
+      canGrantException: d['canGrantException'] == true,
+      canGrantExtraLessons: _body(d['packageLock'])['canGrantExtraLessons'] == true,
+      currentLessons: _n(_body(standing['current'])['lessonsIncluded']),
+      currentPlanMonths: _n(_body(standing['current'])['planMonths']),
       subscriptions: [
         for (final r in _list(d['subscriptions']))
           if (_s(r['id']) != null)
@@ -347,13 +493,137 @@ class HttpStudentsMgmtRepository implements StudentsMgmtRepository {
               source: _s(r['source']),
               note: _s(r['note']),
               voided: r['voided'] != null,
+              createdBy: _s(_body(r['createdBy'])['name']),
+              voidReason: _s(_body(r['voided'])['reason']),
             ),
       ],
       exceptions: [
         for (final x in _list(d['exceptions']))
           if (_s(x['id']) != null)
-            ExceptionLine(id: x['id']! as String, kind: _s(x['kind']) ?? '', reason: _s(x['reason']) ?? '', validUntil: _s(x['validUntil']) ?? '', active: x['active'] == true),
+            ExceptionLine(id: x['id']! as String, kind: _s(x['kind']) ?? '', reason: _s(x['reason']) ?? '', validUntil: _s(x['validUntil']) ?? '', active: x['active'] == true, revoked: x['revoked'] != null, grantedBy: _s(_body(x['grantedBy'])['name'])),
       ],
     );
+  }
+
+  Future<Map<String, Object?>> _post(String path, [Object? data]) async => _body((await _client.post<Object?>(path, data: data)).data);
+
+  @override
+  Future<TeacherPreview> teacherPreview(String learnerId, {required String toTeacherId}) async =>
+      TeacherPreview.parse(_body((await _client.get<Object?>('/learners/${_e(learnerId)}/transfer-preview', query: {'toTeacherId': toTeacherId})).data));
+
+  @override
+  Future<void> changeTeacher(String learnerId, {required String toTeacherId, required String reason, String? handoverNote, List<WeeklyTime> slots = const []}) async {
+    await _post('/learners/${_e(learnerId)}/transfer', {
+      'toTeacherId': toTeacherId,
+      'reason': reason,
+      if (handoverNote != null && handoverNote.trim().isNotEmpty) 'handoverNote': handoverNote.trim(),
+      if (slots.isNotEmpty) 'slots': [for (final t in slots) {'weekday': t.weekday, 'start': t.time}],
+    });
+  }
+
+  @override
+  Future<ActivePause?> activePause(String learnerId) async {
+    final d = _body((await _client.get<Object?>('/suspensions', query: {'kind': 'temporary', 'status': 'active'})).data);
+    for (final x in _list(d['suspensions'])) {
+      if (_s(_body(x['learner'])['id']) == learnerId && _s(x['id']) != null) return ActivePause(id: x['id']! as String, returnOn: _s(x['returnOn']));
+    }
+    return null;
+  }
+
+  @override
+  Future<void> setDates(String learnerId, {bool setBirth = false, String? birth, bool setJoined = false, String? joinedOn}) async {
+    await _post('/learners/${_e(learnerId)}/enrollment', {if (setBirth) 'birthDate': birth, if (setJoined) 'joinedOn': joinedOn});
+  }
+
+  @override
+  Future<void> addSubscription(String learnerId, {required int lessons, required String reason, int? planMonths, String? startsOn}) async {
+    await _post('/learners/${_e(learnerId)}/subscriptions', {'lessonsIncluded': lessons, 'reason': reason.trim(), 'planMonths': planMonths, if (startsOn != null) 'startsOn': startsOn});
+  }
+
+  @override
+  Future<void> voidSubscription(String subscriptionId, String reason) async {
+    await _post('/subscriptions/${_e(subscriptionId)}/void', {'reason': reason.trim()});
+  }
+
+  @override
+  Future<void> grantException(String learnerId, {required String kind, required String reason, required String validUntil}) async {
+    await _post('/learners/${_e(learnerId)}/subscription-exceptions', {'kind': kind, 'reason': reason.trim(), 'validUntil': validUntil});
+  }
+
+  @override
+  Future<void> revokeException(String exceptionId, String reason) async {
+    await _post('/subscription-exceptions/${_e(exceptionId)}/revoke', {'reason': reason.trim()});
+  }
+
+  @override
+  Future<void> extraLessons(String learnerId, {required int lessons, required String reason}) async {
+    await _post('/learners/${_e(learnerId)}/extra-lessons', {'lessons': lessons, 'reason': reason.trim()});
+  }
+
+  @override
+  Future<List<StudentSubjectRow>> subjects(String learnerId) async {
+    final raw = (await _client.get<Object?>('/learners/${_e(learnerId)}/subjects')).data;
+    return [
+      for (final x in _list(raw is List ? raw : _body(raw)['subjects']))
+        if (_s(x['id']) != null)
+          StudentSubjectRow(
+            id: x['id']! as String,
+            isPrimary: x['isPrimary'] == true,
+            courseName: _s(_body(x['course'])['name']),
+            teacherId: _s(_body(x['teacher'])['id']),
+            teacherName: _s(_body(x['teacher'])['name']) ?? '',
+            supervisorId: _s(_body(x['supervisor'])['id']),
+            supervisorName: _s(_body(x['supervisor'])['name']),
+            included: _n(_body(x['package'])['included']),
+            used: _n(_body(x['package'])['used']),
+            left: _n(_body(x['package'])['left']),
+            packageState: _s(_body(x['package'])['state']) ?? 'none',
+            extrasLeft: _n(x['extrasLeft']) ?? 0,
+            times: [for (final t in _list(x['times'])) WeeklyTime(_n(t['weekday']) ?? 1, _s(t['time']) ?? '')],
+          ),
+    ]..sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
+  }
+
+  @override
+  Future<void> updateSubject(String subjectId, {String? teacherId, bool setSupervisor = false, String? supervisorId}) async {
+    await _client.patch<Object?>('/learner-subjects/${_e(subjectId)}', data: {'teacherId': ?teacherId, if (setSupervisor) 'supervisorId': supervisorId});
+  }
+
+  @override
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note}) async {
+    // No `schedule`: the subject keeps the weekly times it has (the server refuses a subject with none).
+    await _post('/learner-subjects/${_e(subjectId)}/packages', {'lessons': lessons, 'planMonths': ?planMonths, 'startsOn': ?startsOn, if (note != null && note.trim().isNotEmpty) 'note': note.trim()});
+  }
+
+  @override
+  Future<void> subjectExtraLessons(String subjectId, {required int lessons, required String reason}) async {
+    await _post('/learner-subjects/${_e(subjectId)}/extra-lessons', {'lessons': lessons, 'reason': reason.trim()});
+  }
+
+  @override
+  Future<CarriedOver?> carriedOver(String learnerId) async {
+    final d = _body((await _client.get<Object?>('/learners/${_e(learnerId)}/carried-over')).data);
+    final p = d['package'] is Map ? _body(d['package']) : null;
+    final can = _body(d['can']);
+    return CarriedOver(
+      total: _n(p?['total']),
+      completed: _n(p?['completed']),
+      remaining: _n(p?['remaining']),
+      planMonths: _n(p?['planMonths']),
+      enteredBy: _s(_body(p?['enteredBy'])['name']),
+      enteredAt: _s(p?['enteredAt']),
+      canCarryOver: can['carryOver'] == true,
+      canCorrect: can['correct'] == true,
+    );
+  }
+
+  @override
+  Future<void> carryOver(String learnerId, {required int total, required int completed, int? planMonths, bool confirmOver = false}) async {
+    await _post('/learners/${_e(learnerId)}/carried-over', {'total': total, 'completed': completed, 'planMonths': planMonths, if (confirmOver) 'confirmOver': true});
+  }
+
+  @override
+  Future<void> voidCarryOver(String learnerId, String reason) async {
+    await _post('/learners/${_e(learnerId)}/carried-over/void', {'reason': reason.trim()});
   }
 }

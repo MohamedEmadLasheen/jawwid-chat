@@ -30,3 +30,42 @@ final mgmtStudentListProvider = FutureProvider.autoDispose.family<StudentList, S
   ref.watch(principalIdProvider);
   return ref.watch(studentsMgmtRepositoryProvider).list(query);
 });
+
+/// The student's subjects (PD-97) where the server answers this viewer; null (nothing drawn) where it does not.
+final mgmtStudentSubjectsProvider = FutureProvider.autoDispose.family<List<StudentSubjectRow>?, String>((ref, learnerId) async {
+  ref.watch(principalIdProvider);
+  try {
+    return await ref.watch(studentsMgmtRepositoryProvider).subjects(learnerId);
+  } catch (_) {
+    return null;
+  }
+});
+
+/// The package carried over from Jawwid Core (PD-42), where the server answers this viewer.
+final mgmtStudentCarriedOverProvider = FutureProvider.autoDispose.family<CarriedOver?, String>((ref, learnerId) async {
+  ref.watch(principalIdProvider);
+  try {
+    return await ref.watch(studentsMgmtRepositoryProvider).carriedOver(learnerId);
+  } catch (_) {
+    return null;
+  }
+});
+
+/// The student's active pause, or null. `ready` false when the server did not answer this viewer: then neither
+/// "pause" nor "return now" is offered (the web's `useActivePause`).
+final mgmtStudentPauseProvider = FutureProvider.autoDispose.family<({ActivePause? pause, bool ready}), String>((ref, learnerId) async {
+  ref.watch(principalIdProvider);
+  try {
+    return (pause: await ref.watch(studentsMgmtRepositoryProvider).activePause(learnerId), ready: true);
+  } catch (_) {
+    return (pause: null, ready: false);
+  }
+});
+
+/// The order the last students list showed its rows in, so an opened student can walk to the previous and next one
+/// (the web's "walk the list"). Plain memory: it is remembered for the session only and is not reactive.
+class StudentWalk {
+  List<({String id, String name})> rows = const [];
+}
+
+final studentWalkProvider = Provider<StudentWalk>((ref) => StudentWalk());

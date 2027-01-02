@@ -8,6 +8,8 @@ import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/features/student_profile/presentation/student_profile_screen.dart';
 import 'package:jawwid_chat/features/students_mgmt/application/students_mgmt_providers.dart';
 import 'package:jawwid_chat/features/students_mgmt/application/students_route_rule.dart';
+import 'package:jawwid_chat/features/chat_info/domain/chat_info_models.dart' show PreviewLearner, PreviewSlot, TeacherCandidate, TeacherPreview, WeeklyTime;
+import 'package:jawwid_chat/features/chat_info/data/chat_info_repository.dart' show chatInfoRepositoryProvider;
 import 'package:jawwid_chat/features/students_mgmt/data/students_mgmt_repository.dart';
 import 'package:jawwid_chat/features/students_mgmt/presentation/mgmt_student_screen.dart';
 import 'package:jawwid_chat/features/students_mgmt/presentation/student_page_entry.dart';
@@ -19,7 +21,7 @@ import 'package:jawwid_chat/shared/models/management_kind.dart';
 import 'package:jawwid_chat/shared/models/user_role.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import '../chat_info/chat_info_kit.dart' show ScriptedAuth, supervisorUser, operationsManagerUser, parentUser;
+import '../chat_info/chat_info_kit.dart' show FakeInfoRepo, ScriptedAuth, management, operationsManagerUser, parentUser, salesMemberUser, superAdminUser, supervisorUser;
 import 'package:jawwid_chat/features/auth/domain/auth_state.dart';
 import 'package:jawwid_chat/app/providers.dart';
 import 'package:jawwid_chat/shared/models/auth.dart';
@@ -39,6 +41,81 @@ class FakeStudents implements StudentsMgmtRepository {
   List<NamedRef> supervisors;
   final queries = <StudentQuery>[];
   final profileCalls = <String>[];
+
+  // Writes: every call is recorded; a refusal (the server's words) can be scripted. Nothing real is ever sent.
+  final calls = <String>[];
+  Object? lastBody;
+  AppError? refuseWrite;
+  TeacherPreview? preview;
+  ActivePause? pause;
+  bool pauseRefused = false;
+  List<StudentSubjectRow>? subjectRows;
+  CarriedOver? carried;
+
+  void _w(String c, [Object? body]) {
+    calls.add(c);
+    lastBody = body;
+    if (refuseWrite != null) throw refuseWrite!;
+  }
+
+  @override
+  Future<TeacherPreview> teacherPreview(String learnerId, {required String toTeacherId}) async {
+    calls.add('preview:$learnerId:$toTeacherId');
+    return preview!;
+  }
+
+  @override
+  Future<void> changeTeacher(String learnerId, {required String toTeacherId, required String reason, String? handoverNote, List<WeeklyTime> slots = const []}) async =>
+      _w('transfer:$learnerId', {'to': toTeacherId, 'reason': reason, 'slots': slots.length});
+
+  @override
+  Future<ActivePause?> activePause(String learnerId) async {
+    if (pauseRefused) throw const AppError(AppErrorKind.forbidden);
+    return pause;
+  }
+
+  @override
+  Future<void> setDates(String learnerId, {bool setBirth = false, String? birth, bool setJoined = false, String? joinedOn}) async =>
+      _w('dates:$learnerId', {'setBirth': setBirth, 'birth': birth, 'setJoined': setJoined, 'joined': joinedOn});
+  @override
+  Future<void> addSubscription(String learnerId, {required int lessons, required String reason, int? planMonths, String? startsOn}) async =>
+      _w('addSub:$learnerId', {'lessons': lessons, 'reason': reason, 'plan': planMonths, 'startsOn': startsOn});
+  @override
+  Future<void> voidSubscription(String subscriptionId, String reason) async => _w('voidSub:$subscriptionId', reason);
+  @override
+  Future<void> grantException(String learnerId, {required String kind, required String reason, required String validUntil}) async =>
+      _w('grant:$learnerId', {'kind': kind, 'reason': reason, 'until': validUntil});
+  @override
+  Future<void> revokeException(String exceptionId, String reason) async => _w('revoke:$exceptionId', reason);
+  @override
+  Future<void> extraLessons(String learnerId, {required int lessons, required String reason}) async => _w('extra:$learnerId', {'lessons': lessons, 'reason': reason});
+
+  @override
+  Future<List<StudentSubjectRow>> subjects(String learnerId) async {
+    if (subjectRows == null) throw const AppError(AppErrorKind.forbidden);
+    return subjectRows!;
+  }
+
+  @override
+  Future<void> updateSubject(String subjectId, {String? teacherId, bool setSupervisor = false, String? supervisorId}) async =>
+      _w('subject:$subjectId', {'teacher': teacherId, 'setSupervisor': setSupervisor, 'supervisor': supervisorId});
+  @override
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note}) async =>
+      _w('subjectPackage:$subjectId', {'lessons': lessons});
+  @override
+  Future<void> subjectExtraLessons(String subjectId, {required int lessons, required String reason}) async => _w('subjectExtra:$subjectId', {'lessons': lessons, 'reason': reason});
+
+  @override
+  Future<CarriedOver?> carriedOver(String learnerId) async {
+    if (carried == null) throw const AppError(AppErrorKind.forbidden);
+    return carried;
+  }
+
+  @override
+  Future<void> carryOver(String learnerId, {required int total, required int completed, int? planMonths, bool confirmOver = false}) async =>
+      _w('carry:$learnerId', {'total': total, 'completed': completed, 'plan': planMonths, 'over': confirmOver});
+  @override
+  Future<void> voidCarryOver(String learnerId, String reason) async => _w('voidCarry:$learnerId', reason);
 
   @override
   Future<MgmtStudent> profile(String learnerId) async {
@@ -94,7 +171,7 @@ const _locked = StudentSubscription(
   exceptions: [ExceptionLine(id: 'x1', kind: 'both', reason: 'Awaiting transfer', validUntil: '2027-01-10', active: true)],
 );
 
-Widget _host(AuthUser user, FakeStudents repo, Widget home, {Locale locale = const Locale('ar'), bool dark = false, double scale = 1, GoRouter? router}) {
+Widget _host(AuthUser user, FakeStudents repo, Widget home, {Locale locale = const Locale('ar'), bool dark = false, double scale = 1, GoRouter? router, FakeInfoRepo? info}) {
   final app = router != null
       ? MaterialApp.router(routerConfig: router, locale: locale, theme: dark ? JawwidTheme.dark(isArabic: locale.languageCode == 'ar') : JawwidTheme.light(isArabic: locale.languageCode == 'ar'), supportedLocales: JawwidApp.supportedLocales, localizationsDelegates: _delegates, builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: w!))
       : MaterialApp(home: home, locale: locale, theme: dark ? JawwidTheme.dark(isArabic: locale.languageCode == 'ar') : JawwidTheme.light(isArabic: locale.languageCode == 'ar'), supportedLocales: JawwidApp.supportedLocales, localizationsDelegates: _delegates, builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: w!));
@@ -104,6 +181,7 @@ Widget _host(AuthUser user, FakeStudents repo, Widget home, {Locale locale = con
       currentRoleProvider.overrideWithValue(user.role),
       studentsMgmtRepositoryProvider.overrideWithValue(repo),
       studentPageEnabledProvider.overrideWithValue(true),
+      if (info != null) chatInfoRepositoryProvider.overrideWithValue(info),
     ],
     child: app,
   );
@@ -213,6 +291,375 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('the actions the web offers, each on the server\'s answer', () {
+    Future<void> open(WidgetTester tester, AuthUser user, FakeStudents repo, {FakeInfoRepo? info, GoRouter? router, bool tall = true}) async {
+      if (tall) {
+        tester.view.physicalSize = const Size(390, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_host(user, repo, const MgmtStudentScreen(learnerId: 'k1'), info: info ?? FakeInfoRepo(), router: router));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    TeacherPreview freePreview() => const TeacherPreview(toTeacherName: 'Mona', locked: null, learners: [
+          PreviewLearner(id: 'k1', name: 'Sara Test', slots: [PreviewSlot(weekday: 1, start: '16:00', nextStartsAt: '2027-01-04T13:00:00Z', free: true, keptAs: WeeklyTime(1, '16:00'))]),
+        ]);
+
+    group('change teacher (PD-31)', () {
+      testWidgets('offered on the server facts (operations, Teachers department, super admin), not to a Sales member', (tester) async {
+        await open(tester, salesMemberUser, FakeStudents(student: _student()));
+        expect(find.byKey(const ValueKey('sm-change-teacher')), findsNothing);
+        await open(tester, management(staffRole: 'admin', access: const StaffAccess(lessonManager: true)), FakeStudents(student: _student()));
+        expect(find.byKey(const ValueKey('sm-change-teacher')), findsOneWidget);
+        await open(tester, superAdminUser, FakeStudents(student: _student()));
+        expect(find.byKey(const ValueKey('sm-change-teacher')), findsOneWidget);
+      });
+
+      testWidgets('not offered for a student with no teacher (nothing to change)', (tester) async {
+        await open(tester, operationsManagerUser, FakeStudents(student: _student(teacher: null)));
+        expect(find.byKey(const ValueKey('sm-change-teacher')), findsNothing);
+      });
+
+      testWidgets("reads the student's own preview and sends the student's own transfer, with the reason", (tester) async {
+        final repo = FakeStudents(student: _student())..preview = freePreview();
+        final info = FakeInfoRepo(candidates: const [TeacherCandidate(id: 't2', name: 'Mona')]);
+        await open(tester, operationsManagerUser, repo, info: info);
+        await tapKey(tester, 'sm-change-teacher');
+        await tester.tap(find.byKey(const ValueKey('ci-teacher-to')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mona').last);
+        await tester.pumpAndSettle();
+        expect(repo.calls, contains('preview:k1:t2'));
+        await tester.ensureVisible(find.byKey(const ValueKey('ci-teacher-confirm')));
+        await tester.tap(find.byKey(const ValueKey('ci-teacher-confirm')));
+        await tester.pumpAndSettle();
+        expect(repo.calls, contains('transfer:k1'));
+        expect((repo.lastBody! as Map)['to'], 't2');
+        expect((repo.lastBody! as Map)['reason'], 'family_request');
+        // The group's own call is never made from the student page.
+        expect(info.calls, isEmpty);
+      });
+
+      testWidgets("a refusal is shown in the server's own words and the sheet stays open", (tester) async {
+        final repo = FakeStudents(student: _student())
+          ..preview = freePreview()
+          ..refuseWrite = const AppError(AppErrorKind.forbidden, serverMessage: 'Not in your scope');
+        await open(tester, operationsManagerUser, repo, info: FakeInfoRepo(candidates: const [TeacherCandidate(id: 't2', name: 'Mona')]));
+        await tapKey(tester, 'sm-change-teacher');
+        await tester.tap(find.byKey(const ValueKey('ci-teacher-to')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mona').last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('ci-teacher-confirm')));
+        await tester.tap(find.byKey(const ValueKey('ci-teacher-confirm')));
+        await tester.pumpAndSettle();
+        expect(find.text('Not in your scope'), findsOneWidget);
+      });
+    });
+
+    group('pause and return now', () {
+      testWidgets('pause is offered only when the pause list answered and the student is not paused; the pause goes through the chat-info repository', (tester) async {
+        final info = FakeInfoRepo();
+        await open(tester, supervisorUser, FakeStudents(student: _student()), info: info);
+        expect(find.byKey(const ValueKey('sm-pause')), findsOneWidget);
+        expect(find.byKey(const ValueKey('sm-return-now')), findsNothing);
+        await tapKey(tester, 'sm-pause');
+        await tester.tap(find.byKey(const ValueKey('ci-pause-until')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK').evaluate().isNotEmpty ? find.text('OK') : find.byType(TextButton).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('ci-pause-save')));
+        await tester.pumpAndSettle();
+        expect(info.calls.single, 'pause:k1');
+      });
+
+      testWidgets('a viewer the pause list refuses sees neither button', (tester) async {
+        await open(tester, supervisorUser, FakeStudents(student: _student())..pauseRefused = true);
+        expect(find.byKey(const ValueKey('sm-pause')), findsNothing);
+        expect(find.byKey(const ValueKey('sm-return-now')), findsNothing);
+      });
+
+      testWidgets('a paused student shows the return day and "return now" ends that pause', (tester) async {
+        final info = FakeInfoRepo();
+        await open(tester, supervisorUser, FakeStudents(student: _student())..pause = const ActivePause(id: 'p1', returnOn: '2027-02-01'), info: info);
+        expect(find.byKey(const ValueKey('sm-paused-now')), findsOneWidget);
+        expect(find.byKey(const ValueKey('sm-pause')), findsNothing);
+        await tapKey(tester, 'sm-return-now');
+        await tapKey(tester, 'sm-return-save');
+        expect(info.calls.single, 'endPause:p1');
+      });
+    });
+
+    group('edit dates', () {
+      testWidgets('offered only on canEditDates, and sends only what changed', (tester) async {
+        await open(tester, supervisorUser, FakeStudents(student: _student(birth: '2017-03-04')));
+        expect(find.byKey(const ValueKey('sm-edit-dates')), findsNothing);
+        final repo = FakeStudents(student: MgmtStudent(id: 'k1', name: 'Sara Test', birthDate: '2017-03-04', joinedOn: null, canEditDates: true, teacherName: 'T', schedule: _student().schedule, parents: const []));
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-edit-dates');
+        await tapKey(tester, 'sm-dates-birth-clear');
+        await tapKey(tester, 'sm-dates-save');
+        expect(repo.calls.single, 'dates:k1');
+        expect(repo.lastBody, {'setBirth': true, 'birth': null, 'setJoined': false, 'joined': null});
+      });
+
+      testWidgets('nothing changed sends nothing', (tester) async {
+        final repo = FakeStudents(student: MgmtStudent(id: 'k1', name: 'Sara Test', birthDate: '2017-03-04', canEditDates: true, teacherName: 'T', schedule: _student().schedule));
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-edit-dates');
+        await tapKey(tester, 'sm-dates-save');
+        expect(repo.calls, isEmpty);
+      });
+    });
+
+    group('subscription writes (PD-30), on the server flags', () {
+      const base = StudentSubscription(
+        state: 'open',
+        lessonsIncluded: 12,
+        lessonsUsed: 2,
+        lessonsLeft: 10,
+        subscriptions: [LedgerLine(id: 's1', lessonsIncluded: 12, startsOn: '2026-10-01'), LedgerLine(id: 's2', lessonsIncluded: 4, startsOn: '2026-08-01', voided: true)],
+        exceptions: [ExceptionLine(id: 'x1', kind: 'both', reason: 'Awaiting transfer', validUntil: '2027-01-10', active: true)],
+      );
+      const all = StudentSubscription(
+        state: 'open',
+        lessonsIncluded: 12,
+        lessonsUsed: 2,
+        lessonsLeft: 10,
+        canRecord: true,
+        canAddSubscription: true,
+        canGrantException: true,
+        canGrantExtraLessons: true,
+        subscriptions: [LedgerLine(id: 's1', lessonsIncluded: 12, startsOn: '2026-10-01'), LedgerLine(id: 's2', lessonsIncluded: 4, startsOn: '2026-08-01', voided: true)],
+        exceptions: [ExceptionLine(id: 'x1', kind: 'both', reason: 'Awaiting transfer', validUntil: '2027-01-10', active: true)],
+      );
+
+      Future<FakeStudents> subTab(WidgetTester tester, StudentSubscription sub) async {
+        final repo = FakeStudents(student: _student(), sub: sub);
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-tab-subscription');
+        return repo;
+      }
+
+      testWidgets('with no flags there is no write button at all', (tester) async {
+        await subTab(tester, base);
+        for (final k in ['sm-add-subscription', 'sm-void-s1', 'sm-grant-exception', 'sm-extra-lessons', 'sm-revoke-x1']) {
+          expect(find.byKey(ValueKey(k)), findsNothing, reason: k);
+        }
+      });
+
+      testWidgets('each flag offers exactly its buttons (void only on a live row)', (tester) async {
+        await subTab(tester, all);
+        for (final k in ['sm-add-subscription', 'sm-void-s1', 'sm-grant-exception', 'sm-extra-lessons', 'sm-revoke-x1']) {
+          expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+        }
+        expect(find.byKey(const ValueKey('sm-void-s2')), findsNothing);
+      });
+
+      testWidgets('add subscription sends lessons and reason; an empty reason is not sent', (tester) async {
+        final repo = await subTab(tester, all);
+        await tapKey(tester, 'sm-add-subscription');
+        await tester.enterText(find.byKey(const ValueKey('sm-add-sub-lessons')), '8');
+        await tapKey(tester, 'sm-add-sub-save');
+        expect(repo.calls, isEmpty);
+        await tester.enterText(find.byKey(const ValueKey('sm-add-sub-reason')), 'Free lessons');
+        await tapKey(tester, 'sm-add-sub-save');
+        expect(repo.calls.single, 'addSub:k1');
+        expect((repo.lastBody! as Map)['lessons'], 8);
+      });
+
+      testWidgets("a refusal on a write is the server's own words and the sheet stays", (tester) async {
+        final repo = await subTab(tester, all);
+        repo.refuseWrite = const AppError(AppErrorKind.forbidden, serverMessage: 'Only the super admin may void');
+        await tapKey(tester, 'sm-void-s1');
+        await tester.enterText(find.byKey(const ValueKey('sm-reason-field')), 'Entered twice');
+        await tapKey(tester, 'sm-reason-save');
+        expect(find.text('Only the super admin may void'), findsOneWidget);
+        expect(find.byKey(const ValueKey('sm-reason-save')), findsOneWidget);
+      });
+
+      testWidgets('void and revoke need a reason and send it', (tester) async {
+        final repo = await subTab(tester, all);
+        await tapKey(tester, 'sm-void-s1');
+        await tapKey(tester, 'sm-reason-save');
+        expect(repo.calls, isEmpty);
+        await tester.enterText(find.byKey(const ValueKey('sm-reason-field')), 'Entered twice');
+        await tapKey(tester, 'sm-reason-save');
+        expect(repo.calls.single, 'voidSub:s1');
+        expect(repo.lastBody, 'Entered twice');
+        repo.calls.clear();
+        await tapKey(tester, 'sm-revoke-x1');
+        await tester.enterText(find.byKey(const ValueKey('sm-reason-field')), 'Paid');
+        await tapKey(tester, 'sm-reason-save');
+        expect(repo.calls.single, 'revoke:x1');
+      });
+
+      testWidgets('exceptional lessons: 1 to 100 and a reason', (tester) async {
+        final repo = await subTab(tester, all);
+        await tapKey(tester, 'sm-extra-lessons');
+        await tester.enterText(find.byKey(const ValueKey('sm-extra-lessons')), '101');
+        await tester.enterText(find.byKey(const ValueKey('sm-extra-reason')), 'Exam week');
+        await tapKey(tester, 'sm-extra-save');
+        expect(repo.calls, isEmpty);
+        await tester.enterText(find.byKey(const ValueKey('sm-extra-lessons')), '3');
+        await tapKey(tester, 'sm-extra-save');
+        expect(repo.calls.single, 'extra:k1');
+        expect(repo.lastBody, {'lessons': 3, 'reason': 'Exam week'});
+      });
+    });
+
+    group('subjects (PD-97) and the carried-over package (PD-42)', () {
+      const sub = StudentSubscription(state: 'open', lessonsIncluded: 12, canAddSubscription: true, canGrantExtraLessons: true);
+      final subjects = [
+        const StudentSubjectRow(id: 'p', isPrimary: true, courseName: 'Quran', teacherName: 'Teacher One', included: 12, used: 2, left: 10, packageState: 'open', times: [WeeklyTime(1, '16:00')]),
+        const StudentSubjectRow(id: 'a', isPrimary: false, courseName: 'Arabic', teacherId: 't3', teacherName: 'Teacher Three', packageState: 'none', extrasLeft: 2, times: [WeeklyTime(3, '17:00')]),
+        const StudentSubjectRow(id: 'b', isPrimary: false, courseName: 'Math', teacherName: 'Teacher Four'),
+      ];
+
+      testWidgets('subjects are listed main first; actions only on added subjects, on the flags; no times means no package button', (tester) async {
+        final repo = FakeStudents(student: _student(), sub: sub)..subjectRows = subjects;
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-tab-subscription');
+        expect(find.byKey(const ValueKey('sm-subject-p')), findsOneWidget);
+        expect(find.byKey(const ValueKey('sm-subject-package-p')), findsNothing);
+        expect(find.byKey(const ValueKey('sm-subject-package-a')), findsOneWidget);
+        expect(find.byKey(const ValueKey('sm-subject-package-b')), findsNothing);
+        expect(find.byKey(const ValueKey('sm-subject-notimes-b')), findsOneWidget);
+        expect(find.byKey(const ValueKey('sm-subject-extra-a')), findsOneWidget);
+        await tapKey(tester, 'sm-subject-extra-a');
+        await tester.enterText(find.byKey(const ValueKey('sm-extra-reason')), 'Exam week');
+        await tapKey(tester, 'sm-extra-save');
+        expect(repo.calls.single, 'subjectExtra:a');
+      });
+
+      testWidgets('no flags, no subject buttons; a refused subjects list draws no section', (tester) async {
+        final repo = FakeStudents(student: _student(), sub: const StudentSubscription(state: 'open', lessonsIncluded: 12))..subjectRows = subjects;
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-tab-subscription');
+        expect(find.byKey(const ValueKey('sm-subject-a')), findsOneWidget);
+        expect(find.byKey(const ValueKey('sm-subject-extra-a')), findsNothing);
+        expect(find.byKey(const ValueKey('sm-subject-change-a')), findsNothing);
+        final refused = FakeStudents(student: _student(), sub: sub);
+        await open(tester, supervisorUser, refused);
+        await tapKey(tester, 'sm-tab-subscription');
+        expect(find.byKey(const ValueKey('sm-subject-a')), findsNothing);
+      });
+
+      testWidgets('the carried-over package: shown as entered, corrected with a reason only on `can.correct`', (tester) async {
+        final repo = FakeStudents(student: _student(), sub: sub)..carried = const CarriedOver(total: 20, completed: 8, remaining: 12, planMonths: 3, enteredBy: 'Staff One', canCorrect: true);
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-tab-subscription');
+        expect(find.byKey(const ValueKey('sm-carried-total')), findsOneWidget);
+        await tapKey(tester, 'sm-carried-correct');
+        await tester.enterText(find.byKey(const ValueKey('sm-reason-field')), 'Wrong count');
+        await tapKey(tester, 'sm-reason-save');
+        expect(repo.calls.single, 'voidCarry:k1');
+        final noRights = FakeStudents(student: _student(), sub: sub)..carried = const CarriedOver(total: 20, completed: 8, remaining: 12);
+        await open(tester, supervisorUser, noRights);
+        await tapKey(tester, 'sm-tab-subscription');
+        expect(find.byKey(const ValueKey('sm-carried-correct')), findsNothing);
+      });
+
+      testWidgets('enter the package: offered only on can.carryOver; above the total needs the tick', (tester) async {
+        final repo = FakeStudents(student: _student(), sub: null)..carried = const CarriedOver(canCarryOver: true);
+        await open(tester, supervisorUser, repo);
+        // The tab exists because the package may be entered, even with no subscription answer.
+        await tapKey(tester, 'sm-tab-subscription');
+        await tapKey(tester, 'sm-carried-enter');
+        await tester.enterText(find.byKey(const ValueKey('sm-carry-total')), '10');
+        await tester.enterText(find.byKey(const ValueKey('sm-carry-done')), '12');
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'sm-carry-save');
+        expect(repo.calls, isEmpty);
+        await tapKey(tester, 'sm-carry-over');
+        await tapKey(tester, 'sm-carry-save');
+        expect(repo.calls.single, 'carry:k1');
+        expect((repo.lastBody! as Map)['over'], true);
+      });
+    });
+
+    for (final (name, locale, dark) in [('Arabic dark', const Locale('ar'), true), ('English light', const Locale('en'), false)]) {
+      testWidgets('every action and the whole subscription tab lay out at 200% text: $name', (tester) async {
+        tester.view.physicalSize = const Size(390, 3600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final repo = FakeStudents(
+          student: MgmtStudent(id: 'k1', name: 'Sara Test', birthDate: '2017-03-04', canEditDates: true, teacherName: 'Teacher One', familyName: 'Test Family', schedule: _student().schedule, parents: const [StudentParent(id: 'c1', name: 'Parent One')]),
+          sub: const StudentSubscription(
+            state: 'locked',
+            lessonsIncluded: 12,
+            lessonsUsed: 12,
+            lessonsLeft: 0,
+            lockReasons: ['balance', 'overdue'],
+            overdueLabel: 'Month 2',
+            overdueDueDate: '2027-01-01',
+            canRecord: true,
+            canAddSubscription: true,
+            canGrantException: true,
+            canGrantExtraLessons: true,
+            subscriptions: [LedgerLine(id: 's1', lessonsIncluded: 12, startsOn: '2026-10-01', planMonths: 3, createdBy: 'Staff One', note: 'A long note about why this package was added by hand')],
+            exceptions: [ExceptionLine(id: 'x1', kind: 'both', reason: 'Awaiting a transfer from the family', validUntil: '2027-01-10', active: true, grantedBy: 'Staff One')],
+          ),
+        )
+          ..subjectRows = const [
+            StudentSubjectRow(id: 'a', isPrimary: false, courseName: 'Arabic language and grammar', teacherId: 't3', teacherName: 'Teacher Three', packageState: 'open', included: 8, used: 1, left: 7, extrasLeft: 2, times: [WeeklyTime(3, '17:00')]),
+          ]
+          ..carried = const CarriedOver(total: 20, completed: 8, remaining: 12, planMonths: 3, enteredBy: 'Staff One', canCorrect: true);
+        await tester.pumpWidget(_host(operationsManagerUser, repo, const MgmtStudentScreen(learnerId: 'k1'), locale: locale, dark: dark, scale: 2, info: FakeInfoRepo()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('sm-tab-subscription')));
+        await tester.pumpAndSettle();
+        for (final k in ['sm-add-subscription', 'sm-grant-exception', 'sm-extra-lessons', 'sm-carried-correct', 'sm-subject-package-a', 'sm-void-s1', 'sm-revoke-x1']) {
+          expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+        }
+        // Open each sheet at the large size too.
+        for (final k in ['sm-add-subscription', 'sm-grant-exception']) {
+          await tester.ensureVisible(find.byKey(ValueKey(k)));
+          await tester.tap(find.byKey(ValueKey(k)));
+          await tester.pumpAndSettle();
+          await tester.tapAt(const Offset(5, 5));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    group('walk the list', () {
+      testWidgets('previous and next follow the order the list showed; one student alone has no arrows', (tester) async {
+        final router = GoRouter(initialLocation: '/', routes: [
+          GoRoute(path: '/', builder: (_, _) => const MgmtStudentScreen(learnerId: 'k2')),
+          GoRoute(path: '/students/:id', builder: (_, s) => Scaffold(body: Text('student:${s.pathParameters['id']}'))),
+        ]);
+        final repo = FakeStudents(student: _student());
+        tester.view.physicalSize = const Size(390, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final host = _host(supervisorUser, repo, const SizedBox(), router: router, info: FakeInfoRepo());
+        await tester.pumpWidget(host);
+        // No walk yet: no arrows.
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sm-walk')), findsNothing);
+        final container = ProviderScope.containerOf(tester.element(find.byType(MgmtStudentScreen)));
+        container.read(studentWalkProvider).rows = const [(id: 'k0', name: 'A'), (id: 'k1', name: 'B'), (id: 'k3', name: 'C')];
+        container.invalidate(mgmtStudentProvider('k2'));
+        expect(repo.student!.id, 'k1', reason: 'the fake answers k1 whatever is asked');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sm-walk')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('sm-walk-next')));
+        await tester.pumpAndSettle();
+        expect(router.routerDelegate.currentConfiguration.uri.path, '/students/k3');
+      });
+    });
   });
 
   group('the students list', () {

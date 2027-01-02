@@ -33,12 +33,23 @@ String weeklyLabel(BuildContext context, String nextStartsAt, int weekday, Strin
 /// the group (members, messages, files) stays. Pick the new teacher, read the preview (free or busy per weekly
 /// time; a busy time is replaced from the new teacher's free times before Confirm), say why, confirm. The server
 /// decides who may and what is free; a refusal is shown as it words it.
+///
+/// The same sheet serves ONE STUDENT (the management student page): pass [preview] and [confirm], which then replace the
+/// group's `teacher-preview` and `teacher` calls with the student's `transfer-preview` and `transfer`. Without them
+/// nothing changes for the group flow.
 class ChangeTeacherSheet extends StatefulWidget {
-  const ChangeTeacherSheet({super.key, required this.conversationId, required this.name, required this.repository});
+  const ChangeTeacherSheet({super.key, required this.conversationId, required this.name, required this.repository, this.preview, this.confirm});
 
   final String conversationId;
   final String name;
   final ChatInfoRepository repository;
+
+  /// Reads the preview for one student instead of the group.
+  final Future<TeacherPreview> Function(String toTeacherId)? preview;
+
+  /// Sends the change for one student instead of the group: the new teacher, the reason, the hand-over note and the
+  /// full new weekly set of the student (empty when nothing was busy).
+  final Future<void> Function({required String toTeacherId, required String reason, String? handoverNote, required List<WeeklyTime> slots})? confirm;
 
   @override
   State<ChangeTeacherSheet> createState() => _ChangeTeacherSheetState();
@@ -76,7 +87,7 @@ class _ChangeTeacherSheetState extends State<ChangeTeacherSheet> {
       _picked.clear();
     });
     try {
-      final p = await widget.repository.teacherPreview(widget.conversationId, toTeacherId: to.id, fromTeacherId: _from?.id);
+      final p = widget.preview != null ? await widget.preview!(to.id) : await widget.repository.teacherPreview(widget.conversationId, toTeacherId: to.id, fromTeacherId: _from?.id);
       for (final l in p.learners.where((l) => l.hasBusy)) {
         _options[l.id] = await widget.repository.scheduleOptions(l.id, to.id);
       }
@@ -131,14 +142,19 @@ class _ChangeTeacherSheetState extends State<ChangeTeacherSheet> {
     if (!_ready) return;
     setState(() => _busy = true);
     try {
-      await widget.repository.changeTeacher(
-        widget.conversationId,
-        toTeacherId: _to!.id,
-        reason: _reason,
-        fromTeacherId: _from?.id,
-        handoverNote: _handover.text,
-        slots: {for (final l in _learners) if (l.hasBusy) l.id: _newSet(l)},
-      );
+      if (widget.confirm != null) {
+        final busy = _learners.where((l) => l.hasBusy).firstOrNull;
+        await widget.confirm!(toTeacherId: _to!.id, reason: _reason, handoverNote: _handover.text, slots: busy == null ? const [] : _newSet(busy));
+      } else {
+        await widget.repository.changeTeacher(
+          widget.conversationId,
+          toTeacherId: _to!.id,
+          reason: _reason,
+          fromTeacherId: _from?.id,
+          handoverNote: _handover.text,
+          slots: {for (final l in _learners) if (l.hasBusy) l.id: _newSet(l)},
+        );
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {

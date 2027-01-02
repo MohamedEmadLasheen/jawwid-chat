@@ -8963,4 +8963,242 @@ class L10nEn extends L10n {
 
   @override
   String get smFilters => 'Filters';
+
+  @override
+  String get smChangeTeacher => 'Change teacher';
+
+  @override
+  String get smPause => 'Pause student';
+
+  @override
+  String get smReturnNow => 'Return now';
+
+  @override
+  String smPausedNow(String date) {
+    return 'Paused until $date';
+  }
+
+  @override
+  String smReturnTitle(String name) {
+    return 'Return now: $name';
+  }
+
+  @override
+  String get smReturnHint => 'The pause ends today and the lessons resume.';
+
+  @override
+  String get smEditDates => 'Edit dates';
+
+  @override
+  String get smClear => 'Clear';
+
+  @override
+  String get smJoinedFuture => 'The joining day cannot be in the future.';
+
+  @override
+  String get smBirthFuture => 'The date of birth cannot be in the future.';
+
+  @override
+  String get smSave => 'Save';
+
+  @override
+  String get smSaving => 'Saving…';
+
+  @override
+  String get smConfirm => 'Confirm';
+
+  @override
+  String get smRequired => 'Required.';
+
+  @override
+  String get smReason => 'Reason';
+
+  @override
+  String get smLessons => 'Lessons';
+
+  @override
+  String get smInvalidLessons => 'A whole number from 1 to 1000.';
+
+  @override
+  String get smPlanMonths => 'Plan (months)';
+
+  @override
+  String get smStartsOnField => 'Starts on';
+
+  @override
+  String get smAddSubscription => 'Add subscription';
+
+  @override
+  String get smAddSubscriptionHint =>
+      'For lessons with no payment behind them. The server checks the date window.';
+
+  @override
+  String get smVoid => 'Void';
+
+  @override
+  String get smVoidTitle => 'Void this subscription';
+
+  @override
+  String get smGrantException => 'Grant exception';
+
+  @override
+  String get smRevoke => 'Revoke';
+
+  @override
+  String get smRevokeTitle => 'Revoke this exception';
+
+  @override
+  String get smKindLabel => 'Lets the student go on past';
+
+  @override
+  String get smKindBalance => 'Lessons used up';
+
+  @override
+  String get smKindOverdue => 'An overdue instalment';
+
+  @override
+  String get smKindBoth => 'Both';
+
+  @override
+  String get smValidUntil => 'Valid until';
+
+  @override
+  String get smExtraLessons => 'Grant exceptional lessons';
+
+  @override
+  String get smExtraLessonsInvalid => 'A whole number from 1 to 100.';
+
+  @override
+  String get smNoLedger => 'No subscription recorded yet.';
+
+  @override
+  String get smNoExceptions => 'No exceptions.';
+
+  @override
+  String get smRevoked => 'Revoked';
+
+  @override
+  String get smEnded => 'Ended';
+
+  @override
+  String smBy(String name) {
+    return 'by $name';
+  }
+
+  @override
+  String smPlanOf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months',
+      one: '1 month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smSubjects => 'Subjects';
+
+  @override
+  String get smPrimary => 'Main';
+
+  @override
+  String get smPkgOpen => 'Package open';
+
+  @override
+  String get smPkgClosed => 'Package finished';
+
+  @override
+  String get smPkgNone => 'No package';
+
+  @override
+  String get smSubjectTeacher => 'Teacher';
+
+  @override
+  String get smSubjectPackage => 'Package';
+
+  @override
+  String smPackageCounter(int used, int included, int left) {
+    return '$used of $included, $left left';
+  }
+
+  @override
+  String smExtrasLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count exceptional lessons left',
+      one: '1 exceptional lesson left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smAddPackage => 'Add package';
+
+  @override
+  String get smSubjectNoTimes =>
+      'This subject has no weekly times yet. Set them on the web, then add its package.';
+
+  @override
+  String get smSubjectChange => 'Change teacher or supervisor';
+
+  @override
+  String get smNoCourse => 'No course';
+
+  @override
+  String get smCarriedTitle => 'Current package';
+
+  @override
+  String get smCarriedTotal => 'Total lessons';
+
+  @override
+  String get smCarriedCompleted => 'Completed lessons';
+
+  @override
+  String get smCarriedRemaining => 'Remaining';
+
+  @override
+  String get smPackageActive => 'Active';
+
+  @override
+  String get smPackageUsedUp => 'Used up';
+
+  @override
+  String smEnteredBy(String name) {
+    return 'Entered by $name';
+  }
+
+  @override
+  String get smEnterPackage => 'Enter the package';
+
+  @override
+  String get smCorrect => 'Correct';
+
+  @override
+  String get smCorrectTitle => 'Correct the package';
+
+  @override
+  String get smCorrectHint =>
+      'The entered package is removed with a reason; then enter it again.';
+
+  @override
+  String get smRemove => 'Remove';
+
+  @override
+  String get smNoPackage => 'No package entered';
+
+  @override
+  String get smOverConfirm => 'Confirm completed lessons above the total';
+
+  @override
+  String smWalkPosition(int at, int of) {
+    return '$at of $of';
+  }
+
+  @override
+  String get smWalkPrev => 'Previous student';
+
+  @override
+  String get smWalkNext => 'Next student';
 }

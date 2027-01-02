@@ -9148,4 +9148,248 @@ class L10nAr extends L10n {
 
   @override
   String get smFilters => 'التصفية';
+
+  @override
+  String get smChangeTeacher => 'تغيير المعلم';
+
+  @override
+  String get smPause => 'إيقاف الطالب مؤقتًا';
+
+  @override
+  String get smReturnNow => 'عودة الآن';
+
+  @override
+  String smPausedNow(String date) {
+    return 'موقوف مؤقتًا حتى $date';
+  }
+
+  @override
+  String smReturnTitle(String name) {
+    return 'عودة الآن: $name';
+  }
+
+  @override
+  String get smReturnHint => 'ينتهي الإيقاف اليوم وتستأنف الحصص.';
+
+  @override
+  String get smEditDates => 'تعديل التواريخ';
+
+  @override
+  String get smClear => 'مسح';
+
+  @override
+  String get smJoinedFuture => 'لا يمكن أن يكون تاريخ الانضمام في المستقبل.';
+
+  @override
+  String get smBirthFuture => 'لا يمكن أن يكون تاريخ الميلاد في المستقبل.';
+
+  @override
+  String get smSave => 'حفظ';
+
+  @override
+  String get smSaving => 'جارٍ الحفظ…';
+
+  @override
+  String get smConfirm => 'تأكيد';
+
+  @override
+  String get smRequired => 'مطلوب.';
+
+  @override
+  String get smReason => 'السبب';
+
+  @override
+  String get smLessons => 'عدد الحصص';
+
+  @override
+  String get smInvalidLessons => 'عدد صحيح من 1 إلى 1000.';
+
+  @override
+  String get smPlanMonths => 'المدة (بالأشهر)';
+
+  @override
+  String get smStartsOnField => 'يبدأ في';
+
+  @override
+  String get smAddSubscription => 'إضافة اشتراك';
+
+  @override
+  String get smAddSubscriptionHint =>
+      'لحصص بلا دفعة خلفها. الخادم يتحقق من نافذة التاريخ.';
+
+  @override
+  String get smVoid => 'إلغاء';
+
+  @override
+  String get smVoidTitle => 'إلغاء هذا الاشتراك';
+
+  @override
+  String get smGrantException => 'منح استثناء';
+
+  @override
+  String get smRevoke => 'إلغاء الاستثناء';
+
+  @override
+  String get smRevokeTitle => 'إلغاء هذا الاستثناء';
+
+  @override
+  String get smKindLabel => 'يسمح بالاستمرار رغم';
+
+  @override
+  String get smKindBalance => 'انتهاء الحصص';
+
+  @override
+  String get smKindOverdue => 'قسط متأخر';
+
+  @override
+  String get smKindBoth => 'كلاهما';
+
+  @override
+  String get smValidUntil => 'صالح حتى';
+
+  @override
+  String get smExtraLessons => 'منح حصص استثنائية';
+
+  @override
+  String get smExtraLessonsInvalid => 'عدد صحيح من 1 إلى 100.';
+
+  @override
+  String get smNoLedger => 'لم يُسجَّل اشتراك بعد.';
+
+  @override
+  String get smNoExceptions => 'لا توجد استثناءات.';
+
+  @override
+  String get smRevoked => 'أُلغي';
+
+  @override
+  String get smEnded => 'منتهٍ';
+
+  @override
+  String smBy(String name) {
+    return 'بواسطة $name';
+  }
+
+  @override
+  String smPlanOf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شهر',
+      many: '$count شهرًا',
+      few: '$count أشهر',
+      two: 'شهران',
+      one: 'شهر واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smSubjects => 'المواد';
+
+  @override
+  String get smPrimary => 'الأساسية';
+
+  @override
+  String get smPkgOpen => 'الباقة سارية';
+
+  @override
+  String get smPkgClosed => 'الباقة منتهية';
+
+  @override
+  String get smPkgNone => 'بلا باقة';
+
+  @override
+  String get smSubjectTeacher => 'المعلم';
+
+  @override
+  String get smSubjectPackage => 'الباقة';
+
+  @override
+  String smPackageCounter(int used, int included, int left) {
+    return '$used من $included، المتبقي $left';
+  }
+
+  @override
+  String smExtrasLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بقيت $count حصة استثنائية',
+      many: 'بقيت $count حصة استثنائية',
+      few: 'بقيت $count حصص استثنائية',
+      two: 'بقيت حصتان استثنائيتان',
+      one: 'بقيت حصة استثنائية واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smAddPackage => 'إضافة باقة';
+
+  @override
+  String get smSubjectNoTimes =>
+      'لا مواعيد أسبوعية لهذه المادة بعد. حدّدها من الويب ثم أضف باقتها.';
+
+  @override
+  String get smSubjectChange => 'تغيير المعلم أو المشرف';
+
+  @override
+  String get smNoCourse => 'بلا مقرر';
+
+  @override
+  String get smCarriedTitle => 'الباقة الحالية';
+
+  @override
+  String get smCarriedTotal => 'إجمالي الحصص';
+
+  @override
+  String get smCarriedCompleted => 'الحصص المكتملة';
+
+  @override
+  String get smCarriedRemaining => 'المتبقي';
+
+  @override
+  String get smPackageActive => 'نشطة';
+
+  @override
+  String get smPackageUsedUp => 'مستنفدة';
+
+  @override
+  String smEnteredBy(String name) {
+    return 'أدخلها $name';
+  }
+
+  @override
+  String get smEnterPackage => 'إدخال الباقة';
+
+  @override
+  String get smCorrect => 'تصحيح';
+
+  @override
+  String get smCorrectTitle => 'تصحيح الباقة';
+
+  @override
+  String get smCorrectHint =>
+      'تُزال الباقة المُدخلة مع ذكر السبب، ثم تُدخل من جديد.';
+
+  @override
+  String get smRemove => 'إزالة';
+
+  @override
+  String get smNoPackage => 'لم تُدخل باقة';
+
+  @override
+  String get smOverConfirm => 'تأكيد أن الحصص المكتملة أكثر من الإجمالي';
+
+  @override
+  String smWalkPosition(int at, int of) {
+    return '$at من $of';
+  }
+
+  @override
+  String get smWalkPrev => 'الطالب السابق';
+
+  @override
+  String get smWalkNext => 'الطالب التالي';
 }

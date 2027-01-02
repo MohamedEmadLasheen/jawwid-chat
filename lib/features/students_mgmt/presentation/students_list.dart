@@ -74,6 +74,8 @@ class _MgmtStudentsListState extends ConsumerState<MgmtStudentsList> {
     final data = first.value;
     final rows = [for (final p in pages) ...p.students];
     final last = pages.isEmpty ? null : pages.last;
+    // An opened student walks this list in the order it is shown.
+    ref.read(studentWalkProvider).rows = [for (final g in groupStudentsByTeacher(rows)) for (final r in g.rows) (id: r.id, name: r.name)];
     final loadingMore = pages.length < _pages;
 
     PickerOption<String> opt(String v, String label) => PickerOption(value: v, label: label);
@@ -161,11 +163,24 @@ class _MgmtStudentsListState extends ConsumerState<MgmtStudentsList> {
   }
 }
 
-class _Group {
-  _Group(this.teacherId, this.teacherName);
+class StudentGroup {
+  StudentGroup(this.teacherId, this.teacherName);
   final String? teacherId;
   final String? teacherName;
   final rows = <StudentRow>[];
+}
+
+/// The loaded rows under their teachers: those with no teacher first, then each teacher by name.
+List<StudentGroup> groupStudentsByTeacher(List<StudentRow> rows) {
+  final groups = <String, StudentGroup>{};
+  for (final r in rows) {
+    groups.putIfAbsent(r.teacherId ?? '', () => StudentGroup(r.teacherId, r.teacherName)).rows.add(r);
+  }
+  return groups.values.toList()
+    ..sort((a, b) {
+      if (a.teacherId == null || b.teacherId == null) return a.teacherId == null ? (b.teacherId == null ? 0 : -1) : 1;
+      return (a.teacherName ?? '').compareTo(b.teacherName ?? '');
+    });
 }
 
 class _Rows extends StatelessWidget {
@@ -183,15 +198,7 @@ class _Rows extends StatelessWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     final tokens = JawwidTokens.of(context);
-    final groups = <String, _Group>{};
-    for (final r in rows) {
-      groups.putIfAbsent(r.teacherId ?? '', () => _Group(r.teacherId, r.teacherName)).rows.add(r);
-    }
-    final ordered = groups.values.toList()
-      ..sort((a, b) {
-        if (a.teacherId == null || b.teacherId == null) return a.teacherId == null ? (b.teacherId == null ? 0 : -1) : 1;
-        return (a.teacherName ?? '').compareTo(b.teacherName ?? '');
-      });
+    final ordered = groupStudentsByTeacher(rows);
     return ListView(
       key: const ValueKey('sm-list'),
       padding: const EdgeInsets.only(bottom: Spacing.spacing9),
