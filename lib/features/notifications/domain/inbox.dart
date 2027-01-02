@@ -39,7 +39,22 @@ enum InboxActionKind {
   openTask('open_task'),
 
   /// PD-32 amendment: the parent's own feedback item, with the administration's reply.
-  openFeedback('open_feedback');
+  openFeedback('open_feedback'),
+
+  /// Management app (2027-01-02), management accounts only: a trial lesson (the Sales trials page).
+  openTrial('open_trial'),
+
+  /// Management app: payroll (the Payroll tab's page). Never carries an amount.
+  openPayroll('open_payroll'),
+
+  /// Management app: the payment receipts waiting to be checked (the Payments page).
+  openReceipts('open_receipts'),
+
+  /// Management app: a teacher applicant (New teachers > applicants).
+  openApplicant('open_applicant'),
+
+  /// Management app: a staff applicant (Hiring).
+  openHiring('open_hiring');
 
   const InboxActionKind(this.wire);
 

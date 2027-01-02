@@ -1,6 +1,7 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../platform/prisma.service';
+import { ApplicantNotices } from './applicant-notices';
 import { OBJECT_STORAGE } from '../../platform/tokens';
 import type { ObjectStorage } from '../../communication/attachments/object-storage';
 import { LoginRateLimiter } from '../../platform/auth/login-rate-limit';
@@ -47,6 +48,8 @@ export class TeacherApplicationPublicService {
     private readonly limiter: LoginRateLimiter,
     private readonly mail: ApplicationMailer,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    // Management app: a new applicant -> that department's manager / the teachers' team. Optional: a hand-built service is unchanged.
+    @Optional() private readonly applicantNotices?: ApplicantNotices,
   ) {}
 
   private limits() {
@@ -286,6 +289,9 @@ export class TeacherApplicationPublicService {
       }
       throw e;
     }
+
+    // The people who handle it are told once, after the commit (never the applicant's name or answers).
+    if (this.applicantNotices) void this.applicantNotices.arrived(applicationId);
 
     // The e-mail with the tracking link: after the commit, best effort (the page itself always works).
     const url = trackingUrl(token);

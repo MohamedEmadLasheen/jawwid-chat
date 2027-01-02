@@ -235,6 +235,9 @@ const _roleTabPaths = <String>[
   '/manage/academy',
   '/manage/operations',
   '/manage/tasks',
+  // Notification targets (applicant pages, standing in until native screens exist): reached by a tap, never a tab.
+  '/manage/applicants',
+  '/manage/hiring',
 ];
 
 /// Whether [location] (a path, with or without a query) is one of the shell's tabs.
@@ -375,6 +378,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/manage/payments',
             pageBuilder: (context, state) =>
                 _still(state, const AdminWebScreen(key: ValueKey('manage-payments'), area: ManageArea.payments)),
+          ),
+          GoRoute(
+            path: '/manage/applicants',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-applicants'), area: ManageArea.applicants)),
+          ),
+          GoRoute(
+            path: '/manage/hiring',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-hiring'), area: ManageArea.hiring)),
           ),
           GoRoute(
             path: '/manage/academy',

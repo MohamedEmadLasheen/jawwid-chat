@@ -4814,6 +4814,21 @@ class L10nEn extends L10n {
   String get notificationsActionOpenFeedback => 'View feedback';
 
   @override
+  String get notificationsActionOpenTrial => 'Open the trial lesson';
+
+  @override
+  String get notificationsActionOpenPayroll => 'Open Payroll';
+
+  @override
+  String get notificationsActionOpenReceipts => 'Review receipts';
+
+  @override
+  String get notificationsActionOpenApplicant => 'Open teacher applicants';
+
+  @override
+  String get notificationsActionOpenHiring => 'Open Hiring';
+
+  @override
   String get tabBoards => 'Boards';
 
   @override

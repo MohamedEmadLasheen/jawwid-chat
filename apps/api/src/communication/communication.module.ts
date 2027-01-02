@@ -49,6 +49,7 @@ import { ReminderService } from './notifications/reminder.service';
 import { TemplateService } from './notifications/template.service';
 import { QuietHoursService } from './notifications/quiet-hours.service';
 import { NotificationPipeline } from './notifications/notification-pipeline.service';
+import { ManagementNoticesService } from './notifications/management-notices.service';
 import { LessonNotices } from './notifications/lesson-notices.service';
 import { NotificationInboxService } from './notifications/notification-inbox.service';
 import { selectPushProvider } from './notifications/push.provider.selector';
@@ -161,6 +162,7 @@ import { SeatController } from './seats/seat.controller';
     TemplateService,
     QuietHoursService,
     NotificationPipeline,
+    ManagementNoticesService,
     LessonNotices,
     NotificationInboxService,
     TypingService,
@@ -213,6 +215,7 @@ import { SeatController } from './seats/seat.controller';
     NotificationService,
     ReminderService,
     NotificationPipeline,
+    ManagementNoticesService,
     LessonNotices,
     OutboxWorker,
     RealtimeRelay,

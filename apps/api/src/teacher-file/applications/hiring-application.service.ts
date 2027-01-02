@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../platform/prisma.service';
@@ -6,6 +6,7 @@ import { OBJECT_STORAGE } from '../../platform/tokens';
 import type { ObjectStorage } from '../../communication/attachments/object-storage';
 import { ConversationService } from '../../communication/conversations/conversation.service';
 import { CommError } from '../../platform/errors';
+import { ApplicantNotices } from './applicant-notices';
 import { StaffRole } from '../../communication/contracts/vocab';
 import { hiringGate, type HiringAccess } from './hiring-gate';
 import { ApplicationMailer } from './application-mail';
@@ -63,6 +64,8 @@ export class HiringApplicationService {
     private readonly mail: ApplicationMailer,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly staffAccounts: StaffAccountsService,
+    // Management app: a staff applicant ready for the owner's final decision -> the super admin. Optional: a hand-built service is unchanged.
+    @Optional() private readonly applicantNotices?: ApplicantNotices,
   ) {}
 
   private async gate(actorId: string): Promise<HiringAccess> {
@@ -413,6 +416,9 @@ export class HiringApplicationService {
       if (messageBody.trim()) await tx.$executeRaw`INSERT INTO chat.teacher_application_message (id, application_id, stage, body, edited, created_by) VALUES (${messageId}::uuid, ${a.id}::uuid, ${to}, ${messageBody}, ${override !== null}, ${g.actor.actorId}::uuid)`;
     });
 
+    // An employee reaching the management meeting is waiting for the owner's final decision (the move on to probation is his alone).
+    // Not told to the person who just made the move; never the applicant's name.
+    if (this.applicantNotices && to === 'management_meeting') void this.applicantNotices.readyForOwner(a.id, to, g.actor.actorId);
     const account = acct && createdAccount ? await this.staffAccounts.finishMove(acct, createdAccount) : null;
     const emailed = body.sendEmail === false || !messageBody.trim() ? null : await this.deliver(a, to, messageId, messageBody, texts, meetingLink);
     const view = await this.detail(actorId, id);

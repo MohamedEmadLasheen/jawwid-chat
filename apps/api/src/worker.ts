@@ -37,6 +37,7 @@ import { SalesLeadRetentionService } from './sales-pipeline/lead-retention.servi
 import { ReportEscalationService } from './moderation/report-escalation.service';
 import { ShieldService } from './contact-shield/shield.service';
 import { TeacherDeletionRequestService } from './account-deletion/teacher-deletion-request.service';
+import { ManagementNoticesService } from './communication/notifications/management-notices.service';
 import { PrismaService } from './platform/prisma.service';
 import { JsonLogger } from './infra/observability/json-logger';
 import { createErrorTracker, setProcessErrorTracker, type ErrorTracker } from './infra/observability/error-tracker';
@@ -201,6 +202,11 @@ const REPORT_ESCALATION_SWEEP_MS = Number(process.env.REPORT_ESCALATION_SWEEP_MS
  * and once per recipient by the dedupe key), and, past the 30-day deadline,
  * the erasure. Bounds only how late either is.
  */
+/**
+ * Management app: how often waiting families are looked for. The thresholds (30 minutes, 2 hours) are chat.config
+ * `notification.family_waiting.*`; this is only how soon after a threshold the notice goes out. Idempotent: a wait is announced once.
+ */
+const FAMILY_WAITING_SWEEP_MS = Number(process.env.FAMILY_WAITING_SWEEP_MS ?? 60_000);
 const DELETION_REQUEST_SWEEP_MS = Number(process.env.DELETION_REQUEST_SWEEP_MS ?? 10 * 60_000);
 
 /**
@@ -330,6 +336,7 @@ async function bootstrap(): Promise<void> {
   const reportEscalation = app.get(ReportEscalationService);
   const shield = app.get(ShieldService);
   const deletionRequests = app.get(TeacherDeletionRequestService);
+  const managementNotices = app.get(ManagementNoticesService);
   const prisma = app.get(PrismaService);
   const avatars = app.get(AvatarSyncService);
 
@@ -389,6 +396,7 @@ async function bootstrap(): Promise<void> {
   let nextReportEscalationSweep = 0;
   let nextShieldRedaction = 0;
   let nextDeletionRequestSweep = 0;
+  let nextFamilyWaitingSweep = 0;
   let nextTaskSweep = 0;
   let nextLessonAnnounceSweep = 0;
   let lastTaskIssues = 0;
@@ -752,6 +760,19 @@ async function bootstrap(): Promise<void> {
       } finally {
         draining = false;
         nextShieldRedaction = Date.now() + 3_600_000;
+      }
+    }
+
+    // Management app: a family that has waited for a reply -- its supervisor after 30 minutes, the manager after 2 hours.
+    if (Date.now() >= nextFamilyWaitingSweep) {
+      draining = true;
+      try {
+        await managementNotices.sweepFamilyWaiting();
+      } catch (e) {
+        report(log, 'family waiting sweep', 'notifications.family_waiting', e);
+      } finally {
+        draining = false;
+        nextFamilyWaitingSweep = Date.now() + FAMILY_WAITING_SWEEP_MS;
       }
     }
 

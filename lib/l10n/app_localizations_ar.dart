@@ -4941,6 +4941,21 @@ class L10nAr extends L10n {
   String get notificationsActionOpenFeedback => 'عرض الملاحظة';
 
   @override
+  String get notificationsActionOpenTrial => 'فتح الحصة التجريبية';
+
+  @override
+  String get notificationsActionOpenPayroll => 'فتح المرتبات';
+
+  @override
+  String get notificationsActionOpenReceipts => 'مراجعة الإيصالات';
+
+  @override
+  String get notificationsActionOpenApplicant => 'فتح طلبات المعلمين';
+
+  @override
+  String get notificationsActionOpenHiring => 'فتح الوظائف';
+
+  @override
   String get tabBoards => 'السبورات';
 
   @override

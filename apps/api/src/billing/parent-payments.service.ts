@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { PaymentRequest } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -7,6 +7,7 @@ import type { AuditService } from '../platform/audit.service';
 import { MediaUrlSigner } from '../platform/media-url';
 import type { ObjectStorage } from '../communication/attachments/object-storage';
 import { ConversationService, isUuid } from '../communication/conversations/conversation.service';
+import { ManagementNoticesService } from '../communication/notifications/management-notices.service';
 import { sniffCertificateFile } from '../certificates/certificate-file';
 import { todayIn } from '../leave/leave.service';
 import { BillingService } from './billing.service';
@@ -41,6 +42,8 @@ export class ParentPaymentsService {
     private readonly checkout: CheckoutService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    // Management app: a receipt arrived -> the family's supervisor (and backup). Optional so a hand-built service is unchanged.
+    @Optional() private readonly notices?: ManagementNoticesService,
   ) {}
 
   /** { requestId } | { instalmentId } -> { url } (Stripe Checkout). */
@@ -136,6 +139,7 @@ export class ParentPaymentsService {
       if (e instanceof CommError && e.code === CommErrorCode.PAYMENT_NOT_IN_APP) await this.storage.delete(objectKey).catch(() => undefined);
       throw e;
     };
+    let createdReceiptId: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       await this.conversations.assertActorLive(tx, actor);
       await lockIdempotencyKey(tx, objectKey);
@@ -169,8 +173,35 @@ export class ParentPaymentsService {
         after: { receiptId: receipt.id, requestId: request.id, amountMinor, currency: request.currency, transferredOn, contactId: contact.id },
         reason: 'bank-transfer receipt sent by a parent',
       });
+      createdReceiptId = receipt.id;
     }).catch(dropRefusedFile);
+    if (createdReceiptId) await this.noticeReceipt(createdReceiptId, contact.familyId, contact.organizationId);
     return this.billing.mine(actorId);
+  }
+
+  /**
+   * A receipt arrived: the family's supervisor and the backups acting for them are told once. The people are those the billing
+   * rules admit for THIS family (`requireReader` + `requireFamily`, the rules the receipts queue uses). No amount, no family.
+   */
+  private async noticeReceipt(receiptId: string, familyId: string, organizationId: string): Promise<void> {
+    const notices = this.notices;
+    if (!notices) return;
+    await notices.safely('receipt_arrived', async () => {
+      await notices.tell({
+        kind: 'receipt_arrived', organizationId, once: receiptId,
+        recipients: await notices.supervisorsOfFamily(familyId),
+        subject: { type: 'payment_receipt', id: receiptId }, refs: { familyId },
+        authorize: async (id) => {
+          try {
+            const { actor, access } = await this.billing.requireReader(id);
+            await this.billing.requireFamily(actor, access, familyId);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+      });
+    });
   }
 
   /** A signed PDF link, for an invoice of the caller's family that stands. */
