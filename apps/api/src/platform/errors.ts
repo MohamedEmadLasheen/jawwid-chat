@@ -257,6 +257,14 @@ export enum CommErrorCode {
    */
   REVOCATION_UNCONFIRMED = 'COMM.REVOCATION_UNCONFIRMED',
 
+  // --- Saved schedule filters (PD-38) ---
+  /** No such saved view among the caller's own (another person's reads the same as an unknown id; a non-staff caller too). 404. */
+  SCHEDULE_VIEW_NOT_FOUND = 'COMM.SCHEDULE_VIEW_NOT_FOUND',
+  /** A saved view is malformed: name 1 to 40 characters, view day/week/month, known filters only, bounded sizes. 400. */
+  SCHEDULE_VIEW_INVALID = 'COMM.SCHEDULE_VIEW_INVALID',
+  /** The caller already holds the maximum of 50 saved views. Delete one first. 409. */
+  SCHEDULE_VIEW_LIMIT = 'COMM.SCHEDULE_VIEW_LIMIT',
+
   // --- Staff profiles ---
   /**
    * The profile does not exist, is in another organization, or is not one the
