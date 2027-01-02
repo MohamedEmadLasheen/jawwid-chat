@@ -8108,4 +8108,286 @@ class L10nAr extends L10n {
 
   @override
   String get pfStaffOnly => 'للفريق فقط';
+
+  @override
+  String get pfEditLocation => 'تعديل الموقع';
+
+  @override
+  String get pfCountry => 'الدولة';
+
+  @override
+  String get pfSubdivision => 'المنطقة';
+
+  @override
+  String get pfPickCountry => 'اختر الدولة';
+
+  @override
+  String get pfPickSubdivision => 'اختر';
+
+  @override
+  String get pfNone => 'بدون';
+
+  @override
+  String get pfOwnership => 'الدخول والمسؤولية';
+
+  @override
+  String get pfSignIn => 'تسجيل الدخول';
+
+  @override
+  String get pfHasSignIn => 'لديه بريد لتسجيل الدخول';
+
+  @override
+  String get pfNoSignIn => 'لا يوجد بريد لتسجيل الدخول';
+
+  @override
+  String get pfSetSignIn => 'تعيين بريد الدخول';
+
+  @override
+  String get pfSupervisor => 'مشرف العمليات';
+
+  @override
+  String get pfSalesOwner => 'مسؤول المبيعات';
+
+  @override
+  String get pfNeedsSupervisor => 'بانتظار مشرف';
+
+  @override
+  String pfSuggestedName(String name) {
+    return 'المقترح: $name';
+  }
+
+  @override
+  String get pfChoose => 'اختيار';
+
+  @override
+  String get pfSuggest => 'اقتراح';
+
+  @override
+  String get pfChangeOwner => 'تغيير المسؤول';
+
+  @override
+  String get pfReason => 'السبب';
+
+  @override
+  String get pfReasonRequired => 'اكتب السبب.';
+
+  @override
+  String get pfTabHistory => 'السجل';
+
+  @override
+  String get pfHistoryTitle => 'سجل الأسرة';
+
+  @override
+  String get pfHistoryEmpty => 'لا شيء مسجّل بعد.';
+
+  @override
+  String get pfSystem => 'النظام';
+
+  @override
+  String get pfFeedbackTitle => 'ما أرسلته الأسرة عن المعلمين';
+
+  @override
+  String get pfFeedbackEmpty => 'لم ترسل هذه الأسرة شيئًا.';
+
+  @override
+  String get pfPraise => 'شكر';
+
+  @override
+  String get pfSuggestion => 'اقتراح';
+
+  @override
+  String get pfComplaint => 'شكوى';
+
+  @override
+  String get pfChat => 'محادثة';
+
+  @override
+  String get pfCall => 'اتصال';
+
+  @override
+  String get pfBillingTerms => 'شروط الدفع';
+
+  @override
+  String get pfEditTerms => 'تعديل شروط الدفع';
+
+  @override
+  String get pfPlan => 'الاشتراك';
+
+  @override
+  String get pfMethod => 'طريقة الدفع المعتادة';
+
+  @override
+  String get pfCurrency => 'العملة';
+
+  @override
+  String get pfInstalments => 'الأقساط';
+
+  @override
+  String pfInstalmentsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n قسط',
+      many: '$n قسطًا',
+      few: '$n أقساط',
+      two: 'قسطان',
+      one: 'قسط واحد',
+      zero: 'لا أقساط',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pfRequests => 'طلبات الدفع';
+
+  @override
+  String get pfReceived => 'المدفوعات المستلمة';
+
+  @override
+  String get pfInvoices => 'الفواتير';
+
+  @override
+  String get pfReceipts => 'إيصالات الأسرة';
+
+  @override
+  String get pfNothingHere => 'لا شيء هنا.';
+
+  @override
+  String get pfPaymentLink => 'رابط الدفع';
+
+  @override
+  String get pfCreateLink => 'إنشاء الرابط';
+
+  @override
+  String get pfExpiresDays => 'ينتهي بعد (أيام)';
+
+  @override
+  String get pfInvalidDays => 'أدخل من 1 إلى 90 يومًا.';
+
+  @override
+  String get pfVoid => 'إلغاء';
+
+  @override
+  String get pfVoidInstalment => 'إلغاء هذا القسط';
+
+  @override
+  String get pfVoidPayment => 'إلغاء هذه الدفعة';
+
+  @override
+  String get pfCancelRequest => 'إلغاء هذا الطلب';
+
+  @override
+  String get pfConfirm => 'تأكيد';
+
+  @override
+  String get pfRefund => 'استرداد';
+
+  @override
+  String get pfRefundAmount => 'المبلغ المسترد';
+
+  @override
+  String get pfRefundTooMuch => 'أكثر من المبلغ القابل للاسترداد.';
+
+  @override
+  String get pfInvalidAmount => 'أدخل مبلغًا صحيحًا.';
+
+  @override
+  String pfRefunded(String amount) {
+    return 'المسترد $amount';
+  }
+
+  @override
+  String get pfPaidOn => 'تاريخ الدفع';
+
+  @override
+  String get pfReference => 'المرجع';
+
+  @override
+  String get pfRecordInstalment => 'تسجيل دفعة';
+
+  @override
+  String get pfInstalmentMethod => 'طريقة الدفع';
+
+  @override
+  String get pfStatusOverdue => 'متأخر';
+
+  @override
+  String get pfStatusDue => 'مستحق';
+
+  @override
+  String get pfStatusUpcoming => 'قادم';
+
+  @override
+  String get pfStatusPaid => 'مدفوع';
+
+  @override
+  String get pfStatusVoided => 'ملغى';
+
+  @override
+  String get pfStatusOpen => 'مفتوح';
+
+  @override
+  String get pfStatusCancelled => 'ملغى';
+
+  @override
+  String get pfStatusExpired => 'منتهي';
+
+  @override
+  String get pfStatusPending => 'بانتظار المراجعة';
+
+  @override
+  String get pfStatusApproved => 'مقبول';
+
+  @override
+  String get pfStatusRejected => 'مرفوض';
+
+  @override
+  String pfDueOn(String date) {
+    return 'يستحق $date';
+  }
+
+  @override
+  String get pfLinkReady => 'الرابط';
+
+  @override
+  String get pfDone => 'تم';
+
+  @override
+  String get pfHistEntered => 'أدخل الأسرة';
+
+  @override
+  String get pfHistChildren => 'أضاف أطفالًا';
+
+  @override
+  String get pfHistOwnerSet => 'عيّن مسؤول المبيعات';
+
+  @override
+  String get pfHistOwnerChanged => 'غيّر مسؤول المبيعات';
+
+  @override
+  String get pfHistSuggested => 'اقترح مشرف عمليات';
+
+  @override
+  String get pfHistSupervisorSet => 'اختار مشرف العمليات';
+
+  @override
+  String get pfHistPlaced => 'أسند طفلًا إلى مشرف';
+
+  @override
+  String get pfHistImported => 'أُدخل المشرف عبر استيراد';
+
+  @override
+  String get pfHistEnrolled => 'سُجّلت من حصة تجريبية';
+
+  @override
+  String get pfHistCarried => 'رحّل الباقة';
+
+  @override
+  String get pfHistPackageVoided => 'أزال باقة';
+
+  @override
+  String get pfHistSignInSet => 'عيّن بريد تسجيل الدخول';
+
+  @override
+  String get pfSignInLogin => 'بريد تسجيل الدخول';
 }

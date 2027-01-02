@@ -1,26 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../../app/providers.dart';
+import '../../../app/router.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/jawwid_avatar.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../billing/domain/money_format.dart';
+import '../../../design/widgets/searchable_picker.dart';
+import '../../../shared/location/location.dart';
+import '../../../shared/location/location_repository.dart';
+import '../../calls/application/call_capability.dart';
+import '../../calls/presentation/calls_actions.dart';
 import '../../chat_info/presentation/info_common.dart';
-import '../../chat_info/presentation/money_sheets.dart';
-import '../data/family_money_repository.dart';
+import '../../conversations/application/conversations_controller.dart';
+import '../../../shared/models/conversation.dart';
 import '../data/parent_file_repository.dart';
+import 'parent_file_history.dart';
+import 'parent_file_money.dart';
+import 'parent_file_ownership.dart';
 
 /// The parent's file, session-bound so one account's answer is never shown to the next.
 final parentFileProvider = FutureProvider.autoDispose.family<ParentFile, String>((ref, contactId) {
   ref.watch(principalIdProvider);
   return ref.watch(parentFileRepositoryProvider).file(contactId);
-});
-
-final _parentFileMoneyProvider = FutureProvider.autoDispose.family<FamilyMoney, String>((ref, familyId) {
-  ref.watch(principalIdProvider);
-  return ref.watch(familyMoneyRepositoryProvider).money(familyId);
 });
 
 /// The FAMILY FILE (the Admin Web's Parent Profile page), opened in full for management accounts (owner decision
@@ -39,10 +44,24 @@ class ParentFileScreen extends ConsumerStatefulWidget {
   ConsumerState<ParentFileScreen> createState() => _ParentFileScreenState();
 }
 
-enum _Tab { overview, money, children }
+enum _Tab { overview, money, children, history }
 
 class _ParentFileScreenState extends ConsumerState<ParentFileScreen> {
   _Tab _tab = _Tab.overview;
+
+  /// The viewer's own direct chat with this parent, among the conversations the server lists for them (the web's
+  /// `directChat`): a direct chat that seats this parent, or one of this family with no member list.
+  Conversation? _directChat(ParentFile file) {
+    final sections = ref.watch(conversationsControllerProvider).value ?? const [];
+    for (final section in sections) {
+      for (final c in section.conversations) {
+        if (!c.kind.isDirect || c.isArchived) continue;
+        if (c.members.any((m) => m.actorKind == 'contact' && m.actorId == file.id)) return c;
+        if (c.familyId == file.familyId && c.members.isEmpty) return c;
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,8 +70,34 @@ class _ParentFileScreenState extends ConsumerState<ParentFileScreen> {
     if (user == null || user.managementKind == null) return const SizedBox.shrink();
     final l10n = L10n.of(context);
     final file = ref.watch(parentFileProvider(widget.contactId));
+    final loaded = file.value;
+    final chat = loaded == null ? null : _directChat(loaded);
+    // History is a tab only when the server answers either read for this viewer (the web's `hasHistory`).
+    final historyShown = loaded != null &&
+        (ref.watch(familyHistoryProvider(loaded.familyId)).hasValue || ref.watch(familyFeedbackProvider(loaded.familyId)).hasValue);
+    final tab = _tab == _Tab.history && !historyShown ? _Tab.overview : _tab;
     return Scaffold(
-      appBar: AppBar(title: Text(file.value?.name ?? widget.name ?? l10n.pfTitle)),
+      appBar: AppBar(
+        title: Text(loaded?.name ?? widget.name ?? l10n.pfTitle),
+        actions: [
+          if (chat != null) ...[
+            IconButton(
+              key: const ValueKey('pf-chat'),
+              tooltip: l10n.pfChat,
+              icon: const Icon(Icons.chat_bubble_outline),
+              onPressed: () => context.push(Routes.conversation(chat.id)),
+            ),
+            // The call button follows the server's own capability answer for that chat, never a role.
+            if (ref.watch(canCallProvider(chat.id)))
+              IconButton(
+                key: const ValueKey('pf-call'),
+                tooltip: l10n.pfCall,
+                icon: const Icon(Icons.call_outlined),
+                onPressed: () => callConversation(context, ref, chat),
+              ),
+          ],
+        ],
+      ),
       body: switch (file) {
         AsyncLoading() => const JawwidLoadingView(),
         AsyncError(:final error) => JawwidErrorView(
@@ -71,16 +116,18 @@ class _ParentFileScreenState extends ConsumerState<ParentFileScreen> {
                     ButtonSegment(value: _Tab.overview, label: Text(l10n.pfTabOverview)),
                     ButtonSegment(value: _Tab.money, label: Text(l10n.pfTabMoney)),
                     ButtonSegment(value: _Tab.children, label: Text(l10n.pfTabChildren)),
+                    if (historyShown) ButtonSegment(value: _Tab.history, label: Text(l10n.pfTabHistory)),
                   ],
-                  selected: {_tab},
+                  selected: {tab},
                   onSelectionChanged: (s) => setState(() => _tab = s.first),
                 ),
               ),
               Expanded(
-                child: switch (_tab) {
+                child: switch (tab) {
                   _Tab.overview => _Overview(file: value),
-                  _Tab.money => _Money(file: value),
+                  _Tab.money => ParentFileMoney(file: value),
                   _Tab.children => _Children(file: value),
+                  _Tab.history => ParentFileHistory(familyId: value.familyId),
                 },
               ),
             ],
@@ -98,6 +145,11 @@ class _Overview extends ConsumerWidget {
   Future<void> _edit(BuildContext context, WidgetRef ref, {required bool note}) async {
     final saved = await showInfoSheet<bool>(context, (_) => _EditSheet(file: file, note: note));
     if (saved == true) ref.invalidate(parentFileProvider(file.id));
+  }
+
+  Future<void> _setSignIn(BuildContext context, WidgetRef ref) async {
+    final saved = await showInfoSheet<bool>(context, (_) => _SignInSheet(file: file));
+    if (saved == true) ref.invalidate(familyOwnershipProvider(file.familyId));
   }
 
   @override
@@ -166,6 +218,7 @@ class _Overview extends ConsumerWidget {
             ),
           ],
         ),
+        ParentFileOwnership(familyId: file.familyId, onSetSignIn: () => _setSignIn(context, ref)),
         InfoSection(
           title: l10n.pfNoteTitle,
           trailing: file.canEdit
@@ -213,6 +266,36 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
   bool _busy = false;
   String? _error;
 
+  // Country and subdivision: the same `/geo` lists the web uses, chosen with the searchable picker.
+  late String? _country = widget.file.contact.countryCode;
+  late String? _sub = widget.file.contact.subdivisionCode;
+  GeoCountries? _countries;
+  List<GeoSubdivision> _subs = const [];
+  bool _locationChanged = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.note) _loadGeo();
+  }
+
+  Future<void> _loadGeo() async {
+    final repo = ref.read(locationRepositoryProvider);
+    if (repo == null) return;
+    try {
+      final countries = await repo.countries();
+      final subs = _country != null && countries.byCode(_country)?.hasSubdivisions == true ? await repo.subdivisions(_country!) : const <GeoSubdivision>[];
+      if (mounted) {
+        setState(() {
+          _countries = countries;
+          _subs = subs;
+        });
+      }
+    } catch (_) {
+      // No lists: the location fields are simply not offered.
+    }
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -233,7 +316,8 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
       if (widget.note) {
         await repo.update(widget.file.id, adminNote: _note.text);
       } else {
-        await repo.update(widget.file.id, name: _name.text, phone: _phone.text, email: _email.text);
+        await repo.update(widget.file.id,
+            name: _name.text, phone: _phone.text, email: _email.text, location: _locationChanged, countryCode: _country, subdivisionCode: _sub);
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -244,6 +328,57 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
         });
       }
     }
+  }
+
+  List<Widget> _locationFields(BuildContext context, L10n l10n, GeoCountries countries) {
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final current = countries.byCode(_country);
+    return [
+      const SizedBox(height: Spacing.spacing2),
+      OutlinedButton(
+        key: const ValueKey('pf-country-pick'),
+        onPressed: () async {
+          final v = await showSearchablePicker<String?>(context, title: l10n.pfPickCountry, selected: _country, options: [
+            PickerOption(value: null, label: l10n.pfNone),
+            for (final c in countries.countries) PickerOption(value: c.code, label: c.name.of(arabic)),
+          ]);
+          if (v == null || v.value == _country) return;
+          final repo = ref.read(locationRepositoryProvider);
+          final code = v.value;
+          final subs = code != null && countries.byCode(code)?.hasSubdivisions == true && repo != null ? await repo.subdivisions(code) : const <GeoSubdivision>[];
+          if (!mounted) return;
+          setState(() {
+            _country = code;
+            _sub = null;
+            _subs = subs;
+            _locationChanged = true;
+          });
+        },
+        child: Align(alignment: AlignmentDirectional.centerStart, child: Text('${l10n.pfCountry}: ${current?.name.of(arabic) ?? l10n.pfNone}')),
+      ),
+      if (current != null && current.hasSubdivisions) ...[
+        const SizedBox(height: Spacing.spacing2),
+        OutlinedButton(
+          key: const ValueKey('pf-subdivision-pick'),
+          onPressed: () async {
+            final v = await showSearchablePicker<String?>(context, title: current.label.of(arabic), selected: _sub, options: [
+              PickerOption(value: null, label: l10n.pfNone),
+              for (final sd in _subs) PickerOption(value: sd.code, label: sd.name.of(arabic)),
+            ]);
+            if (v != null && mounted) {
+              setState(() {
+                _sub = v.value;
+                _locationChanged = true;
+              });
+            }
+          },
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text('${current.label.of(arabic)}: ${_subs.where((x) => x.code == _sub).firstOrNull?.name.of(arabic) ?? l10n.pfNone}'),
+          ),
+        ),
+      ],
+    ];
   }
 
   @override
@@ -265,6 +400,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
             TextField(key: const ValueKey('pf-phone-field'), controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.pfPhone)),
             const SizedBox(height: Spacing.spacing2),
             TextField(key: const ValueKey('pf-email-field'), controller: _email, keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.pfEmail)),
+            if (_countries != null) ..._locationFields(context, l10n, _countries!),
           ],
           if (_error != null) ...[
             const SizedBox(height: Spacing.spacing2),
@@ -278,69 +414,67 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
   }
 }
 
-class _Money extends ConsumerWidget {
-  const _Money({required this.file});
+/// Set the parent's sign-in e-mail (`POST /family-intake/families/:id/sign-in-email`). The server decides who may.
+class _SignInSheet extends ConsumerStatefulWidget {
+  const _SignInSheet({required this.file});
 
   final ParentFile file;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SignInSheet> createState() => _SignInSheetState();
+}
+
+class _SignInSheetState extends ConsumerState<_SignInSheet> {
+  final _login = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _login.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final theme = Theme.of(context);
-    final tokens = JawwidTokens.of(context);
-    final money = ref.watch(_parentFileMoneyProvider(file.familyId));
-    return switch (money) {
-      AsyncLoading() => const JawwidLoadingView(),
-      AsyncError(:final error) => JawwidErrorView(
-          key: const ValueKey('pf-money-refused'),
-          title: refusalText(error, l10n),
-          retryLabel: l10n.retryAction,
-          onRetry: () => ref.invalidate(_parentFileMoneyProvider(file.familyId)),
-        ),
-      AsyncData(:final value) => ListView(
-          key: const ValueKey('pf-money'),
-          padding: const EdgeInsets.all(Spacing.spacing4),
-          children: [
-            if (value.totals.every((t) => t.outstandingMinor <= 0))
-              Text(l10n.pfMoneyNone, key: const ValueKey('pf-money-none'))
-            else
-              for (final t in value.totals.where((t) => t.outstandingMinor > 0))
-                Text(
-                  formatMoney(t.outstandingMinor, t.currency, locale),
-                  key: ValueKey('pf-due-${t.currency}'),
-                  style: theme.textTheme.headlineSmall?.copyWith(color: t.overdueMinor > 0 ? tokens.colorStatusDangerFg : tokens.colorTextPrimary),
-                ),
-            if (value.open.isNotEmpty) ...[
-              const SizedBox(height: Spacing.spacing3),
-              Text(l10n.pfOpenInstalments, style: theme.textTheme.titleSmall),
-              for (final i in value.open)
-                ListTile(
-                  key: ValueKey('pf-instalment-${i.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(i.label),
-                  subtitle: Text(i.dueDate),
-                  trailing: Text(formatMoney(i.remainingMinor, i.currency, locale)),
-                ),
-            ],
-            if (value.canRecord) ...[
-              const SizedBox(height: Spacing.spacing3),
-              FilledButton(
-                key: const ValueKey('pf-record-payment'),
-                onPressed: () async {
-                  final kids = [for (final c in file.children) (id: c.id, name: c.name)];
-                  final answer = await showInfoSheet<FamilyMoney>(
-                    context,
-                    (_) => RecordPaymentSheet(money: value, children: kids, repository: ref.read(familyMoneyRepositoryProvider)),
-                  );
-                  if (answer != null) ref.invalidate(_parentFileMoneyProvider(file.familyId));
-                },
-                child: Text(l10n.ciRecordPayment),
-              ),
-            ],
-          ],
-        ),
-    };
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(Spacing.spacing4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(l10n.pfSetSignIn, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: Spacing.spacing3),
+          TextField(key: const ValueKey('pf-signin-field'), controller: _login, keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.pfSignInLogin)),
+          if (_error != null) ...[const SizedBox(height: Spacing.spacing2), Text(_error!, key: const ValueKey('pf-error'), style: TextStyle(color: Theme.of(context).colorScheme.error))],
+          const SizedBox(height: Spacing.spacing3),
+          FilledButton(
+            key: const ValueKey('pf-signin-save'),
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() {
+                      _busy = true;
+                      _error = null;
+                    });
+                    try {
+                      await ref.read(parentFileRepositoryProvider).setSignInLogin(widget.file.familyId, _login.text);
+                      if (context.mounted) Navigator.of(context).pop(true);
+                    } catch (e) {
+                      if (mounted) {
+                        setState(() {
+                          _busy = false;
+                          _error = refusalText(e, l10n);
+                        });
+                      }
+                    }
+                  },
+            child: Text(l10n.pfSave),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -196,6 +196,9 @@ class _ConversationTabState extends ConsumerState<_ConversationTab> {
                 leading: JawwidAvatar(displayName: m.displayName, imageUrl: m.avatarUrl, size: Sizes.avatarSm),
                 title: Text(m.displayName),
                 subtitle: Text([_kindName(l10n, m.actorKind), if (m.isGroupAdmin) l10n.staffGroupAdminBadge].join(' · ')),
+                // A parent in the members list opens the family file, as on the web (owner decision 2027-01-02);
+                // the server decides again who may read it and words its own refusal.
+                onTap: m.actorKind == 'contact' ? () => context.push(Routes.parentFile(m.actorId), extra: m.displayName) : null,
               ),
           ],
         ),

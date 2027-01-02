@@ -7970,4 +7970,283 @@ class L10nEn extends L10n {
 
   @override
   String get pfStaffOnly => 'Staff only';
+
+  @override
+  String get pfEditLocation => 'Edit location';
+
+  @override
+  String get pfCountry => 'Country';
+
+  @override
+  String get pfSubdivision => 'Region';
+
+  @override
+  String get pfPickCountry => 'Choose a country';
+
+  @override
+  String get pfPickSubdivision => 'Choose';
+
+  @override
+  String get pfNone => 'None';
+
+  @override
+  String get pfOwnership => 'Sign-in and ownership';
+
+  @override
+  String get pfSignIn => 'Sign-in';
+
+  @override
+  String get pfHasSignIn => 'Has a sign-in e-mail';
+
+  @override
+  String get pfNoSignIn => 'No sign-in e-mail';
+
+  @override
+  String get pfSetSignIn => 'Set sign-in e-mail';
+
+  @override
+  String get pfSupervisor => 'Operations supervisor';
+
+  @override
+  String get pfSalesOwner => 'Sales owner';
+
+  @override
+  String get pfNeedsSupervisor => 'Waiting for a supervisor';
+
+  @override
+  String pfSuggestedName(String name) {
+    return 'Suggested: $name';
+  }
+
+  @override
+  String get pfChoose => 'Choose';
+
+  @override
+  String get pfSuggest => 'Suggest';
+
+  @override
+  String get pfChangeOwner => 'Change owner';
+
+  @override
+  String get pfReason => 'Reason';
+
+  @override
+  String get pfReasonRequired => 'Write a reason.';
+
+  @override
+  String get pfTabHistory => 'History';
+
+  @override
+  String get pfHistoryTitle => 'Family history';
+
+  @override
+  String get pfHistoryEmpty => 'Nothing recorded yet.';
+
+  @override
+  String get pfSystem => 'The system';
+
+  @override
+  String get pfFeedbackTitle => 'What the family sent about teachers';
+
+  @override
+  String get pfFeedbackEmpty => 'Nothing sent by this family.';
+
+  @override
+  String get pfPraise => 'Praise';
+
+  @override
+  String get pfSuggestion => 'Suggestion';
+
+  @override
+  String get pfComplaint => 'Complaint';
+
+  @override
+  String get pfChat => 'Chat';
+
+  @override
+  String get pfCall => 'Call';
+
+  @override
+  String get pfBillingTerms => 'Payment terms';
+
+  @override
+  String get pfEditTerms => 'Edit payment terms';
+
+  @override
+  String get pfPlan => 'Subscription';
+
+  @override
+  String get pfMethod => 'Usual method';
+
+  @override
+  String get pfCurrency => 'Currency';
+
+  @override
+  String get pfInstalments => 'Instalments';
+
+  @override
+  String pfInstalmentsCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n instalments',
+      one: '1 instalment',
+      zero: 'No instalments',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pfRequests => 'Payment requests';
+
+  @override
+  String get pfReceived => 'Payments received';
+
+  @override
+  String get pfInvoices => 'Invoices';
+
+  @override
+  String get pfReceipts => 'Receipts from the family';
+
+  @override
+  String get pfNothingHere => 'Nothing here.';
+
+  @override
+  String get pfPaymentLink => 'Payment link';
+
+  @override
+  String get pfCreateLink => 'Create link';
+
+  @override
+  String get pfExpiresDays => 'Expires in (days)';
+
+  @override
+  String get pfInvalidDays => 'Enter 1 to 90 days.';
+
+  @override
+  String get pfVoid => 'Void';
+
+  @override
+  String get pfVoidInstalment => 'Void this instalment';
+
+  @override
+  String get pfVoidPayment => 'Void this payment';
+
+  @override
+  String get pfCancelRequest => 'Cancel this request';
+
+  @override
+  String get pfConfirm => 'Confirm';
+
+  @override
+  String get pfRefund => 'Refund';
+
+  @override
+  String get pfRefundAmount => 'Amount to refund';
+
+  @override
+  String get pfRefundTooMuch => 'More than can be refunded.';
+
+  @override
+  String get pfInvalidAmount => 'Enter a valid amount.';
+
+  @override
+  String pfRefunded(String amount) {
+    return 'Refunded $amount';
+  }
+
+  @override
+  String get pfPaidOn => 'Paid on';
+
+  @override
+  String get pfReference => 'Reference';
+
+  @override
+  String get pfRecordInstalment => 'Record payment';
+
+  @override
+  String get pfInstalmentMethod => 'Paid by';
+
+  @override
+  String get pfStatusOverdue => 'Late';
+
+  @override
+  String get pfStatusDue => 'Due';
+
+  @override
+  String get pfStatusUpcoming => 'Upcoming';
+
+  @override
+  String get pfStatusPaid => 'Paid';
+
+  @override
+  String get pfStatusVoided => 'Voided';
+
+  @override
+  String get pfStatusOpen => 'Open';
+
+  @override
+  String get pfStatusCancelled => 'Cancelled';
+
+  @override
+  String get pfStatusExpired => 'Expired';
+
+  @override
+  String get pfStatusPending => 'Waiting for review';
+
+  @override
+  String get pfStatusApproved => 'Approved';
+
+  @override
+  String get pfStatusRejected => 'Rejected';
+
+  @override
+  String pfDueOn(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String get pfLinkReady => 'The link';
+
+  @override
+  String get pfDone => 'Done';
+
+  @override
+  String get pfHistEntered => 'Entered the family';
+
+  @override
+  String get pfHistChildren => 'Added children';
+
+  @override
+  String get pfHistOwnerSet => 'Set the Sales owner';
+
+  @override
+  String get pfHistOwnerChanged => 'Changed the Sales owner';
+
+  @override
+  String get pfHistSuggested => 'Suggested an Operations supervisor';
+
+  @override
+  String get pfHistSupervisorSet => 'Chose the Operations supervisor';
+
+  @override
+  String get pfHistPlaced => 'Placed a child on a supervisor';
+
+  @override
+  String get pfHistImported => 'Supervisor brought in by an import';
+
+  @override
+  String get pfHistEnrolled => 'Enrolled from a trial';
+
+  @override
+  String get pfHistCarried => 'Carried over the package';
+
+  @override
+  String get pfHistPackageVoided => 'Removed a package';
+
+  @override
+  String get pfHistSignInSet => 'Set the sign-in e-mail';
+
+  @override
+  String get pfSignInLogin => 'Sign-in e-mail';
 }

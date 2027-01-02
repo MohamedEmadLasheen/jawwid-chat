@@ -91,6 +91,8 @@ import '../features/sessions/data/account_sessions_repository.dart';
 import '../features/settings/application/locale_preference.dart';
 import '../features/chat_info/data/chat_info_repository.dart';
 import '../features/sales_payments/data/family_money_repository.dart';
+import '../features/sales_payments/data/family_ledger_repository.dart';
+import '../features/sales_payments/data/family_ownership_repository.dart';
 import '../features/sales_payments/data/parent_file_repository.dart';
 import '../features/staff_groups/application/staff_groups_providers.dart';
 import '../features/staff_groups/data/staff_group_repository.dart';
@@ -382,6 +384,8 @@ List<Override> _httpOverrides() {
     chatInfoRepositoryProvider.overrideWithValue(HttpChatInfoRepository(client: client)),
     familyMoneyRepositoryProvider.overrideWithValue(HttpFamilyMoneyRepository(client: client)),
     parentFileRepositoryProvider.overrideWithValue(HttpParentFileRepository(client: client)),
+    familyLedgerRepositoryProvider.overrideWithValue(HttpFamilyLedgerRepository(client: client)),
+    familyOwnershipRepositoryProvider.overrideWithValue(HttpFamilyOwnershipRepository(client: client)),
     profileRepositoryProvider.overrideWithValue(
       HttpProfileRepository(client: client),
     ),

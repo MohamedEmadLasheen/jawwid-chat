@@ -16,7 +16,7 @@ import '../../../core/network/api_client.dart';
 /// NO AUTHORIZATION LIVES HERE: the server's refusal reaches the caller intact, and [ParentFile.canEdit] is its
 /// own answer.
 class ParentContact {
-  const ParentContact({this.phone, this.email, this.countryCode, this.subdivisionCode, this.locationAr, this.locationEn, this.oldRegion});
+  const ParentContact({this.phone, this.email, this.countryCode, this.subdivisionCode, this.locationAr, this.locationEn, this.subdivisionLabelAr, this.subdivisionLabelEn, this.oldRegion});
 
   final String? phone;
   final String? email;
@@ -24,6 +24,10 @@ class ParentContact {
   final String? subdivisionCode;
   final String? locationAr;
   final String? locationEn;
+
+  /// What the second location field is called for this country (Governorate, Emirate, State...).
+  final String? subdivisionLabelAr;
+  final String? subdivisionLabelEn;
 
   /// The free text from before PD-45: read-only.
   final String? oldRegion;
@@ -100,6 +104,8 @@ class ParentFile {
         subdivisionCode: text(c['subdivisionCode']),
         locationAr: names('ar'),
         locationEn: names('en'),
+        subdivisionLabelAr: text(map(loc['label'])['ar']),
+        subdivisionLabelEn: text(map(loc['label'])['en']),
         oldRegion: text(c['region']),
       ),
       adminNote: text(d['adminNote']),
@@ -118,7 +124,13 @@ abstract interface class ParentFileRepository {
   Future<ParentFile> file(String contactId);
 
   /// `POST /parent-profiles/:contactId`, partial; an empty string clears. Answers the file as it now is.
-  Future<ParentFile> update(String contactId, {String? name, String? phone, String? email, String? adminNote});
+  ///
+  /// [location] true sends [countryCode] and [subdivisionCode] (null clears), as the web's contact edit does.
+  Future<ParentFile> update(String contactId,
+      {String? name, String? phone, String? email, String? adminNote, bool location = false, String? countryCode, String? subdivisionCode});
+
+  /// `POST /family-intake/families/:familyId/sign-in-email`: sets the parent's sign-in e-mail (the server decides who may).
+  Future<void> setSignInLogin(String familyId, String login);
 }
 
 class NoParentFileRepository implements ParentFileRepository {
@@ -129,7 +141,11 @@ class NoParentFileRepository implements ParentFileRepository {
   @override
   Future<ParentFile> file(String contactId) async => _none();
   @override
-  Future<ParentFile> update(String contactId, {String? name, String? phone, String? email, String? adminNote}) async => _none();
+  Future<ParentFile> update(String contactId,
+          {String? name, String? phone, String? email, String? adminNote, bool location = false, String? countryCode, String? subdivisionCode}) async =>
+      _none();
+  @override
+  Future<void> setSignInLogin(String familyId, String login) async => _none();
 }
 
 /// Overridden with [HttpParentFileRepository] by the real composition root.
@@ -151,7 +167,8 @@ class HttpParentFileRepository implements ParentFileRepository {
       _parsed((await _client.get<Object?>('/parent-profiles/${Uri.encodeComponent(contactId)}')).data);
 
   @override
-  Future<ParentFile> update(String contactId, {String? name, String? phone, String? email, String? adminNote}) async {
+  Future<ParentFile> update(String contactId,
+      {String? name, String? phone, String? email, String? adminNote, bool location = false, String? countryCode, String? subdivisionCode}) async {
     // null clears on the server; an untouched field is simply not sent.
     Object? clear(String v) => v.trim().isEmpty ? null : v.trim();
     return _parsed((await _client.post<Object?>('/parent-profiles/${Uri.encodeComponent(contactId)}', data: {
@@ -159,6 +176,12 @@ class HttpParentFileRepository implements ParentFileRepository {
       if (phone != null) 'phone': clear(phone),
       if (email != null) 'email': clear(email),
       if (adminNote != null) 'adminNote': clear(adminNote),
+      if (location) ...{'countryCode': countryCode, 'subdivisionCode': subdivisionCode},
     })).data);
+  }
+
+  @override
+  Future<void> setSignInLogin(String familyId, String login) async {
+    await _client.post<Object?>('/family-intake/families/${Uri.encodeComponent(familyId)}/sign-in-email', data: {'email': login.trim()});
   }
 }
