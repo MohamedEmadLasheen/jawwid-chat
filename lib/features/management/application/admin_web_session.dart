@@ -6,6 +6,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/network/api_config.dart';
+import '../domain/management_home.dart';
 import 'admin_web_config.dart';
 
 /// Admin Web's own storage keys (apps/admin-web/src/core/auth/tokens.ts). The Management tabs show the real
@@ -38,35 +39,46 @@ class AdminWebSession {
   AdminWebSession(this._config);
 
   final AdminWebConfig? _config;
-  final _controllers = <ManageArea, WebViewController>{};
+  final _controllers = <Object, WebViewController>{};
   final _done = StreamController<void>.broadcast();
 
   AdminWebConfig? get config => _config;
 
-  WebViewController controllerFor(ManageArea area) =>
-      _controllers.putIfAbsent(area, () {
-        final config = _config!;
-        return WebViewController()
-          ..setJavaScriptMode(JavaScriptMode.unrestricted)
-          ..addJavaScriptChannel(
-            'AppDone',
-            onMessageReceived: (_) => _done.add(null),
-          )
-          ..setNavigationDelegate(
-            NavigationDelegate(
-              // Admin Web stays on its own origin; any other address is not this screen's business.
-              onNavigationRequest: (request) {
-                if (!request.isMainFrame) return NavigationDecision.navigate;
-                final uri = Uri.tryParse(request.url);
-                return uri != null &&
-                        (config.owns(uri) || request.url == 'about:blank')
-                    ? NavigationDecision.navigate
-                    : NavigationDecision.prevent;
-              },
-            ),
-          )
-          ..loadRequest(config.page(area.webPath));
-      });
+  WebViewController controllerFor(ManageArea area) => _controllers.putIfAbsent(
+    area,
+    () => _create(_config!.page(area.webPath)),
+  );
+
+  /// A temporary stand-in page of a home row (fixed list, with its filter in the query).
+  WebViewController controllerForPage(ManageWebPage page) =>
+      _controllers.putIfAbsent(
+        page,
+        () => _create(_config!.page(page.path, query: page.query)),
+      );
+
+  WebViewController _create(Uri start) {
+    final config = _config!;
+    return WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'AppDone',
+        onMessageReceived: (_) => _done.add(null),
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          // Admin Web stays on its own origin; any other address is not this screen's business.
+          onNavigationRequest: (request) {
+            if (!request.isMainFrame) return NavigationDecision.navigate;
+            final uri = Uri.tryParse(request.url);
+            return uri != null &&
+                    (config.owns(uri) || request.url == 'about:blank')
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent;
+          },
+        ),
+      )
+      ..loadRequest(start);
+  }
 
   /// Signing out of the app signs out of the pages it hosts: end the web session server-side (best effort,
   /// four seconds at most), then wipe what the pages stored, then leave them blank.

@@ -8719,4 +8719,320 @@ class L10nEn extends L10n {
 
   @override
   String get pfValid => 'Enter a valid date.';
+
+  @override
+  String mgTaskTplLessonReport(String learner, String when) {
+    return 'Write the lesson report: $learner, $when';
+  }
+
+  @override
+  String mgTaskTplReportCorrection(String learner, String when) {
+    return 'Correct the lesson report: $learner, $when';
+  }
+
+  @override
+  String mgTaskTplLessonRuling(String learner, String when) {
+    return 'Rule on a lesson: $learner, $when';
+  }
+
+  @override
+  String mgTaskTplLeaveDecision(String teacher, String first, String last) {
+    return 'Decide on leave: $teacher, $first to $last';
+  }
+
+  @override
+  String mgTaskTplViolationDecision(String teacher) {
+    return 'Decide on a violation: $teacher';
+  }
+
+  @override
+  String mgTaskTplCase(String title) {
+    return 'Escalation: $title';
+  }
+
+  @override
+  String mgTaskTplInstalment(String family, String label, String amount) {
+    return 'Instalment due: $family, $label, $amount';
+  }
+
+  @override
+  String mgTaskTplPackageLow(String learner, String balance) {
+    return 'Lessons running out: $learner, $balance left';
+  }
+
+  @override
+  String mgTaskTplRenewalRequest(String learner) {
+    return 'Renewal requested: $learner';
+  }
+
+  @override
+  String mgTaskTplReceiptReview(String family, String amount) {
+    return 'Review a transfer receipt: $family, $amount';
+  }
+
+  @override
+  String mgTaskTplCheckoutFailed(String family, String label, String amount) {
+    return 'Card payment failed: $family, $label, $amount';
+  }
+
+  @override
+  String mgTaskTplFamilyUnsupervised(String family, String count) {
+    return 'Choose an Operations supervisor: $family, $count waiting';
+  }
+
+  @override
+  String mgTaskTplTeacherSetup(String teacher, String count) {
+    return 'Finish setting up $teacher: $count left';
+  }
+
+  @override
+  String mgTaskTplNewStudentAssign(String prospect, String when) {
+    return 'Assign the new family: $prospect, trial $when';
+  }
+
+  @override
+  String mgTaskTplNewStudentGroup(String family) {
+    return 'Open the family group: $family';
+  }
+
+  @override
+  String mgTaskTplTeacherUnsupervised(String teacher) {
+    return 'Choose a supervisor for $teacher';
+  }
+
+  @override
+  String mgTaskTplTrialAttendance(String prospect, String when) {
+    return 'Record attendance: $prospect, trial $when';
+  }
+
+  @override
+  String mgTaskTplTrialOutcome(String prospect, String when) {
+    return 'Record the trial outcome: $prospect, trial $when';
+  }
+
+  @override
+  String mgTaskTplCertificateAccept(String name) {
+    return 'Decide on a suggested certificate: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateDesign(String name) {
+    return 'Design the certificate: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateResubmit(String name) {
+    return 'Revise the certificate request: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateReview(String name) {
+    return 'Review the certificate design: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateSend(String name) {
+    return 'Send the certificate: $name';
+  }
+
+  @override
+  String mgTaskTplComplaint(String teacher) {
+    return 'Resolve a complaint about $teacher';
+  }
+
+  @override
+  String mgTaskTplFeedback(String teacher, String learner) {
+    return 'Answer a parent about $teacher: $learner';
+  }
+
+  @override
+  String mgTaskTplScheduleChange(String learner) {
+    return 'Decide on new lesson times: $learner';
+  }
+
+  @override
+  String mgTaskTplMakeupOwed(String learner, String when) {
+    return 'Make sure a lesson is made up: $learner, $when';
+  }
+
+  @override
+  String mgTaskTplFamilyWithoutAccount(String family, String count) {
+    return 'A family has nobody who can sign in: $family, $count children';
+  }
+
+  @override
+  String get mgTaskTplTeacherAccountDeleted =>
+      'A teacher deleted their account: record their departure';
+
+  @override
+  String mgTaskTplTeacherDeletionRequest(String teacher) {
+    return 'Close the lessons and payroll of $teacher, who asked to delete their account';
+  }
+
+  @override
+  String mgTaskTplLearnerNeedsTeacher(String learner, String count) {
+    return 'Find a new teacher for $learner: their teacher’s account was deleted ($count lessons ahead to move or cancel)';
+  }
+
+  @override
+  String get mgTaskTplErasedTeacherPayroll =>
+      'Payroll still open for a deleted teacher: pay what is owed (their bank details are deleted once it is settled)';
+
+  @override
+  String mgTaskTplGroupAdminAbsent(String group) {
+    return 'Add an admin to the group: $group (the teacher and parents cannot write until then)';
+  }
+
+  @override
+  String get mgTaskTplContactShieldHold => 'A held message needs your decision';
+
+  @override
+  String get mgHomeDecisionsTitle => 'Waiting for your decision';
+
+  @override
+  String get mgHomeDecisionsEmpty => 'Nothing is waiting for your decision.';
+
+  @override
+  String get mgHomePayroll => 'Payroll sent for your approval';
+
+  @override
+  String get mgHomeHiring => 'New staff at the last step';
+
+  @override
+  String get mgHomeUnmanaged => 'Tasks only you can move';
+
+  @override
+  String get mgHomeDecisionTasks => 'Tasks waiting for a decision';
+
+  @override
+  String get mgHomeFamiliesTitle => 'Families waiting for a reply';
+
+  @override
+  String get mgHomeAll => 'All';
+
+  @override
+  String get mgHomeFamiliesEmpty => 'No family is waiting for a reply.';
+
+  @override
+  String get mgHomeNoSupervisor => 'No supervisor';
+
+  @override
+  String mgHomeOldest(String wait) {
+    return 'Oldest: $wait';
+  }
+
+  @override
+  String get mgHomeTodayTitle => 'Today';
+
+  @override
+  String get mgHomeTileLessons => 'Lessons today';
+
+  @override
+  String get mgHomeTileNoResult => 'Lessons without a result';
+
+  @override
+  String get mgHomeTileTeacherAbsent => 'Teachers absent';
+
+  @override
+  String get mgHomeTileOverdue => 'Overdue instalments';
+
+  @override
+  String get mgHomeTileReceipts => 'Receipts waiting';
+
+  @override
+  String get mgHomeTileUnsupervised => 'Students without a supervisor';
+
+  @override
+  String mgHomeTileCount(String label, String count) {
+    return '$label: $count';
+  }
+
+  @override
+  String get mgHomeLoadFailed => 'Couldn\'t load this part. Try again.';
+
+  @override
+  String get mgHomeWebBanner =>
+      'Temporary page. The app\'s own screen for this is coming.';
+
+  @override
+  String get mgTasksTitleDecisions => 'Decisions';
+
+  @override
+  String get mgTasksTitleUnmanaged => 'Only you can move';
+
+  @override
+  String get mgTasksTitleOverdue => 'Overdue tasks';
+
+  @override
+  String get mgTasksTitleTeam => 'Team tasks';
+
+  @override
+  String get mgTasksTitleAll => 'All tasks';
+
+  @override
+  String get mgTasksDecisionsRow => 'Waiting for your decision';
+
+  @override
+  String get mgTasksOverdueRow => 'Overdue';
+
+  @override
+  String get mgTasksMineTitle => 'My tasks with due dates';
+
+  @override
+  String get mgTasksMineEmpty => 'You have no open tasks.';
+
+  @override
+  String get mgTasksListEmpty => 'No tasks here.';
+
+  @override
+  String get mgTasksMore => 'There are more tasks than this list shows.';
+
+  @override
+  String mgTaskAssignedTo(String name) {
+    return 'Assigned to $name';
+  }
+
+  @override
+  String get mgTaskUnmanagedFlag => 'Only you can move this';
+
+  @override
+  String get mgTaskGoneFlag => 'Its person has left';
+
+  @override
+  String get mgTaskReturn => 'Return with instructions';
+
+  @override
+  String get mgTaskRemove => 'Remove';
+
+  @override
+  String get mgTaskReassign => 'Hand on to someone else';
+
+  @override
+  String get mgTaskInstructionsLabel => 'Instructions';
+
+  @override
+  String get mgTaskReasonLabel => 'Reason';
+
+  @override
+  String get mgTaskChoosePerson => 'Choose who takes it';
+
+  @override
+  String mgTaskDepartmentOf(String name) {
+    return 'Department: $name';
+  }
+
+  @override
+  String get mgTaskNobody => 'Nobody can take it right now.';
+
+  @override
+  String get mgTaskReturned => 'Returned.';
+
+  @override
+  String get mgTaskRemoved => 'Removed.';
+
+  @override
+  String get mgTaskHandedOn => 'Handed on.';
+
+  @override
+  String get mgTaskNoActions => 'Nothing can be done with this task from here.';
 }

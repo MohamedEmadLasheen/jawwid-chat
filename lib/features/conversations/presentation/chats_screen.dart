@@ -66,6 +66,7 @@ class ChatsScreen extends ConsumerStatefulWidget {
     this.initialFilter = ChatFilter.all,
     this.management,
     this.initialView = MgmtView.all,
+    this.initialSupervisor,
   });
 
   /// Whether this is the MANAGEMENT list (supervisor tabs, the full filter set, labels, the server archive, handover and
@@ -75,6 +76,9 @@ class ChatsScreen extends ConsumerStatefulWidget {
 
   /// The management view the screen opens on (tests).
   final MgmtView initialView;
+
+  /// The supervisor tab the management list opens on (a link from the home); ignored when the viewer has no such tab.
+  final String? initialSupervisor;
 
   /// Overridable so widget tests can observe navigation without a router.
   final void Function(String conversationId)? onOpenConversation;
@@ -106,7 +110,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   // Management list only.
   late MgmtView _view = widget.initialView;
   bool _starredOpen = false;
-  String? _supervisor;
+  late String? _supervisor = widget.initialSupervisor;
   String? _labelId;
   bool _archivedLoaded = false;
 

@@ -8895,4 +8895,319 @@ class L10nAr extends L10n {
 
   @override
   String get pfValid => 'أدخل تاريخًا صحيحًا.';
+
+  @override
+  String mgTaskTplLessonReport(String learner, String when) {
+    return 'اكتب تقرير الحصة: $learner، $when';
+  }
+
+  @override
+  String mgTaskTplReportCorrection(String learner, String when) {
+    return 'صحّح تقرير الحصة: $learner، $when';
+  }
+
+  @override
+  String mgTaskTplLessonRuling(String learner, String when) {
+    return 'قرّر بشأن حصة: $learner، $when';
+  }
+
+  @override
+  String mgTaskTplLeaveDecision(String teacher, String first, String last) {
+    return 'قرّر بشأن إجازة: $teacher، من $first إلى $last';
+  }
+
+  @override
+  String mgTaskTplViolationDecision(String teacher) {
+    return 'قرّر بشأن مخالفة: $teacher';
+  }
+
+  @override
+  String mgTaskTplCase(String title) {
+    return 'تصعيد: $title';
+  }
+
+  @override
+  String mgTaskTplInstalment(String family, String label, String amount) {
+    return 'قسط مستحق: $family، $label، $amount';
+  }
+
+  @override
+  String mgTaskTplPackageLow(String learner, String balance) {
+    return 'رصيد الحصص ينفد: $learner، المتبقي $balance';
+  }
+
+  @override
+  String mgTaskTplRenewalRequest(String learner) {
+    return 'طلب تجديد: $learner';
+  }
+
+  @override
+  String mgTaskTplReceiptReview(String family, String amount) {
+    return 'راجع إيصال تحويل: $family، $amount';
+  }
+
+  @override
+  String mgTaskTplCheckoutFailed(String family, String label, String amount) {
+    return 'فشل الدفع بالبطاقة: $family، $label، $amount';
+  }
+
+  @override
+  String mgTaskTplFamilyUnsupervised(String family, String count) {
+    return 'اختر مشرف عمليات: $family، بانتظار $count';
+  }
+
+  @override
+  String mgTaskTplTeacherSetup(String teacher, String count) {
+    return 'أكمل إعداد $teacher: المتبقي $count';
+  }
+
+  @override
+  String mgTaskTplNewStudentAssign(String prospect, String when) {
+    return 'أسند العائلة الجديدة: $prospect، تجربة $when';
+  }
+
+  @override
+  String mgTaskTplNewStudentGroup(String family) {
+    return 'افتح مجموعة العائلة: $family';
+  }
+
+  @override
+  String mgTaskTplTeacherUnsupervised(String teacher) {
+    return 'اختر مشرفًا لـ$teacher';
+  }
+
+  @override
+  String mgTaskTplTrialAttendance(String prospect, String when) {
+    return 'سجّل الحضور: $prospect، تجربة $when';
+  }
+
+  @override
+  String mgTaskTplTrialOutcome(String prospect, String when) {
+    return 'سجّل نتيجة التجربة: $prospect، تجربة $when';
+  }
+
+  @override
+  String mgTaskTplCertificateAccept(String name) {
+    return 'قرّر بشأن شهادة مقترحة: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateDesign(String name) {
+    return 'صمّم الشهادة: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateResubmit(String name) {
+    return 'عدّل طلب الشهادة: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateReview(String name) {
+    return 'راجع تصميم الشهادة: $name';
+  }
+
+  @override
+  String mgTaskTplCertificateSend(String name) {
+    return 'أرسل الشهادة: $name';
+  }
+
+  @override
+  String mgTaskTplComplaint(String teacher) {
+    return 'عالج شكوى بشأن $teacher';
+  }
+
+  @override
+  String mgTaskTplFeedback(String teacher, String learner) {
+    return 'أجب وليّ الأمر بشأن $teacher: $learner';
+  }
+
+  @override
+  String mgTaskTplScheduleChange(String learner) {
+    return 'قرّر بشأن المواعيد الجديدة: $learner';
+  }
+
+  @override
+  String mgTaskTplMakeupOwed(String learner, String when) {
+    return 'تأكّد من تعويض الحصة: $learner، $when';
+  }
+
+  @override
+  String mgTaskTplFamilyWithoutAccount(String family, String count) {
+    return 'عائلة بلا أحد يمكنه تسجيل الدخول: $family، $count من الأبناء';
+  }
+
+  @override
+  String get mgTaskTplTeacherAccountDeleted => 'معلم حذف حسابه: سجّل مغادرته';
+
+  @override
+  String mgTaskTplTeacherDeletionRequest(String teacher) {
+    return 'أغلق حصص $teacher ورواتبه، فقد طلب حذف حسابه';
+  }
+
+  @override
+  String mgTaskTplLearnerNeedsTeacher(String learner, String count) {
+    return 'اختر معلمًا جديدًا لـ$learner: حُذف حساب معلمه ($count من الحصص القادمة لنقلها أو إلغائها)';
+  }
+
+  @override
+  String get mgTaskTplErasedTeacherPayroll =>
+      'رواتب ما زالت مفتوحة لمعلم محذوف: ادفع المستحق (تُحذف بياناته المصرفية بعد تسويتها)';
+
+  @override
+  String mgTaskTplGroupAdminAbsent(String group) {
+    return 'أضف مشرفًا إلى المجموعة: $group (لا يستطيع المعلم وأولياء الأمور الكتابة حتى ذلك الحين)';
+  }
+
+  @override
+  String get mgTaskTplContactShieldHold => 'رسالة محجوزة تحتاج قرارك';
+
+  @override
+  String get mgHomeDecisionsTitle => 'محتاج قرارك';
+
+  @override
+  String get mgHomeDecisionsEmpty => 'لا شيء بانتظار قرارك.';
+
+  @override
+  String get mgHomePayroll => 'كشوف رواتب بانتظار اعتمادك';
+
+  @override
+  String get mgHomeHiring => 'موظفون جدد في الخطوة الأخيرة';
+
+  @override
+  String get mgHomeUnmanaged => 'مهام لا يحرّكها غيرك';
+
+  @override
+  String get mgHomeDecisionTasks => 'مهام بانتظار قرار';
+
+  @override
+  String get mgHomeFamiliesTitle => 'عائلات بانتظار الرد';
+
+  @override
+  String get mgHomeAll => 'الكل';
+
+  @override
+  String get mgHomeFamiliesEmpty => 'لا توجد عائلة بانتظار الرد.';
+
+  @override
+  String get mgHomeNoSupervisor => 'بلا مشرف';
+
+  @override
+  String mgHomeOldest(String wait) {
+    return 'الأقدم: $wait';
+  }
+
+  @override
+  String get mgHomeTodayTitle => 'اليوم';
+
+  @override
+  String get mgHomeTileLessons => 'حصص اليوم';
+
+  @override
+  String get mgHomeTileNoResult => 'حصص بلا نتيجة';
+
+  @override
+  String get mgHomeTileTeacherAbsent => 'معلمون غائبون';
+
+  @override
+  String get mgHomeTileOverdue => 'أقساط متأخرة';
+
+  @override
+  String get mgHomeTileReceipts => 'إيصالات بانتظار المراجعة';
+
+  @override
+  String get mgHomeTileUnsupervised => 'طلاب بلا مشرف';
+
+  @override
+  String mgHomeTileCount(String label, String count) {
+    return '$label: $count';
+  }
+
+  @override
+  String get mgHomeLoadFailed => 'تعذّر تحميل هذا الجزء. حاول مرة أخرى.';
+
+  @override
+  String get mgHomeWebBanner =>
+      'صفحة مؤقتة. شاشة التطبيق الخاصة بهذا القسم قادمة.';
+
+  @override
+  String get mgTasksTitleDecisions => 'القرارات';
+
+  @override
+  String get mgTasksTitleUnmanaged => 'لا يحرّكها غيرك';
+
+  @override
+  String get mgTasksTitleOverdue => 'مهام متأخرة';
+
+  @override
+  String get mgTasksTitleTeam => 'مهام الفريق';
+
+  @override
+  String get mgTasksTitleAll => 'كل المهام';
+
+  @override
+  String get mgTasksDecisionsRow => 'بانتظار قرارك';
+
+  @override
+  String get mgTasksOverdueRow => 'متأخرة';
+
+  @override
+  String get mgTasksMineTitle => 'مهامي ومواعيدها';
+
+  @override
+  String get mgTasksMineEmpty => 'ليس لديك مهام مفتوحة.';
+
+  @override
+  String get mgTasksListEmpty => 'لا مهام هنا.';
+
+  @override
+  String get mgTasksMore => 'توجد مهام أكثر مما تعرضه القائمة.';
+
+  @override
+  String mgTaskAssignedTo(String name) {
+    return 'مُسنَدة إلى $name';
+  }
+
+  @override
+  String get mgTaskUnmanagedFlag => 'لا يحرّكها غيرك';
+
+  @override
+  String get mgTaskGoneFlag => 'صاحبها غادر';
+
+  @override
+  String get mgTaskReturn => 'إعادة مع تعليمات';
+
+  @override
+  String get mgTaskRemove => 'إزالة';
+
+  @override
+  String get mgTaskReassign => 'إسناد لشخص آخر';
+
+  @override
+  String get mgTaskInstructionsLabel => 'التعليمات';
+
+  @override
+  String get mgTaskReasonLabel => 'السبب';
+
+  @override
+  String get mgTaskChoosePerson => 'اختر من يتولاها';
+
+  @override
+  String mgTaskDepartmentOf(String name) {
+    return 'قسم: $name';
+  }
+
+  @override
+  String get mgTaskNobody => 'لا يوجد من يمكنه تولّيها الآن.';
+
+  @override
+  String get mgTaskReturned => 'أُعيدت.';
+
+  @override
+  String get mgTaskRemoved => 'أُزيلت.';
+
+  @override
+  String get mgTaskHandedOn => 'أُسندت.';
+
+  @override
+  String get mgTaskNoActions => 'لا يمكن فعل شيء بهذه المهمة من هنا.';
 }

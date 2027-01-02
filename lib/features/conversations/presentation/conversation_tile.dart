@@ -877,6 +877,8 @@ String? _lastWho(L10n l10n, Conversation c) {
 }
 
 /// "18 minutes", "3 hours", "2 days": how long something has waited, in words.
+String waitedFor(L10n l10n, Duration waited) => _waitedFor(l10n, waited);
+
 String _waitedFor(L10n l10n, Duration waited) {
   final minutes = waited.inMinutes < 0 ? 0 : waited.inMinutes;
   if (minutes < 60) return l10n.mgmtWaitMinutes(minutes < 1 ? 1 : minutes);

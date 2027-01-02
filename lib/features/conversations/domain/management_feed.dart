@@ -30,6 +30,14 @@ enum MgmtView {
   archive,
 }
 
+/// `?view=` of a link into the management list (`waiting`, `unread`...): null for anything that is not a view.
+MgmtView? mgmtViewFromQuery(String? name) {
+  for (final v in MgmtView.values) {
+    if (v.name == name) return v;
+  }
+  return null;
+}
+
 /// The SEAT reason of a group a teachers' supervisor joined to support (web `SUPERVISION_SEAT`).
 const supervisionSeatReason = 'supervision';
 
