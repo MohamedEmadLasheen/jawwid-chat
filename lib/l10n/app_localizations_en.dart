@@ -8249,4 +8249,299 @@ class L10nEn extends L10n {
 
   @override
   String get pfSignInLogin => 'Sign-in e-mail';
+
+  @override
+  String get pfAddInstalments => 'Add instalments';
+
+  @override
+  String get pfEqualMode => 'Equal instalments';
+
+  @override
+  String get pfCustomMode => 'Custom schedule';
+
+  @override
+  String get pfLabel => 'Label';
+
+  @override
+  String get pfAmountEach => 'Amount of each instalment';
+
+  @override
+  String get pfFirstDue => 'First due date';
+
+  @override
+  String get pfCountN => 'Number of instalments';
+
+  @override
+  String get pfEveryMonths => 'Every (months)';
+
+  @override
+  String pfRowAmount(int n) {
+    return 'Amount $n';
+  }
+
+  @override
+  String pfRowDue(int n) {
+    return 'Due date $n';
+  }
+
+  @override
+  String get pfAddRow => 'Add a row';
+
+  @override
+  String get pfRemoveRow => 'Remove row';
+
+  @override
+  String pfScheduleTotal(String amount) {
+    return 'Total: $amount';
+  }
+
+  @override
+  String get pfWholeFamily => 'The whole family';
+
+  @override
+  String get pfChild => 'Child';
+
+  @override
+  String get pfLessonsIncluded => 'Lessons in the package';
+
+  @override
+  String get pfLessonsPlan => 'Package length';
+
+  @override
+  String get pfRequired => 'Required.';
+
+  @override
+  String get pfCreate => 'Create';
+
+  @override
+  String get pfInvalidLessons => 'A whole number from 1 to 1000.';
+
+  @override
+  String get pfDownload => 'Download';
+
+  @override
+  String get pfOpenFile => 'Open the file';
+
+  @override
+  String get pfReviewReceipts => 'Review in Payments';
+
+  @override
+  String get pfAttention => 'Needs attention now';
+
+  @override
+  String get pfCalm => 'Nothing is waiting on this family.';
+
+  @override
+  String get pfComingUp => 'Coming up';
+
+  @override
+  String get pfAllInstalments => 'All instalments';
+
+  @override
+  String get pfOpenRequest => 'Open request';
+
+  @override
+  String pfLateDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days late',
+      one: '1 day late',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pfSendLink => 'Send a payment link';
+
+  @override
+  String pfCalloutLateOne(String amount) {
+    return '$amount overdue on one instalment.';
+  }
+
+  @override
+  String pfCalloutLate(String amount, int n) {
+    return '$amount overdue across $n instalments.';
+  }
+
+  @override
+  String pfCalloutOldest(String label, String late) {
+    return 'The oldest, $label, is $late.';
+  }
+
+  @override
+  String get pfCalloutLocked =>
+      'The subscription is locked: lessons stop until the family pays.';
+
+  @override
+  String get pfCalloutGrace => 'The subscription is in its grace period.';
+
+  @override
+  String get pfCalloutGraceBody =>
+      'Lessons stop when it ends unless the family pays.';
+
+  @override
+  String get pfCalloutReceipt =>
+      'A receipt the family uploaded waits to be checked.';
+
+  @override
+  String pfCalloutReceipts(int n) {
+    return '$n receipts the family uploaded wait to be checked.';
+  }
+
+  @override
+  String get pfCalloutNoSupervisor =>
+      'No Operations supervisor follows this family yet.';
+
+  @override
+  String get pfAssignSupervisor => 'Assign a supervisor';
+
+  @override
+  String get pfHlOutstanding => 'Outstanding';
+
+  @override
+  String get pfHlNothingDue => 'Nothing due';
+
+  @override
+  String get pfHlNextInstalment => 'Next instalment';
+
+  @override
+  String get pfHlNone => 'None scheduled';
+
+  @override
+  String get pfHlLastContact => 'Last contact';
+
+  @override
+  String get pfHlNoChat => 'No chat yet';
+
+  @override
+  String get pfHlOpenRequests => 'Open requests';
+
+  @override
+  String get pfHlSignedIn => 'E-mail set';
+
+  @override
+  String get pfHlNoSignIn => 'Not set up';
+
+  @override
+  String pfOverdueOf(String amount) {
+    return 'Overdue $amount';
+  }
+
+  @override
+  String pfLessonsUsed(String lessons, String used) {
+    return '$used of $lessons';
+  }
+
+  @override
+  String pfLessonsLeft(int n) {
+    return '$n left';
+  }
+
+  @override
+  String get pfStateOpen => 'Active';
+
+  @override
+  String get pfStateGrace => 'Grace period';
+
+  @override
+  String get pfStateLocked => 'Locked subscription';
+
+  @override
+  String get pfEditDates => 'Birth and joining dates';
+
+  @override
+  String get pfBirthDate => 'Birth date';
+
+  @override
+  String get pfJoinedOn => 'Joined on';
+
+  @override
+  String get pfPickDate => 'Choose a date';
+
+  @override
+  String get pfClearDate => 'Clear';
+
+  @override
+  String get pfTimeZone => 'Time zone';
+
+  @override
+  String pfZoneEstimate(String city) {
+    return '≈ $city time (from location)';
+  }
+
+  @override
+  String pfZoneHint(String city, String country) {
+    return 'Location: $country · App clock: $city';
+  }
+
+  @override
+  String get pfAddChild => 'Add child';
+
+  @override
+  String get pfChildName => 'Child\'s name';
+
+  @override
+  String get pfTeacher => 'Teacher';
+
+  @override
+  String get pfNoTeacher => 'No teacher yet';
+
+  @override
+  String get pfAge => 'Age';
+
+  @override
+  String get pfOrigin => 'Arab or not';
+
+  @override
+  String get pfOriginArab => 'Arab';
+
+  @override
+  String get pfOriginNonArab => 'Non-Arab';
+
+  @override
+  String get pfCourse => 'Course';
+
+  @override
+  String get pfSchedule => 'Weekly times';
+
+  @override
+  String get pfAddTime => 'Add a time';
+
+  @override
+  String get pfWeekday => 'Day';
+
+  @override
+  String get pfTimeOfDay => 'Time';
+
+  @override
+  String get pfDuration => 'Lesson length (minutes)';
+
+  @override
+  String get pfCarried => 'Package carried over';
+
+  @override
+  String get pfCarriedTotal => 'Total lessons';
+
+  @override
+  String get pfCarriedDone => 'Completed lessons';
+
+  @override
+  String get pfConfirmTwin => 'It is another child with the same name';
+
+  @override
+  String get pfConfirmOver => 'Confirm completed lessons above the package';
+
+  @override
+  String get pfAddedDone => 'Added.';
+
+  @override
+  String get pfNeedsSupervisorHint =>
+      'A supervisor still needs to be chosen for this family.';
+
+  @override
+  String get pfTimesNotSet => 'Some times could not be set';
+
+  @override
+  String get pfValid => 'Enter a valid date.';
 }

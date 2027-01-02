@@ -1,13 +1,18 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/router.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/searchable_picker.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../billing/domain/money_format.dart';
+import '../../whiteboards/application/board_export.dart' show exportSaverProvider;
 import '../../chat_info/presentation/info_common.dart';
 import '../../chat_info/presentation/money_sheets.dart';
 import '../data/family_ledger_repository.dart';
@@ -41,6 +46,44 @@ String _methodText(L10n l10n, String? m) => switch (m) {
       'cash' => l10n.ciMethodCash,
       'invoice' => l10n.ciMethodInvoice,
       _ => l10n.pfNone,
+    };
+
+/// One instalment action as a sheet: `pay`, `link` or `void`. True when the server took it (refresh the ledger).
+Future<bool?> showInstalmentAction(BuildContext context, WidgetRef ref, FamilyLedger ledger, LedgerInstalment i, String action) {
+  final l10n = L10n.of(context);
+  return showInfoSheet<bool>(
+    context,
+    (_) => switch (action) {
+      'pay' => _InstalmentPaySheet(ledger: ledger, instalment: i),
+      'link' => _LinkSheet(ledger: ledger, instalment: i),
+      _ => _ReasonSheet(
+          title: l10n.pfVoidInstalment,
+          confirm: l10n.pfVoid,
+          submit: (reason) => ref.read(familyLedgerRepositoryProvider).voidInstalment(ledger.familyId, i.id, reason),
+        ),
+    },
+  );
+}
+
+/// Save or share a file with the same mechanism as the chat export (`exportSaverProvider`). A refusal is shown in
+/// the server's own words.
+Future<void> saveFamilyFile(BuildContext context, WidgetRef ref, Future<Uint8List> Function() bytes, String name, String mime) async {
+  final l10n = L10n.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final data = await bytes();
+    await ref.read(exportSaverProvider)(data, name, mime);
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(refusalText(e, l10n))));
+  }
+}
+
+String _extensionOf(String? mime) => switch (mime) {
+      'application/pdf' => 'pdf',
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      _ => 'bin',
     };
 
 /// The Money tab of the family file (the Admin Web's `MoneyTab`). Buttons are the server's `canRecord` /
@@ -103,18 +146,25 @@ class _Body extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(children: [Expanded(child: Text(title, style: theme.textTheme.titleSmall)), ?action]),
+              Row(children: [Expanded(child: Text(title, style: theme.textTheme.titleSmall)), if (action != null) Flexible(child: action)]),
               if (children.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: Spacing.spacing2), child: Text(l10n.pfNothingHere)) else ...children,
             ],
           ),
         );
 
-    Widget tile({Key? key, required String title, String? subtitle, required String amount, String? badge, Widget? trailing}) => ListTile(
+    Widget tile({Key? key, required String title, String? subtitle, required String amount, String? badge, Widget? trailing}) => Column(
           key: key,
-          contentPadding: EdgeInsets.zero,
-          title: Text(title),
-          subtitle: subtitle == null && badge == null ? null : Text([?badge, ?subtitle].join(' · ')),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(amount, textDirection: TextDirection.ltr), ?trailing]),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(title),
+              subtitle: subtitle == null && badge == null ? null : Text([?badge, ?subtitle].join(' · ')),
+              trailing: Text(amount, textDirection: TextDirection.ltr),
+            ),
+            // The actions sit under the row, so long labels and large text never push the amount out.
+            if (trailing != null) Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
+          ],
         );
 
     return ListView(
@@ -158,6 +208,16 @@ class _Body extends ConsumerWidget {
         ),
         section(
           '${l10n.pfInstalments} (${l10n.pfInstalmentsCount(ledger.instalments.length)})',
+          action: ledger.canRecord
+              ? TextButton(
+                  key: const ValueKey('pf-add-instalments'),
+                  onPressed: () async {
+                    final saved = await showInfoSheet<bool>(context, (_) => _NewInstalmentsSheet(ledger: ledger, children: _kids));
+                    if (saved == true) refresh();
+                  },
+                  child: Text(l10n.pfAddInstalments),
+                )
+              : null,
           [
             for (final i in ledger.instalments)
               tile(
@@ -170,18 +230,7 @@ class _Body extends ConsumerWidget {
                     ? PopupMenuButton<String>(
                         key: ValueKey('pf-instalment-menu-${i.id}'),
                         onSelected: (v) async {
-                          final saved = await showInfoSheet<bool>(
-                            context,
-                            (_) => switch (v) {
-                              'pay' => _InstalmentPaySheet(ledger: ledger, instalment: i),
-                              'link' => _LinkSheet(ledger: ledger, instalment: i),
-                              _ => _ReasonSheet(
-                                  title: l10n.pfVoidInstalment,
-                                  confirm: l10n.pfVoid,
-                                  submit: (reason) => ref.read(familyLedgerRepositoryProvider).voidInstalment(ledger.familyId, i.id, reason),
-                                ),
-                            },
-                          );
+                          final saved = await showInstalmentAction(context, ref, ledger, i, v);
                           if (saved == true) refresh();
                         },
                         itemBuilder: (_) => [
@@ -272,7 +321,17 @@ class _Body extends ConsumerWidget {
         ),
         section(l10n.pfInvoices, [
           for (final i in ledger.invoices)
-            tile(key: ValueKey('pf-invoice-${i.id}'), title: '${i.number} ${i.label}', badge: _statusText(l10n, i.status), amount: formatMoney(i.amountMinor, i.currency, locale)),
+            tile(
+              key: ValueKey('pf-invoice-${i.id}'),
+              title: '${i.number} ${i.label}',
+              badge: _statusText(l10n, i.status),
+              amount: formatMoney(i.amountMinor, i.currency, locale),
+              trailing: TextButton(
+                key: ValueKey('pf-invoice-download-${i.id}'),
+                onPressed: () => saveFamilyFile(context, ref, () => ref.read(familyLedgerRepositoryProvider).invoiceBytes(i.id), 'invoice-${i.number.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.pdf', 'application/pdf'),
+                child: Text(l10n.pfDownload),
+              ),
+            ),
         ]),
         section(l10n.pfReceipts, [
           for (final r in ledger.receipts)
@@ -282,8 +341,18 @@ class _Body extends ConsumerWidget {
               badge: _statusText(l10n, r.status),
               subtitle: dayLabel(context, r.transferredOn),
               amount: formatMoney(r.amountMinor, r.currency, locale),
+              trailing: r.fileUrl == null
+                  ? null
+                  : TextButton(
+                      key: ValueKey('pf-receipt-file-${r.id}'),
+                      onPressed: () => saveFamilyFile(context, ref, () => ref.read(familyLedgerRepositoryProvider).fileBytes(r.fileUrl!), 'receipt-${r.id}.${_extensionOf(r.mimeType)}', r.mimeType ?? 'application/octet-stream'),
+                      child: Text(l10n.pfOpenFile),
+                    ),
             ),
-        ]),
+        ], action: ledger.canRecord && ledger.receipts.any((r) => r.status == 'pending')
+            // The web sends receipt review to its Payments page; here that is the app's own Payments area.
+            ? TextButton(key: const ValueKey('pf-review-receipts'), onPressed: () => context.push(Routes.manage('payments')), child: Text(l10n.pfReviewReceipts))
+            : null),
       ],
     );
   }
@@ -648,6 +717,168 @@ class _TermsSheetState extends ConsumerState<_TermsSheet> with _Submits<_TermsSh
           ]);
           if (v != null && mounted) setState(() => _currency = v.value);
         }),
+      ],
+    );
+  }
+}
+
+/// Add instalments (`POST /families/:id/instalments`): equal, or a custom schedule of up to 24 rows; for the whole
+/// family or one child (whose package lessons it may carry). The web's payload, the server's refusal shown.
+class _NewInstalmentsSheet extends ConsumerStatefulWidget {
+  const _NewInstalmentsSheet({required this.ledger, required this.children});
+
+  final FamilyLedger ledger;
+  final List<InfoChild> children;
+
+  @override
+  ConsumerState<_NewInstalmentsSheet> createState() => _NewInstalmentsSheetState();
+}
+
+class _Row {
+  _Row(this.due) : amount = TextEditingController();
+  final TextEditingController amount;
+  DateTime due;
+}
+
+class _NewInstalmentsSheetState extends ConsumerState<_NewInstalmentsSheet> with _Submits<_NewInstalmentsSheet> {
+  bool _custom = false;
+  final _label = TextEditingController();
+  final _amount = TextEditingController();
+  final _lessons = TextEditingController();
+  late String _currency = widget.ledger.currency ?? 'AED';
+  late DateTime _first = DateTime.tryParse(widget.ledger.money.today ?? '') ?? DateTime.now();
+  int _count = 1;
+  int _every = 1;
+  String? _learnerId;
+  int? _plan;
+  late final List<_Row> _rows = [_Row(_first)];
+  String? _problem;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _amount.dispose();
+    _lessons.dispose();
+    for (final r in _rows) {
+      r.amount.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<DateTime?> _day(DateTime initial) => showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2020), lastDate: DateTime(2100));
+
+  int get _rowsTotal => _rows.fold(0, (sum, r) => sum + (parseAmountMinor(r.amount.text, _currency) ?? 0));
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    Widget pick<T>(Key key, String label, String value, String title, List<PickerOption<T>> options, T? selected, void Function(T) onPicked) => Padding(
+          padding: const EdgeInsets.only(bottom: Spacing.spacing2),
+          child: OutlinedButton(
+            key: key,
+            onPressed: () async {
+              final v = await showSearchablePicker<T>(context, title: title, options: options, selected: selected);
+              if (v != null && mounted) setState(() => onPicked(v.value));
+            },
+            child: Align(alignment: AlignmentDirectional.centerStart, child: Text('$label: $value')),
+          ),
+        );
+    return _Frame(
+      title: l10n.pfAddInstalments,
+      confirm: l10n.pfCreate,
+      confirmKey: const ValueKey('pf-new-confirm'),
+      busy: busy,
+      error: error ?? _problem,
+      onConfirm: () {
+        final lessons = _lessons.text.trim().isEmpty ? null : int.tryParse(_lessons.text.trim());
+        if (_label.text.trim().isEmpty) return setState(() => _problem = l10n.pfRequired);
+        if (_lessons.text.trim().isNotEmpty && (lessons == null || lessons < 1 || lessons > 1000)) return setState(() => _problem = l10n.pfInvalidLessons);
+        final withLessons = _learnerId != null ? lessons : null;
+        final repo = ref.read(familyLedgerRepositoryProvider);
+        if (!_custom) {
+          final minor = parseAmountMinor(_amount.text, _currency);
+          if (minor == null) return setState(() => _problem = l10n.pfInvalidAmount);
+          setState(() => _problem = null);
+          run(() => repo.createEqual(widget.ledger.familyId,
+              label: _label.text, amountMinor: minor, currency: _currency, firstDueDate: calendarDay(_first), count: _count, everyMonths: _every, learnerId: _learnerId, lessonsIncluded: withLessons, lessonPlanMonths: _plan));
+        } else {
+          final rows = <NewInstalmentRow>[];
+          for (final r in _rows) {
+            final minor = parseAmountMinor(r.amount.text, _currency);
+            if (minor == null) return setState(() => _problem = l10n.pfInvalidAmount);
+            rows.add(NewInstalmentRow(amountMinor: minor, dueDate: calendarDay(r.due)));
+          }
+          setState(() => _problem = null);
+          run(() => repo.createCustom(widget.ledger.familyId, label: _label.text, currency: _currency, rows: rows, learnerId: _learnerId, lessonsIncluded: withLessons, lessonPlanMonths: _plan));
+        }
+      },
+      children: [
+        SegmentedButton<bool>(
+          key: const ValueKey('pf-new-mode'),
+          segments: [ButtonSegment(value: false, label: Text(l10n.pfEqualMode)), ButtonSegment(value: true, label: Text(l10n.pfCustomMode))],
+          selected: {_custom},
+          onSelectionChanged: (s) => setState(() => _custom = s.first),
+        ),
+        const SizedBox(height: Spacing.spacing2),
+        TextField(key: const ValueKey('pf-new-label'), controller: _label, maxLength: 100, decoration: InputDecoration(labelText: l10n.pfLabel)),
+        if (!_custom) ...[
+          TextField(key: const ValueKey('pf-new-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.pfAmountEach)),
+          const SizedBox(height: Spacing.spacing2),
+        ],
+        pick<String>(const ValueKey('pf-new-currency'), l10n.pfCurrency, _currency, l10n.pfCurrency, [for (final c in currencyChoices(widget.ledger.currency)) PickerOption(value: c, label: c)], _currency, (v) => _currency = v),
+        if (!_custom) ...[
+          OutlinedButton(
+            key: const ValueKey('pf-new-first'),
+            onPressed: () async {
+              final d = await _day(_first);
+              if (d != null) setState(() => _first = d);
+            },
+            child: Text('${l10n.pfFirstDue}: ${calendarDay(_first)}'),
+          ),
+          const SizedBox(height: Spacing.spacing2),
+          pick<int>(const ValueKey('pf-new-count'), l10n.pfCountN, '$_count', l10n.pfCountN, [for (var n = 1; n <= 24; n++) PickerOption(value: n, label: '$n')], _count, (v) => _count = v),
+          if (_count != 1) pick<int>(const ValueKey('pf-new-every'), l10n.pfEveryMonths, '$_every', l10n.pfEveryMonths, [for (final n in const [1, 2, 3, 6, 12]) PickerOption(value: n, label: '$n')], _every, (v) => _every = v),
+        ] else ...[
+          for (var i = 0; i < _rows.length; i++)
+            Row(
+              key: ValueKey('pf-new-row-$i'),
+              children: [
+                Expanded(child: TextField(key: ValueKey('pf-new-row-amount-$i'), controller: _rows[i].amount, onChanged: (_) => setState(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.pfRowAmount(i + 1)))),
+                const SizedBox(width: Spacing.spacing2),
+                TextButton(
+                  key: ValueKey('pf-new-row-due-$i'),
+                  onPressed: () async {
+                    final d = await _day(_rows[i].due);
+                    if (d != null) setState(() => _rows[i].due = d);
+                  },
+                  child: Text('${l10n.pfRowDue(i + 1)}: ${calendarDay(_rows[i].due)}'),
+                ),
+                if (_rows.length > 1)
+                  IconButton(key: ValueKey('pf-new-row-remove-$i'), tooltip: l10n.pfRemoveRow, icon: const Icon(Icons.close), onPressed: () => setState(() => _rows.removeAt(i).amount.dispose())),
+              ],
+            ),
+          Row(children: [
+            TextButton(key: const ValueKey('pf-new-add-row'), onPressed: _rows.length >= 24 ? null : () => setState(() => _rows.add(_Row(_rows.last.due))), child: Text(l10n.pfAddRow)),
+            Expanded(child: Text(l10n.pfScheduleTotal(formatMoney(_rowsTotal, _currency, locale)), key: const ValueKey('pf-new-total'))),
+          ]),
+        ],
+        if (widget.children.isNotEmpty)
+          pick<String?>(
+            const ValueKey('pf-new-child'),
+            l10n.pfChild,
+            widget.children.where((c) => c.id == _learnerId).firstOrNull?.name ?? l10n.pfWholeFamily,
+            l10n.pfChild,
+            [PickerOption(value: null, label: l10n.pfWholeFamily), for (final c in widget.children) PickerOption(value: c.id, label: c.name)],
+            _learnerId,
+            (v) => _learnerId = v,
+          ),
+        if (_learnerId != null) ...[
+          TextField(key: const ValueKey('pf-new-lessons'), controller: _lessons, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.pfLessonsIncluded)),
+          const SizedBox(height: Spacing.spacing2),
+          pick<int?>(const ValueKey('pf-new-plan'), l10n.pfLessonsPlan, _plan == null ? l10n.pfNone : l10n.ciPlanMonths(_plan!), l10n.pfLessonsPlan,
+              [PickerOption(value: null, label: l10n.pfNone), for (final n in const [1, 3, 6, 12]) PickerOption(value: n, label: l10n.ciPlanMonths(n))], _plan, (v) => _plan = v),
+        ],
       ],
     );
   }

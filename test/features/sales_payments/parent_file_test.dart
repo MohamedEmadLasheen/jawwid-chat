@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +16,9 @@ import 'package:jawwid_chat/features/calls/application/call_capability.dart';
 import 'package:jawwid_chat/features/conversations/application/conversations_controller.dart';
 import 'package:jawwid_chat/features/conversations/domain/conversation_list.dart';
 import 'package:jawwid_chat/features/sales_payments/data/family_ledger_repository.dart';
+import 'package:jawwid_chat/features/sales_payments/data/family_occasion_repository.dart';
 import 'package:jawwid_chat/features/sales_payments/data/family_ownership_repository.dart';
+import 'package:jawwid_chat/features/whiteboards/application/board_export.dart' show ExportOutcome, exportSaverProvider;
 import 'package:jawwid_chat/shared/location/location.dart';
 import 'package:jawwid_chat/shared/location/location_repository.dart';
 import 'package:jawwid_chat/shared/models/conversation.dart';
@@ -61,7 +65,7 @@ FamilyLedger _ledger({bool canRecord = true, bool canVerify = true}) => FamilyLe
         {'id': 'v1', 'number': 'INV-1', 'label': 'Month 0', 'status': 'issued', 'amountMinor': 20000, 'currency': 'AED'},
       ],
       'receipts': [
-        {'id': 'x1', 'label': 'Receipt', 'status': 'pending', 'amountMinor': 5000, 'currency': 'AED', 'transferredOn': '2026-12-20'},
+        {'id': 'x1', 'label': 'Receipt', 'status': 'pending', 'amountMinor': 5000, 'currency': 'AED', 'transferredOn': '2026-12-20', 'fileUrl': 'https://files.example.test/x1', 'mimeType': 'application/pdf'},
       ],
     });
 
@@ -78,6 +82,32 @@ class FakeLedgerRepo implements FamilyLedgerRepository {
     last = body;
     if (refuse != null) throw refuse!;
     return ledgerValue;
+  }
+
+  final standings = <String, ChildStanding?>{};
+  Object? invoiceError;
+  final fileCalls = <String>[];
+
+  @override
+  Future<ChildStanding?> standing(String learnerId) async => standings[learnerId];
+  @override
+  Future<FamilyLedger> createEqual(String familyId,
+          {required String label, required int amountMinor, required String currency, required String firstDueDate, required int count, required int everyMonths, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths}) =>
+      _w('equal', {'label': label, 'amount': amountMinor, 'currency': currency, 'first': firstDueDate, 'count': count, 'every': everyMonths, 'learner': learnerId, 'lessons': lessonsIncluded, 'plan': lessonPlanMonths});
+  @override
+  Future<FamilyLedger> createCustom(String familyId, {required String label, required String currency, required List<NewInstalmentRow> rows, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths}) =>
+      _w('custom', {'label': label, 'rows': [for (final r in rows) '${r.amountMinor}@${r.dueDate}'], 'learner': learnerId});
+  @override
+  Future<Uint8List> invoiceBytes(String invoiceId) async {
+    fileCalls.add('invoice:$invoiceId');
+    if (invoiceError != null) throw invoiceError!;
+    return Uint8List.fromList([1, 2, 3]);
+  }
+
+  @override
+  Future<Uint8List> fileBytes(String signedUrl) async {
+    fileCalls.add('file:$signedUrl');
+    return Uint8List.fromList([4, 5]);
   }
 
   @override
@@ -118,6 +148,20 @@ class FakeOwnershipRepo implements FamilyOwnershipRepository {
   AppError? refuseWrite;
   final calls = <String>[];
 
+  IntakeOptions options = const IntakeOptions(ready: true, manager: true, teachers: [StaffChoice(id: 't1', name: 'Teacher One')]);
+  Object? added;
+  AppError? refuseAdd;
+
+  @override
+  Future<IntakeOptions> intakeOptions() async => options;
+
+  @override
+  Future<AddChildrenResult> addChildren(String familyId, {required String intakeId, required List<IntakeChild> children, bool confirmDuplicate = false, bool confirmOver = false}) async {
+    if (refuseAdd != null) throw refuseAdd!;
+    added = {'intakeId': intakeId, 'children': [for (final c in children) c.toJson()], 'twin': confirmDuplicate, 'over': confirmOver};
+    return const AddChildrenResult(needsSupervisor: true);
+  }
+
   @override
   Future<FamilyOwnership> ownership(String familyId) async {
     if (refuseOwnership || own == null) throw const AppError(AppErrorKind.forbidden);
@@ -147,6 +191,23 @@ class FakeOwnershipRepo implements FamilyOwnershipRepository {
   Future<void> suggestSupervisor(String familyId, String supervisorId) => _w('suggest:$supervisorId');
   @override
   Future<void> changeSalesOwner(String familyId, {required String staffId, required String reason}) => _w('owner:$staffId:$reason');
+}
+
+class FakeOccasionRepo implements FamilyOccasionRepository {
+  FakeOccasionRepo({this.refuse});
+  AppError? refuse;
+  final updates = <Map<String, Object?>>[];
+
+  @override
+  Future<OccasionDates> dates(String contactId) async {
+    if (refuse != null) throw refuse!;
+    return const OccasionDates(birth: '1990-05-06');
+  }
+
+  @override
+  Future<void> update(String contactId, {bool setBirth = false, String? birth, bool setJoined = false, String? joinedOn}) async {
+    updates.add({'setBirth': setBirth, 'birth': birth, 'setJoined': setJoined, 'joined': joinedOn});
+  }
 }
 
 class FakeLocationRepo implements LocationRepository {
@@ -221,6 +282,14 @@ class FakeFileRepo implements ParentFileRepository {
   }
 }
 
+Finder _inTabs(String label) => find.descendant(of: find.byKey(const ValueKey('pf-tabs')), matching: find.text(label));
+
+Future<void> _tapTab(WidgetTester tester, String label) async {
+  await tester.ensureVisible(_inTabs(label));
+  await tester.tap(_inTabs(label));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _open(WidgetTester tester, Widget w) async {
   tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
   tester.view.devicePixelRatio = 3;
@@ -232,7 +301,7 @@ Future<void> _open(WidgetTester tester, Widget w) async {
 }
 
 Widget _screen(AuthUser user, FakeFileRepo repo,
-        {Locale locale = const Locale('ar'), FakeMoneyRepo? money, FakeLedgerRepo? ledger, FakeOwnershipRepo? own, FakeLocationRepo? geo, List<Override> more = const []}) =>
+        {Locale locale = const Locale('ar'), FakeMoneyRepo? money, FakeLedgerRepo? ledger, FakeOwnershipRepo? own, FakeLocationRepo? geo, FakeOccasionRepo? occasion, List<Override> more = const []}) =>
     infoHarness(
       user: user,
       locale: locale,
@@ -242,6 +311,7 @@ Widget _screen(AuthUser user, FakeFileRepo repo,
         familyLedgerRepositoryProvider.overrideWithValue(ledger ?? FakeLedgerRepo(_ledger())),
         familyOwnershipRepositoryProvider.overrideWithValue(own ?? FakeOwnershipRepo()),
         locationRepositoryProvider.overrideWithValue(geo ?? FakeLocationRepo()),
+        familyOccasionRepositoryProvider.overrideWithValue(occasion ?? FakeOccasionRepo(refuse: const AppError(AppErrorKind.forbidden))),
         ...more,
       ],
       child: const ParentFileScreen(contactId: 'c1'),
@@ -278,11 +348,11 @@ void main() {
       expect(find.text('p@example.test'), findsOneWidget);
       expect(find.byKey(const ValueKey('pf-note')), findsOneWidget);
       expect(find.byKey(const ValueKey('pf-location')), findsOneWidget);
-      await tester.tap(find.text('المال'));
+      await _tapTab(tester, 'المال');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('pf-due-AED')), findsOneWidget);
       expect(find.byKey(const ValueKey('pf-instalment-i1')), findsOneWidget);
-      await tester.tap(find.text('الأبناء'));
+      await _tapTab(tester, 'الأبناء');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('pf-child-k1')), findsOneWidget);
     });
@@ -344,7 +414,7 @@ void main() {
     final ledger = FakeLedgerRepo(_ledger())..refuseRead = const AppError(AppErrorKind.forbidden, serverMessage: 'No money for you.');
     await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), ledger: ledger));
     expect(find.byKey(const ValueKey('pf-phone')), findsOneWidget);
-    await tester.tap(find.text('المال'));
+    await _tapTab(tester, 'المال');
     await tester.pumpAndSettle();
     expect(find.text('No money for you.'), findsOneWidget);
   });
@@ -355,6 +425,11 @@ void main() {
     await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), locale: const Locale('en')));
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('pf-name')), findsOneWidget);
+    for (final tab in ['Money', 'Children']) {
+      await _tapTab(tester, tab);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
   });
 
   testWidgets('chat info family tab: the parent row offers the family file', (tester) async {
@@ -381,7 +456,7 @@ void main() {
 
   group('the rest of the web page', () {
     Future<void> tabTo(WidgetTester tester, String label) async {
-      await tester.tap(find.text(label));
+      await _tapTab(tester, label);
       await tester.pumpAndSettle();
     }
 
@@ -672,6 +747,140 @@ void main() {
       final staff = tester.widget<ListTile>(find.byKey(const ValueKey('ci-member-t9')));
       expect(parent.onTap, isNotNull);
       expect(staff.onTap, isNull);
+    });
+  });
+
+  group('the rest of the web page, second batch', () {
+    final saved = <String>[];
+    final saver = exportSaverProvider.overrideWithValue((bytes, name, mime) async {
+      saved.add('$name|$mime|${bytes.length}');
+      return ExportOutcome.saved;
+    });
+    setUp(saved.clear);
+
+    Future<void> ensureTap(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('each child shows lessons used and left and the subscription state, from the server only', (tester) async {
+      final ledger = FakeLedgerRepo(_ledger())..standings['k1'] = const ChildStanding(state: 'locked', lessonsIncluded: 8, lessonsUsed: 8, lessonsLeft: 0);
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), ledger: ledger, locale: const Locale('en')));
+      await _tapTab(tester, 'Children');
+      expect(find.byKey(const ValueKey('pf-child-lessons-k1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pf-child-state-k1')), findsOneWidget);
+      expect(find.text('Locked subscription'), findsWidgets);
+    });
+
+    testWidgets('a child with no standing answer shows no lessons or state; the row is not a link to a student page', (tester) async {
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), locale: const Locale('en')));
+      await _tapTab(tester, 'Children');
+      expect(find.byKey(const ValueKey('pf-child-k1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pf-child-lessons-k1')), findsNothing);
+      expect(find.byKey(const ValueKey('pf-child-state-k1')), findsNothing);
+      expect(tester.widget<ListTile>(find.byKey(const ValueKey('pf-child-k1'))).onTap, isNull);
+    });
+
+    testWidgets('time zone hint: read only, shown for an estimate or a mismatch, nothing otherwise', (tester) async {
+      const est = ParentFile(
+        id: 'c1', name: 'Test Parent', familyId: 'f1', familyName: 'Test Family', canEdit: true,
+        contact: ParentContact(phone: '+10000000001', locationEn: 'Egypt', countryEn: 'Egypt', estimatedZone: 'Africa/Cairo'),
+      );
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(est), locale: const Locale('en')));
+      expect(find.byKey(const ValueKey('pf-timezone')), findsOneWidget);
+      expect(find.textContaining('Cairo'), findsOneWidget);
+      const mismatch = ParentFile(
+        id: 'c1', name: 'Test Parent', familyId: 'f1', familyName: 'Test Family', canEdit: true,
+        contact: ParentContact(phone: '+10000000001', countryEn: 'Egypt', appZone: 'Asia/Dubai', zoneMismatch: true),
+      );
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(mismatch), locale: const Locale('en')));
+      expect(find.textContaining('Dubai'), findsOneWidget);
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), locale: const Locale('en')));
+      expect(find.byKey(const ValueKey('pf-timezone')), findsNothing);
+    });
+
+    testWidgets('occasion dates: no button unless the server answers the read; only changed fields are sent', (tester) async {
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), locale: const Locale('en')));
+      expect(find.byKey(const ValueKey('pf-edit-dates')), findsNothing);
+      final occ = FakeOccasionRepo();
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), occasion: occ, locale: const Locale('en')));
+      expect(find.byKey(const ValueKey('pf-birth')), findsOneWidget);
+      await ensureTap(tester, 'pf-edit-dates');
+      expect(find.byKey(const ValueKey('pf-dates-save')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('pf-dates-save')));
+      await tester.pumpAndSettle();
+      expect(occ.updates.where((u) => u['setBirth'] == true || u['setJoined'] == true), isEmpty);
+    });
+
+    testWidgets('invoice download and receipt file use the chat export saver; the server refusal is shown', (tester) async {
+      final ledger = FakeLedgerRepo(_ledger());
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), ledger: ledger, locale: const Locale('en'), more: [saver]));
+      await _tapTab(tester, 'Money');
+      await ensureTap(tester, 'pf-invoice-download-v1');
+      expect(ledger.fileCalls, ['invoice:v1']);
+      expect(saved.single, startsWith('invoice-INV-1.pdf|application/pdf|3'));
+      await ensureTap(tester, 'pf-receipt-file-x1');
+      expect(ledger.fileCalls.last, 'file:https://files.example.test/x1');
+      expect(saved.last, 'receipt-x1.pdf|application/pdf|2');
+
+      ledger.invoiceError = const AppError(AppErrorKind.forbidden, serverMessage: 'Not your invoice.');
+      await ensureTap(tester, 'pf-invoice-download-v1');
+      expect(find.text('Not your invoice.'), findsOneWidget);
+      expect(saved.length, 2);
+    });
+
+    testWidgets('review receipts: only with canRecord and a pending receipt', (tester) async {
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), locale: const Locale('en')));
+      await _tapTab(tester, 'Money');
+      expect(find.byKey(const ValueKey('pf-review-receipts')), findsOneWidget);
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), ledger: FakeLedgerRepo(_ledger(canRecord: false)), locale: const Locale('en')));
+      await _tapTab(tester, 'Money');
+      expect(find.byKey(const ValueKey('pf-review-receipts')), findsNothing);
+    });
+
+    testWidgets('new instalments: the form opens from the Money tab and sends nothing while it is incomplete', (tester) async {
+      final ledger = FakeLedgerRepo(_ledger());
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), ledger: ledger, locale: const Locale('en')));
+      await _tapTab(tester, 'Money');
+      await ensureTap(tester, 'pf-add-instalments');
+      expect(find.byKey(const ValueKey('pf-new-confirm')), findsOneWidget);
+      await ensureTap(tester, 'pf-new-confirm');
+      expect(ledger.calls, isEmpty);
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), ledger: FakeLedgerRepo(_ledger(canRecord: false)), locale: const Locale('en')));
+      await _tapTab(tester, 'Money');
+      expect(find.byKey(const ValueKey('pf-add-instalments')), findsNothing);
+    });
+
+    testWidgets('add child: only when the intake is ready and the family says canAddChild', (tester) async {
+      const can = FamilyOwnership(familyId: 'f1', canAddChild: true);
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), own: FakeOwnershipRepo(own: can), locale: const Locale('en')));
+      await _tapTab(tester, 'Children');
+      expect(find.byKey(const ValueKey('pf-add-child')), findsOneWidget);
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), own: FakeOwnershipRepo(own: const FamilyOwnership(familyId: 'f1')), locale: const Locale('en')));
+      await _tapTab(tester, 'Children');
+      expect(find.byKey(const ValueKey('pf-add-child')), findsNothing);
+      final notReady = FakeOwnershipRepo(own: can)..options = const IntakeOptions(ready: false, manager: false, teachers: []);
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), own: notReady, locale: const Locale('en')));
+      await _tapTab(tester, 'Children');
+      expect(find.byKey(const ValueKey('pf-add-child')), findsNothing);
+    });
+
+    testWidgets('add child: an empty form is not sent', (tester) async {
+      final own = FakeOwnershipRepo(own: const FamilyOwnership(familyId: 'f1', canAddChild: true));
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), own: own, locale: const Locale('en')));
+      await _tapTab(tester, 'Children');
+      await ensureTap(tester, 'pf-add-child');
+      await ensureTap(tester, 'pf-ac-save');
+      expect(own.added, isNull);
+    });
+
+    testWidgets('overview panels draw for management and show the calm state when nothing needs attention', (tester) async {
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), locale: const Locale('en')));
+      expect(find.byKey(const ValueKey('pf-highlights')), findsOneWidget);
+      await _open(tester, _screen(_teacher, FakeFileRepo(_record), locale: const Locale('en')));
+      expect(find.byKey(const ValueKey('pf-highlights')), findsNothing);
+      expect(find.byKey(const ValueKey('pf-add-child')), findsNothing);
     });
   });
 }

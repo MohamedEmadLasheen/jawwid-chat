@@ -14,6 +14,13 @@ final familyOwnershipProvider = FutureProvider.autoDispose.family<FamilyOwnershi
   return ref.watch(familyOwnershipRepositoryProvider).ownership(familyId);
 });
 
+/// Pick a supervisor (`assign` or `suggest`) or a Sales owner (`owner`) with the searchable picker, as a sheet.
+/// Used by the section and by the family file's callout ("Assign a supervisor").
+Future<void> openOwnershipChoice(BuildContext context, WidgetRef ref, FamilyOwnership o, String mode) async {
+  final saved = await showInfoSheet<bool>(context, (_) => _ChooseSheet(ownership: o, mode: mode));
+  if (saved == true) ref.invalidate(familyOwnershipProvider(o.familyId));
+}
+
 /// The Ownership section (the Admin Web's `OwnershipSection`): every button is one of the server's `can` answers,
 /// each write is decided again by the server, and its refusal is shown as it worded it. Setting the sign-in
 /// login is the contact screen's (`onSetSignIn`).
@@ -23,10 +30,7 @@ class ParentFileOwnership extends ConsumerWidget {
   final String familyId;
   final VoidCallback onSetSignIn;
 
-  Future<void> _choose(BuildContext context, WidgetRef ref, {required String mode, required FamilyOwnership o}) async {
-    final saved = await showInfoSheet<bool>(context, (_) => _ChooseSheet(ownership: o, mode: mode));
-    if (saved == true) ref.invalidate(familyOwnershipProvider(familyId));
-  }
+  Future<void> _choose(BuildContext context, WidgetRef ref, {required String mode, required FamilyOwnership o}) => openOwnershipChoice(context, ref, o, mode);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

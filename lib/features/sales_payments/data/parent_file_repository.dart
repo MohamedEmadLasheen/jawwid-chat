@@ -16,7 +16,7 @@ import '../../../core/network/api_client.dart';
 /// NO AUTHORIZATION LIVES HERE: the server's refusal reaches the caller intact, and [ParentFile.canEdit] is its
 /// own answer.
 class ParentContact {
-  const ParentContact({this.phone, this.email, this.countryCode, this.subdivisionCode, this.locationAr, this.locationEn, this.subdivisionLabelAr, this.subdivisionLabelEn, this.oldRegion});
+  const ParentContact({this.phone, this.email, this.countryCode, this.subdivisionCode, this.locationAr, this.locationEn, this.subdivisionLabelAr, this.subdivisionLabelEn, this.oldRegion, this.countryAr, this.countryEn, this.appZone, this.estimatedZone, this.zoneMismatch = false});
 
   final String? phone;
   final String? email;
@@ -28,6 +28,13 @@ class ParentContact {
   /// What the second location field is called for this country (Governorate, Emirate, State...).
   final String? subdivisionLabelAr;
   final String? subdivisionLabelEn;
+  final String? countryAr;
+  final String? countryEn;
+
+  /// Read-only time zone facts: the app's clock, the clock the country implies, and whether they differ.
+  final String? appZone;
+  final String? estimatedZone;
+  final bool zoneMismatch;
 
   /// The free text from before PD-45: read-only.
   final String? oldRegion;
@@ -107,6 +114,11 @@ class ParentFile {
         subdivisionLabelAr: text(map(loc['label'])['ar']),
         subdivisionLabelEn: text(map(loc['label'])['en']),
         oldRegion: text(c['region']),
+        countryAr: text(country['ar']),
+        countryEn: text(country['en']),
+        appZone: text(map(d['timeZone'])['app']),
+        estimatedZone: text(map(d['timeZone'])['estimate']),
+        zoneMismatch: map(d['timeZone'])['mismatch'] == true,
       ),
       adminNote: text(d['adminNote']),
       children: [

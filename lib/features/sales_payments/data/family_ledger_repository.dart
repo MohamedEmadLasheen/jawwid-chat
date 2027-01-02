@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart' show Options, ResponseType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
@@ -103,7 +106,7 @@ class LedgerInvoice {
 }
 
 class LedgerReceipt {
-  const LedgerReceipt({required this.id, required this.label, required this.status, required this.amountMinor, required this.currency, required this.transferredOn});
+  const LedgerReceipt({required this.id, required this.label, required this.status, required this.amountMinor, required this.currency, required this.transferredOn, this.fileUrl, this.mimeType});
   final String id;
   final String label;
 
@@ -112,6 +115,10 @@ class LedgerReceipt {
   final int amountMinor;
   final String currency;
   final String transferredOn;
+
+  /// Signed for this viewer and short-lived: read the ledger again for a fresh one.
+  final String? fileUrl;
+  final String? mimeType;
 }
 
 class FamilyLedger {
@@ -242,13 +249,49 @@ class FamilyLedger {
               amountMinor: whole(r['amountMinor']),
               currency: r['currency'] as String,
               transferredOn: text(r['transferredOn']) ?? '',
+              fileUrl: text(r['fileUrl']),
+              mimeType: text(r['mimeType']),
             ),
       ],
     );
   }
 }
 
+/// One child's lessons and lock, read from the child's own subscription (`GET /learners/:id/subscription`).
+class ChildStanding {
+  const ChildStanding({required this.state, this.lessonsIncluded, this.lessonsUsed, this.lessonsLeft});
+
+  /// open, grace or locked.
+  final String state;
+  final int? lessonsIncluded;
+  final int? lessonsUsed;
+  final int? lessonsLeft;
+}
+
+/// One instalment of a new schedule, in minor units.
+class NewInstalmentRow {
+  const NewInstalmentRow({required this.amountMinor, required this.dueDate});
+  final int amountMinor;
+  final String dueDate;
+}
+
 abstract interface class FamilyLedgerRepository {
+  /// `GET /learners/:id/subscription`: where the server does not answer for this viewer it throws and nothing is drawn.
+  Future<ChildStanding?> standing(String learnerId);
+
+  /// `POST /families/:id/instalments`, equal: [count] instalments of [amountMinor] every [everyMonths] from [firstDueDate].
+  Future<FamilyLedger> createEqual(String familyId,
+      {required String label, required int amountMinor, required String currency, required String firstDueDate, required int count, required int everyMonths, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths});
+
+  /// `POST /families/:id/instalments`, custom: 1 to 24 rows.
+  Future<FamilyLedger> createCustom(String familyId, {required String label, required String currency, required List<NewInstalmentRow> rows, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths});
+
+  /// `GET /invoices/:id/link` then the signed file's bytes (the web opens the same link).
+  Future<Uint8List> invoiceBytes(String invoiceId);
+
+  /// The signed file of a receipt, read with the link the billing answer carried.
+  Future<Uint8List> fileBytes(String signedUrl);
+
   /// `GET /families/:id/billing`.
   Future<FamilyLedger> ledger(String familyId);
 
@@ -278,6 +321,19 @@ class NoFamilyLedgerRepository implements FamilyLedgerRepository {
   const NoFamilyLedgerRepository();
 
   static Never _none() => throw UnsupportedError('no payments server in this build');
+
+  @override
+  Future<ChildStanding?> standing(String learnerId) async => _none();
+  @override
+  Future<FamilyLedger> createEqual(String familyId,
+          {required String label, required int amountMinor, required String currency, required String firstDueDate, required int count, required int everyMonths, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths}) async =>
+      _none();
+  @override
+  Future<FamilyLedger> createCustom(String familyId, {required String label, required String currency, required List<NewInstalmentRow> rows, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths}) async => _none();
+  @override
+  Future<Uint8List> invoiceBytes(String invoiceId) async => _none();
+  @override
+  Future<Uint8List> fileBytes(String signedUrl) async => _none();
 
   @override
   Future<FamilyLedger> ledger(String familyId) async => _none();
@@ -368,4 +424,55 @@ class HttpFamilyLedgerRepository implements FamilyLedgerRepository {
       link: link is String && link.isNotEmpty ? link : null,
     );
   }
+
+  @override
+  Future<ChildStanding?> standing(String learnerId) async {
+    final d = _body((await _client.get<Object?>('/learners/${_e(learnerId)}/subscription')).data);
+    final st = d['standing'];
+    if (st is! Map) return null;
+    int? n(Object? v) => v is num ? v.toInt() : null;
+    return ChildStanding(state: st['state'] is String ? st['state'] as String : 'open', lessonsIncluded: n(st['lessonsIncluded']), lessonsUsed: n(st['lessonsUsed']), lessonsLeft: n(st['lessonsLeft']));
+  }
+
+  Map<String, Object?> _lessons(String? learnerId, int? lessonsIncluded, int? lessonPlanMonths) => {
+        'learnerId': learnerId,
+        if (learnerId != null && lessonsIncluded != null) ...{'lessonsIncluded': lessonsIncluded, 'planMonths': ?lessonPlanMonths},
+      };
+
+  @override
+  Future<FamilyLedger> createEqual(String familyId,
+          {required String label, required int amountMinor, required String currency, required String firstDueDate, required int count, required int everyMonths, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths}) async =>
+      _ledger((await _client.post<Object?>('/families/${_e(familyId)}/instalments', data: {
+        'label': label.trim(),
+        'amountMinor': amountMinor,
+        'currency': currency,
+        'firstDueDate': firstDueDate,
+        'count': count,
+        'everyMonths': everyMonths,
+        ..._lessons(learnerId, lessonsIncluded, lessonPlanMonths),
+      })).data, familyId);
+
+  @override
+  Future<FamilyLedger> createCustom(String familyId, {required String label, required String currency, required List<NewInstalmentRow> rows, String? learnerId, int? lessonsIncluded, int? lessonPlanMonths}) async =>
+      _ledger((await _client.post<Object?>('/families/${_e(familyId)}/instalments', data: {
+        'label': label.trim(),
+        'currency': currency,
+        'items': [for (final r in rows) {'amountMinor': r.amountMinor, 'dueDate': r.dueDate}],
+        ..._lessons(learnerId, lessonsIncluded, lessonPlanMonths),
+      })).data, familyId);
+
+  Future<Uint8List> _bytes(String url) async {
+    final r = await _client.get<List<int>>(url, options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(minutes: 2)));
+    return Uint8List.fromList(r.data ?? const []);
+  }
+
+  @override
+  Future<Uint8List> invoiceBytes(String invoiceId) async {
+    final link = _body((await _client.get<Object?>('/invoices/${_e(invoiceId)}/link')).data)['url'];
+    if (link is! String || link.isEmpty) throw StateError('the server gave no invoice link');
+    return _bytes(link);
+  }
+
+  @override
+  Future<Uint8List> fileBytes(String signedUrl) => _bytes(signedUrl);
 }

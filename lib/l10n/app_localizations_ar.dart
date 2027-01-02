@@ -8390,4 +8390,330 @@ class L10nAr extends L10n {
 
   @override
   String get pfSignInLogin => 'بريد تسجيل الدخول';
+
+  @override
+  String get pfAddInstalments => 'إضافة أقساط';
+
+  @override
+  String get pfEqualMode => 'أقساط متساوية';
+
+  @override
+  String get pfCustomMode => 'جدول مخصص';
+
+  @override
+  String get pfLabel => 'الوصف';
+
+  @override
+  String get pfAmountEach => 'مبلغ كل قسط';
+
+  @override
+  String get pfFirstDue => 'تاريخ أول استحقاق';
+
+  @override
+  String get pfCountN => 'عدد الأقساط';
+
+  @override
+  String get pfEveryMonths => 'كل (أشهر)';
+
+  @override
+  String pfRowAmount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'المبلغ $n',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pfRowDue(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'تاريخ الاستحقاق $n',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pfAddRow => 'إضافة صف';
+
+  @override
+  String get pfRemoveRow => 'حذف الصف';
+
+  @override
+  String pfScheduleTotal(String amount) {
+    return 'الإجمالي: $amount';
+  }
+
+  @override
+  String get pfWholeFamily => 'الأسرة كلها';
+
+  @override
+  String get pfChild => 'الطفل';
+
+  @override
+  String get pfLessonsIncluded => 'عدد الحصص في الباقة';
+
+  @override
+  String get pfLessonsPlan => 'مدة الباقة';
+
+  @override
+  String get pfRequired => 'مطلوب.';
+
+  @override
+  String get pfCreate => 'إنشاء';
+
+  @override
+  String get pfInvalidLessons => 'عدد صحيح من 1 إلى 1000.';
+
+  @override
+  String get pfDownload => 'تنزيل';
+
+  @override
+  String get pfOpenFile => 'فتح الملف';
+
+  @override
+  String get pfReviewReceipts => 'مراجعة في المدفوعات';
+
+  @override
+  String get pfAttention => 'يحتاج متابعة الآن';
+
+  @override
+  String get pfCalm => 'لا شيء ينتظر هذه الأسرة.';
+
+  @override
+  String get pfComingUp => 'القادم';
+
+  @override
+  String get pfAllInstalments => 'كل الأقساط';
+
+  @override
+  String get pfOpenRequest => 'طلب مفتوح';
+
+  @override
+  String pfLateDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'متأخر $n يوم',
+      many: 'متأخر $n يومًا',
+      few: 'متأخر $n أيام',
+      two: 'متأخر يومين',
+      one: 'متأخر يومًا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pfSendLink => 'إرسال رابط دفع';
+
+  @override
+  String pfCalloutLateOne(String amount) {
+    return 'متأخر على الأسرة $amount في قسط واحد.';
+  }
+
+  @override
+  String pfCalloutLate(String amount, int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'متأخر على الأسرة $amount في $n قسط.',
+      many: 'متأخر على الأسرة $amount في $n قسطًا.',
+      few: 'متأخر على الأسرة $amount في $n أقساط.',
+      two: 'متأخر على الأسرة $amount في قسطين.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pfCalloutOldest(String label, String late) {
+    return 'أقدمها $label، $late.';
+  }
+
+  @override
+  String get pfCalloutLocked => 'الاشتراك مقفل: تتوقف الحصص حتى تسدد الأسرة.';
+
+  @override
+  String get pfCalloutGrace => 'الاشتراك في فترة السماح.';
+
+  @override
+  String get pfCalloutGraceBody =>
+      'تتوقف الحصص عند انتهائها ما لم تسدد الأسرة.';
+
+  @override
+  String get pfCalloutReceipt => 'إيصال رفعته الأسرة ينتظر المراجعة.';
+
+  @override
+  String pfCalloutReceipts(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n إيصال رفعته الأسرة ينتظر المراجعة.',
+      many: '$n إيصالًا رفعته الأسرة ينتظر المراجعة.',
+      few: '$n إيصالات رفعتها الأسرة تنتظر المراجعة.',
+      two: 'إيصالان رفعتهما الأسرة ينتظران المراجعة.',
+      one: 'إيصال رفعته الأسرة ينتظر المراجعة.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pfCalloutNoSupervisor => 'لا يتابع هذه الأسرة مشرف عمليات بعد.';
+
+  @override
+  String get pfAssignSupervisor => 'إسناد مشرف';
+
+  @override
+  String get pfHlOutstanding => 'متبقٍ';
+
+  @override
+  String get pfHlNothingDue => 'لا شيء مستحق';
+
+  @override
+  String get pfHlNextInstalment => 'القسط القادم';
+
+  @override
+  String get pfHlNone => 'لا شيء مجدول';
+
+  @override
+  String get pfHlLastContact => 'آخر تواصل';
+
+  @override
+  String get pfHlNoChat => 'لا محادثة بعد';
+
+  @override
+  String get pfHlOpenRequests => 'طلبات مفتوحة';
+
+  @override
+  String get pfHlSignedIn => 'بريد مسجّل';
+
+  @override
+  String get pfHlNoSignIn => 'لم يُعدّ بعد';
+
+  @override
+  String pfOverdueOf(String amount) {
+    return 'متأخر $amount';
+  }
+
+  @override
+  String pfLessonsUsed(String lessons, String used) {
+    return '$used من $lessons';
+  }
+
+  @override
+  String pfLessonsLeft(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'المتبقي $n',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pfStateOpen => 'نشط';
+
+  @override
+  String get pfStateGrace => 'فترة سماح';
+
+  @override
+  String get pfStateLocked => 'اشتراك مقفل';
+
+  @override
+  String get pfEditDates => 'تاريخا الميلاد والانضمام';
+
+  @override
+  String get pfBirthDate => 'تاريخ الميلاد';
+
+  @override
+  String get pfJoinedOn => 'تاريخ الانضمام';
+
+  @override
+  String get pfPickDate => 'اختر تاريخًا';
+
+  @override
+  String get pfClearDate => 'مسح';
+
+  @override
+  String get pfTimeZone => 'المنطقة الزمنية';
+
+  @override
+  String pfZoneEstimate(String city) {
+    return '≈ توقيت $city (حسب الموقع)';
+  }
+
+  @override
+  String pfZoneHint(String city, String country) {
+    return 'الموقع: $country · ساعة التطبيق: $city';
+  }
+
+  @override
+  String get pfAddChild => 'إضافة طفل';
+
+  @override
+  String get pfChildName => 'اسم الطفل';
+
+  @override
+  String get pfTeacher => 'المعلم';
+
+  @override
+  String get pfNoTeacher => 'بدون معلم بعد';
+
+  @override
+  String get pfAge => 'العمر';
+
+  @override
+  String get pfOrigin => 'عربي أو أعجمي';
+
+  @override
+  String get pfOriginArab => 'عربي';
+
+  @override
+  String get pfOriginNonArab => 'أعجمي';
+
+  @override
+  String get pfCourse => 'المقرر';
+
+  @override
+  String get pfSchedule => 'المواعيد الأسبوعية';
+
+  @override
+  String get pfAddTime => 'إضافة موعد';
+
+  @override
+  String get pfWeekday => 'اليوم';
+
+  @override
+  String get pfTimeOfDay => 'الوقت';
+
+  @override
+  String get pfDuration => 'مدة الحصة (بالدقائق)';
+
+  @override
+  String get pfCarried => 'الباقة المرحّلة';
+
+  @override
+  String get pfCarriedTotal => 'إجمالي الحصص';
+
+  @override
+  String get pfCarriedDone => 'الحصص المنجزة';
+
+  @override
+  String get pfConfirmTwin => 'هذا طفل آخر بنفس الاسم';
+
+  @override
+  String get pfConfirmOver => 'أؤكد أن المنجز أكثر من الباقة';
+
+  @override
+  String get pfAddedDone => 'تمت الإضافة.';
+
+  @override
+  String get pfNeedsSupervisorHint => 'لا يزال يلزم اختيار مشرف لهذه الأسرة.';
+
+  @override
+  String get pfTimesNotSet => 'تعذّر ضبط بعض المواعيد';
+
+  @override
+  String get pfValid => 'أدخل تاريخًا صحيحًا.';
 }
