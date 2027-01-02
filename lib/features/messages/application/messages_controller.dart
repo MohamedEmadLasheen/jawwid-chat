@@ -395,7 +395,16 @@ class MessagesController extends Notifier<MessagesState> {
   static Duration olderRetryPause = const Duration(seconds: 2);
 
   /// Compose and enqueue. Returns the client id so a caller can track this message.
-  String send(String body, {ReplyPreview? replyTo, List<MessageMention> mentions = const []}) {
+  ///
+  /// [internal] sends an internal note (staff only, never reaches the family); [asSupervisor] shows the message under the
+  /// responsible supervisor's name (PD-61, only where the server offered `speakAs`). A note is always under the own name.
+  String send(
+    String body, {
+    ReplyPreview? replyTo,
+    List<MessageMention> mentions = const [],
+    bool internal = false,
+    bool asSupervisor = false,
+  }) {
     final clientMessageId = _uuid.v4();
     // PD-22: the echo's time reads in the account's zone, like the server copy that replaces it.
     final now = AppClock.now();
@@ -414,6 +423,7 @@ class MessagesController extends Notifier<MessagesState> {
       isMine: true,
       replyTo: replyTo,
       mentions: mentions,
+      isInternal: internal,
     );
 
     _enqueue(
@@ -425,6 +435,8 @@ class MessagesController extends Notifier<MessagesState> {
         body: body,
         replyToMessageId: replyTo?.messageId,
         mentions: mentions,
+        isInternal: internal,
+        speakAsSupervisor: asSupervisor && !internal,
       ),
       now: now,
     );

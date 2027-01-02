@@ -19,6 +19,8 @@ abstract interface class ScheduledMessageRepository {
     List<UploadedAttachment> attachments = const [],
     List<Map<String, Object?>> mentions = const [],
     String? replyToMessageId,
+    bool internal = false,
+    bool speakAsSupervisor = false,
   });
 
   Future<List<ScheduledMessage>> list(String conversationId);
@@ -45,6 +47,8 @@ class NoScheduledMessageRepository implements ScheduledMessageRepository {
     List<UploadedAttachment> attachments = const [],
     List<Map<String, Object?>> mentions = const [],
     String? replyToMessageId,
+    bool internal = false,
+    bool speakAsSupervisor = false,
   }) => throw UnimplementedError('scheduled messages are not available in this build');
   @override
   Future<List<ScheduledMessage>> list(String conversationId) async => const [];
@@ -97,6 +101,8 @@ class HttpScheduledMessageRepository implements ScheduledMessageRepository {
     List<UploadedAttachment> attachments = const [],
     List<Map<String, Object?>> mentions = const [],
     String? replyToMessageId,
+    bool internal = false,
+    bool speakAsSupervisor = false,
   }) async {
     final response = await _client.post<Map<String, Object?>>(
       '/scheduled-messages',
@@ -107,6 +113,8 @@ class HttpScheduledMessageRepository implements ScheduledMessageRepository {
         if (body.isNotEmpty) 'body': body,
         'respectQuietHours': respectQuietHours,
         'replyToMessageId': ?replyToMessageId,
+        if (internal) 'visibility': 'internal',
+        if (speakAsSupervisor && !internal) 'speakAs': 'supervisor',
         if (mentions.isNotEmpty) 'mentions': mentions,
         if (attachments.isNotEmpty)
           'attachments': [

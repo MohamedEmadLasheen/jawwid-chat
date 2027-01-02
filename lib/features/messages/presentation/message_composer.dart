@@ -19,6 +19,7 @@ import '../application/messages_controller.dart' show ContentRefusal;
 import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
 import '../data/mention_repository.dart';
+import '../data/quick_reply_repository.dart';
 import '../domain/mentions.dart';
 import 'emoji/emoji_data.dart';
 import 'emoji/emoji_picker.dart';
@@ -81,7 +82,35 @@ class MessageComposer extends StatefulWidget {
     this.showEmoji = kIsWeb,
     this.emojiLoader,
     this.emojiStore,
+    this.canWriteNote = false,
+    this.speakAsName,
+    this.onSendStaff,
+    this.onScheduleStaff,
+    this.quickReplySource,
+    this.onOpenQuickReplies,
   });
+
+  /// Staff only: offer the internal-note switch (a note never reaches the family). The server decides whether the
+  /// note is accepted; this only offers it. Null/false for parents and teachers: nothing changes for them.
+  final bool canWriteNote;
+
+  /// PD-61: the responsible supervisor's name, ONLY when the server sent `speakAs` for this chat. Offers "Me /
+  /// Supervisor X" per message (never sticky, never on a note). Null = no choice.
+  final String? speakAsName;
+
+  /// Used instead of [onSendWithMentions]/[onSend] when set: the text, its mentions, and the two staff choices.
+  final void Function(String body, List<MessageMention> mentions, {required bool internal, required bool asSupervisor})?
+      onSendStaff;
+
+  /// Like [onScheduleSend] but carrying the staff choices (a scheduled note stays a note).
+  final Future<bool> Function(String body, List<MessageMention> mentions, {required bool internal, required bool asSupervisor})?
+      onScheduleStaff;
+
+  /// Quick replies for the "/" suggestions (staff only). Null offers none.
+  final Future<QuickReplies> Function()? quickReplySource;
+
+  /// The quick replies button: opens the sheet; [insert] puts the chosen text in the message box.
+  final void Function(ValueChanged<String> insert)? onOpenQuickReplies;
 
   /// Edit mode: the own message being changed. Its text fills the field, a banner says so, and send SAVES it
   /// through [onSaveEdit] instead of posting a new message.
@@ -193,7 +222,24 @@ class _MessageComposerState extends State<MessageComposer> {
   MentionCandidates? _options;
   int _request = 0;
 
-  bool get _canSend => _controller.text.trim().isNotEmpty || (widget.draftMedia != null && widget.editing == null);
+  /// Note mode: what is written stays inside the team. Its own look, its own words; never sticky past the chat.
+  bool _note = false;
+
+  /// PD-61: per message, never sticky: every message starts under the sender's own name.
+  bool _asSupervisor = false;
+
+  // Quick replies: typed "/" then a shortcut at the start of an empty box suggests the matching ones.
+  QuickReplies? _quick;
+  bool _quickLoading = false;
+  static final _slash = RegExp(r'^/([^\s/]*)$');
+
+  String? get _slashQuery {
+    if (widget.quickReplySource == null || widget.editing != null) return null;
+    return _slash.firstMatch(_controller.text)?.group(1);
+  }
+
+  bool get _canSend =>
+      _controller.text.trim().isNotEmpty || (widget.draftMedia != null && widget.editing == null && !_note);
 
   /// The person has typed here: a draft arriving later no longer applies.
   bool _edited = false;
@@ -335,7 +381,8 @@ class _MessageComposerState extends State<MessageComposer> {
     if (_controller.text != _reported) {
       _reported = _controller.text;
       if (_reported.isNotEmpty) _edited = true;
-      widget.onDraftChanged?.call(_reported);
+      // A note announces nothing: "typing…" reaches the family.
+      if (!_note) widget.onDraftChanged?.call(_reported);
       // An edit is not this chat's draft: the saved draft stays what it was.
       if (widget.editing == null) {
         widget.onDraft?.call(Draft(
@@ -345,6 +392,7 @@ class _MessageComposerState extends State<MessageComposer> {
         ));
       }
     }
+    _loadQuickReplies();
     final source = widget.mentionCandidates;
     if (source == null) return;
     final caret = _controller.selection.baseOffset;
@@ -364,6 +412,48 @@ class _MessageComposerState extends State<MessageComposer> {
       if (!mounted || ticket != _request) return;
       setState(() => _options = const MentionCandidates());
     });
+  }
+
+  Future<void> _loadQuickReplies() async {
+    final source = widget.quickReplySource;
+    if (source == null || _slashQuery == null || _quickLoading) return;
+    // Read once per "/" start: a reply edited meanwhile shows the next time.
+    if (_quick != null && _controller.text.length > 1) return;
+    _quickLoading = true;
+    try {
+      final found = await source();
+      if (mounted) setState(() => _quick = found);
+    } catch (_) {
+      if (mounted) setState(() => _quick = const QuickReplies());
+    } finally {
+      _quickLoading = false;
+    }
+  }
+
+  /// A suggested quick reply replaces the "/shortcut" that was typed; the sheet's one goes where the caret is.
+  void _useQuickReply(String body) {
+    _controller.value = TextEditingValue(text: body, selection: TextSelection.collapsed(offset: body.length));
+    _focus.requestFocus();
+  }
+
+  void _insertQuickReply(String body) {
+    final value = _controller.value;
+    final sel = value.selection;
+    final at = insertAtCaret(value.text, sel.start, sel.end, body);
+    if (at.text.length > widget.maxCharacters) return;
+    _controller.value = TextEditingValue(text: at.text, selection: TextSelection.collapsed(offset: at.caret));
+    _focus.requestFocus();
+  }
+
+  void _setNote(bool note) {
+    if (note == _note) return;
+    setState(() {
+      _note = note;
+      // A note is always under the own name.
+      if (note) _asSupervisor = false;
+    });
+    // Entering a note ends any "typing…" already announced; leaving it says what is in the box.
+    widget.onDraftChanged?.call(note ? '' : _controller.text);
   }
 
   void _pick(String label, PickedMention picked) {
@@ -398,7 +488,7 @@ class _MessageComposerState extends State<MessageComposer> {
     final body = _controller.text.trim();
     // PD-95: a draft with a photo or recording is sent as it is, words or none.
     final media = widget.draftMedia;
-    if (media != null && widget.editing == null && widget.onSendDraftMedia != null) {
+    if (media != null && !_note && widget.editing == null && widget.onSendDraftMedia != null) {
       widget.onSendDraftMedia!(body);
       _picked.clear();
       _controller.clear();
@@ -418,12 +508,17 @@ class _MessageComposerState extends State<MessageComposer> {
       return;
     }
 
+    final staff = widget.onSendStaff;
     final withMentions = widget.onSendWithMentions;
-    if (withMentions != null) {
+    if (staff != null) {
+      staff(body, spansFor(body, _picked), internal: _note, asSupervisor: _asSupervisor && !_note);
+    } else if (withMentions != null) {
       withMentions(body, spansFor(body, _picked));
     } else {
       widget.onSend(body);
     }
+    // Per message, never sticky.
+    _asSupervisor = false;
     _picked.clear();
     _controller.clear();
     // Keep focus so a parent can send several messages without re-tapping the field.
@@ -432,11 +527,16 @@ class _MessageComposerState extends State<MessageComposer> {
 
   /// PD-81: hold Send to send later. The text stays in the field unless it was scheduled.
   Future<void> _scheduleSend() async {
+    final staff = widget.onScheduleStaff;
     final schedule = widget.onScheduleSend;
     final body = _controller.text.trim();
-    if (schedule == null || body.isEmpty) return;
-    final done = await schedule(body, spansFor(body, _picked));
+    if ((schedule == null && staff == null) || body.isEmpty) return;
+    final mentions = spansFor(body, _picked);
+    final done = staff != null
+        ? await staff(body, mentions, internal: _note, asSupervisor: _asSupervisor && !_note)
+        : await schedule!(body, mentions);
     if (!done || !mounted) return;
+    _asSupervisor = false;
     _picked.clear();
     _controller.clear();
     _focus.requestFocus();
@@ -472,9 +572,18 @@ class _MessageComposerState extends State<MessageComposer> {
               failure: failure,
               onDismiss: widget.onDismissVoiceFailure ?? () {},
             ),
-          if (_query != null && _options != null)
+          if (_slashQuery != null)
+            _QuickReplyList(
+              replies: _quick?.matching(_slashQuery!),
+              empty: (_quick?.all.isEmpty ?? true),
+              onPick: (r) => _useQuickReply(r.body),
+            )
+          else if (_query != null && _options != null)
             _MentionList(
-              options: _options!,
+              // An internal note is staff only: only staff can read it, so only staff are offered, never a role.
+              options: _note
+                  ? MentionCandidates(people: [for (final p in _options!.people) if (p.actorKind == 'staff') p])
+                  : _options!,
               onPick: _pick,
             ),
           if (widget.editing != null)
@@ -521,21 +630,40 @@ class _MessageComposerState extends State<MessageComposer> {
                 _focus.requestFocus();
               },
             ),
+          if (widget.canWriteNote || widget.speakAsName != null)
+            _WritingModes(
+              canWriteNote: widget.canWriteNote && widget.editing == null,
+              speakAsName: widget.editing == null ? widget.speakAsName : null,
+              note: _note,
+              asSupervisor: _asSupervisor,
+              onNote: _setNote,
+              onAsSupervisor: (v) => setState(() => _asSupervisor = v),
+            ),
           Container(
+            key: const ValueKey('composer-surface'),
             padding: const EdgeInsets.symmetric(
               horizontal: Spacing.spacing3,
               vertical: Spacing.spacing3,
             ),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              // A note looks clearly different: the family is never told by colour alone (the flag above says it too).
+              color: _note && widget.editing == null
+                  ? theme.colorScheme.tertiaryContainer
+                  : theme.colorScheme.surface,
               border: Border(
-                top: BorderSide(color: theme.colorScheme.outlineVariant),
+                top: BorderSide(
+                  color: _note && widget.editing == null
+                      ? theme.colorScheme.tertiary
+                      : theme.colorScheme.outlineVariant,
+                  width: _note && widget.editing == null ? 2 : 1,
+                ),
               ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (widget.onAttach != null && !(widget.voice?.isHolding ?? false))
+                // A note holds words only: a photo or recording here would go to the family.
+                if (widget.onAttach != null && !_note && !(widget.voice?.isHolding ?? false))
                   IconButton(
                     onPressed: widget.onAttach,
                     // A plus, not a paperclip. §7 asks for `[ + ]` and it is the
@@ -545,12 +673,19 @@ class _MessageComposerState extends State<MessageComposer> {
                     icon: const Icon(Icons.add),
                     tooltip: l10n.composerAttach,
                   ),
-                if (widget.onSticker != null && !(widget.voice?.isHolding ?? false))
+                if (widget.onSticker != null && !_note && !(widget.voice?.isHolding ?? false))
                   IconButton(
                     key: const ValueKey('composer-sticker'),
                     onPressed: widget.onSticker,
                     icon: const StickerIcon(),
                     tooltip: l10n.composerSticker,
+                  ),
+                if (widget.onOpenQuickReplies != null && widget.editing == null && !(widget.voice?.isHolding ?? false))
+                  IconButton(
+                    key: const ValueKey('composer-quick-replies'),
+                    onPressed: () => widget.onOpenQuickReplies!(_insertQuickReply),
+                    icon: const Icon(Icons.quickreply_outlined),
+                    tooltip: l10n.quickRepliesTitle,
                   ),
                 if (widget.showEmoji && !(widget.voice?.isHolding ?? false))
                   IconButton(
@@ -575,7 +710,7 @@ class _MessageComposerState extends State<MessageComposer> {
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
                     decoration: InputDecoration(
-                      hintText: l10n.composerHint,
+                      hintText: _note && widget.editing == null ? l10n.composerNoteHint : l10n.composerHint,
                       // The counter is noise until the user is near the cap.
                       counterText: _controller.text.length >
                               widget.maxCharacters - 200
@@ -595,7 +730,7 @@ class _MessageComposerState extends State<MessageComposer> {
                 // Voice note when there is nothing to send, send button once there is —
                 // familiar, and it keeps the row to one trailing control.
                 if (_canSend)
-                  widget.onScheduleSend == null
+                  (widget.onScheduleSend == null && widget.onScheduleStaff == null)
                       ? IconButton.filled(
                           onPressed: _send,
                           icon: const Icon(Icons.send),
@@ -616,7 +751,7 @@ class _MessageComposerState extends State<MessageComposer> {
                             ),
                           ),
                         )
-                else if (widget.onStartRecording != null)
+                else if (widget.onStartRecording != null && !_note)
                   HoldToRecordButton(
                     key: const ValueKey('composer-mic'),
                     voice: widget.voice ?? const VoiceComposerState(),
@@ -1201,6 +1336,143 @@ class _MentionList extends StatelessWidget {
                   ],
                 ),
         ),
+      ),
+    );
+  }
+}
+
+/// Staff only: the note switch ("Message" / "Internal note") and, where the server offered `speakAs`, whose name the
+/// message goes under. A note says in words that the family never sees it, so colour alone does not carry it.
+class _WritingModes extends StatelessWidget {
+  const _WritingModes({
+    required this.canWriteNote,
+    required this.speakAsName,
+    required this.note,
+    required this.asSupervisor,
+    required this.onNote,
+    required this.onAsSupervisor,
+  });
+
+  final bool canWriteNote;
+  final String? speakAsName;
+  final bool note;
+  final bool asSupervisor;
+  final ValueChanged<bool> onNote;
+  final ValueChanged<bool> onAsSupervisor;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final speak = speakAsName;
+    if (!canWriteNote && speak == null) return const SizedBox.shrink();
+    return Material(
+      color: note ? theme.colorScheme.tertiaryContainer : theme.colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing3, vertical: Spacing.spacing1),
+        child: Wrap(
+          spacing: Spacing.spacing2,
+          runSpacing: Spacing.spacing1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (canWriteNote)
+              SegmentedButton<bool>(
+                key: const ValueKey('composer-note-switch'),
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: [
+                  ButtonSegment(value: false, label: Text(l10n.composerModeMessage)),
+                  ButtonSegment(
+                    value: true,
+                    icon: const Icon(Icons.lock_outline, size: 16),
+                    label: Text(l10n.composerModeNote),
+                  ),
+                ],
+                selected: {note},
+                onSelectionChanged: (s) => onNote(s.first),
+              ),
+            if (note)
+              Row(
+                key: const ValueKey('composer-note-flag'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock_outline, size: 14, color: theme.colorScheme.onTertiaryContainer),
+                  const SizedBox(width: Spacing.spacing1),
+                  Flexible(
+                    child: Text(
+                      l10n.composerNoteStaffOnly,
+                      style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onTertiaryContainer),
+                    ),
+                  ),
+                ],
+              ),
+            if (speak != null && !note)
+              Semantics(
+                label: l10n.composerSpeakAsLabel,
+                container: true,
+                child: SegmentedButton<bool>(
+                  key: const ValueKey('composer-speak-as'),
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: [
+                    ButtonSegment(value: false, label: Text(l10n.composerSpeakAsSelf)),
+                    ButtonSegment(value: true, label: Text(l10n.composerSpeakAsSupervisor(speak))),
+                  ],
+                  selected: {asSupervisor},
+                  onSelectionChanged: (s) => onAsSupervisor(s.first),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Quick replies matching the "/..." typed in an empty box (staff only). Tap puts the reply's text in the box.
+class _QuickReplyList extends StatelessWidget {
+  const _QuickReplyList({required this.replies, required this.empty, required this.onPick});
+
+  /// Null while they load.
+  final List<QuickReply>? replies;
+
+  /// Neither library holds any reply at all.
+  final bool empty;
+  final ValueChanged<QuickReply> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final rows = replies;
+    return Material(
+      key: const ValueKey('composer-quick-list'),
+      color: theme.colorScheme.surface,
+      child: Container(
+        constraints: const BoxConstraints(maxHeight: 220),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant))),
+        child: rows == null
+            ? const Padding(padding: EdgeInsets.all(Spacing.spacing4), child: Text('…'))
+            : rows.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(Spacing.spacing4),
+                    child: Text(empty ? l10n.quickNone : l10n.quickNoMatch, style: theme.textTheme.bodySmall),
+                  )
+                : ListView(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    children: [
+                      for (final r in rows)
+                        ListTile(
+                          key: ValueKey('composer-quick-${r.id}'),
+                          dense: true,
+                          title: Text('/${r.shortcut}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(r.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          trailing: Text(r.isTeam ? l10n.quickTeam : l10n.quickMine, style: theme.textTheme.labelSmall),
+                          onTap: () => onPick(r),
+                        ),
+                    ],
+                  ),
       ),
     );
   }

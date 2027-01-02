@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,10 +52,12 @@ import '../application/chat_activity.dart';
 import '../application/drafts_controller.dart';
 import '../application/marks_providers.dart';
 import '../application/messages_controller.dart';
+import '../application/staff_writing_tools.dart';
 import '../application/voice_composer_controller.dart';
 import '../data/draft_store.dart';
 import '../data/message_draft_repository.dart';
 import '../data/message_search_repository.dart';
+import '../data/quick_reply_repository.dart';
 import '../data/scheduled_message_repository.dart';
 import '../domain/typing_sender.dart';
 import 'attachment_preview.dart';
@@ -73,6 +75,7 @@ import 'message_info_sheet.dart';
 import 'package_closed_panel.dart';
 import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
+import 'quick_replies_sheet.dart';
 import 'schedule_send_sheet.dart';
 import 'scheduled_messages_sheet.dart';
 import 'search_filter_bar.dart';
@@ -611,7 +614,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   /// Hold Send on a typed message: ask for the time, then have the server keep it.
-  Future<bool> _scheduleText(String body, List<MessageMention> mentions) async {
+  Future<bool> _scheduleText(String body, List<MessageMention> mentions, {bool internal = false, bool asSupervisor = false}) async {
     final choice = await showScheduleSendSheet(context, preview: body);
     if (choice == null || !mounted) return false;
     final l10n = L10n.of(context);
@@ -623,6 +626,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             body: body,
             mentions: [for (final m in mentions) m.toWire()],
             replyToMessageId: _replyingTo?.messageId,
+            internal: internal,
+            speakAsSupervisor: asSupervisor,
           );
       if (!mounted) return true;
       setState(() => _replyingTo = null);
@@ -1758,6 +1763,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 : null,
             // PD-81: hold Send -> "Send later" (staff and teachers).
             onScheduleSend: _canSendLater ? _scheduleText : null,
+            // Staff writing tools (PD-61, notes, quick replies): only where the build offers them to this account.
+            canWriteNote: ref.watch(staffWritingToolsProvider),
+            speakAsName: ref.watch(staffWritingToolsProvider) ? widget.conversation?.speakAs?.supervisorName : null,
+            showEmoji: kIsWeb || ref.watch(staffWritingToolsProvider),
+            onSendStaff: ref.watch(staffWritingToolsProvider)
+                ? (body, mentions, {required internal, required asSupervisor}) {
+                    controller.send(body, replyTo: _replyingTo, mentions: mentions, internal: internal, asSupervisor: asSupervisor);
+                    setState(() => _replyingTo = null);
+                    if (_isAwayFromBottom) _jumpToNewest();
+                  }
+                : null,
+            onScheduleStaff: ref.watch(staffWritingToolsProvider) && _canSendLater ? _scheduleText : null,
+            quickReplySource: ref.watch(staffWritingToolsProvider) && ref.read(quickReplyRepositoryProvider).isAvailable
+                ? () => ref.read(quickReplyRepositoryProvider).load()
+                : null,
+            onOpenQuickReplies: ref.watch(staffWritingToolsProvider) && ref.read(quickReplyRepositoryProvider).isAvailable
+                ? (insert) => unawaited(showQuickRepliesSheet(context, onInsert: insert))
+                : null,
             onSendWithMentions: (body, mentions) {
               controller.send(body, replyTo: _replyingTo, mentions: mentions);
               setState(() => _replyingTo = null);
