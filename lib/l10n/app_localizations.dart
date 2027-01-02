@@ -15611,7 +15611,7 @@ abstract class L10n {
   ///
   /// In en, this message translates to:
   /// **'{used} of {included}, {left} left'**
-  String smPackageCounter(int used, int included, int left);
+  String smPackageCounter(String used, String included, String left);
 
   /// No description provided for @smExtrasLeft.
   ///
@@ -15731,7 +15731,7 @@ abstract class L10n {
   ///
   /// In en, this message translates to:
   /// **'{at} of {of}'**
-  String smWalkPosition(int at, int of);
+  String smWalkPosition(String at, String of);
 
   /// No description provided for @smWalkPrev.
   ///

@@ -4956,7 +4956,7 @@
   "smSubjectTeacher": "Teacher",
   "smSubjectPackage": "Package",
   "smPackageCounter": "{used} of {included}, {left} left",
-  "@smPackageCounter": {"placeholders": {"used": {"type": "int"}, "included": {"type": "int"}, "left": {"type": "int"}}},
+  "@smPackageCounter": {"placeholders": {"used": {"type": "String"}, "included": {"type": "String"}, "left": {"type": "String"}}},
   "smExtrasLeft": "{count, plural, =1{1 exceptional lesson left} other{{count} exceptional lessons left}}",
   "@smExtrasLeft": {"placeholders": {"count": {"type": "int"}}},
   "smAddPackage": "Add package",
@@ -4979,7 +4979,7 @@
   "smNoPackage": "No package entered",
   "smOverConfirm": "Confirm completed lessons above the total",
   "smWalkPosition": "{at} of {of}",
-  "@smWalkPosition": {"placeholders": {"at": {"type": "int"}, "of": {"type": "int"}}},
+  "@smWalkPosition": {"placeholders": {"at": {"type": "String"}, "of": {"type": "String"}}},
   "smWalkPrev": "Previous student",
   "smWalkNext": "Next student"
 }

@@ -9118,7 +9118,7 @@ class L10nEn extends L10n {
   String get smSubjectPackage => 'Package';
 
   @override
-  String smPackageCounter(int used, int included, int left) {
+  String smPackageCounter(String used, String included, String left) {
     return '$used of $included, $left left';
   }
 
@@ -9192,7 +9192,7 @@ class L10nEn extends L10n {
   String get smOverConfirm => 'Confirm completed lessons above the total';
 
   @override
-  String smWalkPosition(int at, int of) {
+  String smWalkPosition(String at, String of) {
     return '$at of $of';
   }
 

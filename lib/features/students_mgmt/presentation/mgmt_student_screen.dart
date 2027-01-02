@@ -464,7 +464,7 @@ class _Walk extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing3),
       child: Row(key: const ValueKey('sm-walk'), mainAxisAlignment: MainAxisAlignment.end, children: [
         IconButton(key: const ValueKey('sm-walk-prev'), tooltip: l10n.smWalkPrev, icon: const Icon(Icons.arrow_back), onPressed: at > 0 ? () => go(at - 1) : null),
-        Text(l10n.smWalkPosition(at + 1, rows.length)),
+        Text(l10n.smWalkPosition('${at + 1}', '${rows.length}')),
         IconButton(key: const ValueKey('sm-walk-next'), tooltip: l10n.smWalkNext, icon: const Icon(Icons.arrow_forward), onPressed: at < rows.length - 1 ? () => go(at + 1) : null),
       ]),
     );
@@ -554,7 +554,7 @@ class _SubscriptionTab extends ConsumerWidget {
                   ]),
                   ContentText('${l10n.smSubjectTeacher}: ${x.teacherName}'),
                   ContentText('${l10n.smSupervisorFilter}: ${x.supervisorName ?? l10n.smNoSupervisor}'),
-                  if (x.included != null) Text('${l10n.smSubjectPackage}: ${l10n.smPackageCounter(x.used ?? 0, x.included!, x.left ?? 0)}'),
+                  if (x.included != null) Text('${l10n.smSubjectPackage}: ${l10n.smPackageCounter('${x.used ?? 0}', '${x.included!}', '${x.left ?? 0}')}'),
                   Text(x.times.isEmpty ? (x.isPrimary ? '—' : l10n.smNoSchedule) : x.times.map((t) => '${weekdayName(context, t.weekday)} ${t.time}').join(' · ')),
                   if (x.extrasLeft > 0) Text(l10n.smExtrasLeft(x.extrasLeft)),
                   // The web offers these on a non-primary subject only, on the same server flags as the subscription.

@@ -9306,7 +9306,7 @@ class L10nAr extends L10n {
   String get smSubjectPackage => 'الباقة';
 
   @override
-  String smPackageCounter(int used, int included, int left) {
+  String smPackageCounter(String used, String included, String left) {
     return '$used من $included، المتبقي $left';
   }
 
@@ -9383,7 +9383,7 @@ class L10nAr extends L10n {
   String get smOverConfirm => 'تأكيد أن الحصص المكتملة أكثر من الإجمالي';
 
   @override
-  String smWalkPosition(int at, int of) {
+  String smWalkPosition(String at, String of) {
     return '$at من $of';
   }
 
