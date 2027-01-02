@@ -340,6 +340,7 @@ class _MessageComposerState extends State<MessageComposer> {
   /// now or at the first tap in the field.
   void _restore(Draft? draft) {
     if (draft == null || draft.text.isEmpty) return;
+    _takeNoteFrom(draft);
     final text = draft.text;
     _picked
       ..clear()
@@ -357,7 +358,11 @@ class _MessageComposerState extends State<MessageComposer> {
   /// [MessageComposer.onDraft] (the draft already is this).
   void _adopt(Draft draft) {
     final text = draft.text;
-    if (_controller.text == text) return;
+    if (_controller.text == text) {
+      if (_controller.text.isNotEmpty) _takeNoteFrom(draft); // runs in didUpdateWidget: the build follows
+      return;
+    }
+    _takeNoteFrom(draft);
     _picked
       ..clear()
       ..addAll(draft.mentions);
@@ -378,6 +383,23 @@ class _MessageComposerState extends State<MessageComposer> {
     super.dispose();
   }
 
+  void _reportDraft() {
+    widget.onDraft?.call(Draft(
+      _controller.text,
+      mentions: [for (final p in _picked) if (_controller.text.contains(p.label)) p],
+      replyToMessageId: widget.replyingTo?.messageId,
+      internal: _note,
+    ));
+  }
+
+  /// A draft that was a note comes back as one (only where the build offers notes).
+  void _takeNoteFrom(Draft draft) {
+    final note = draft.internal && widget.canWriteNote;
+    if (note == _note) return;
+    _note = note;
+    widget.onNoteChanged?.call(note);
+  }
+
   void _onChanged() {
     setState(() {
       if (_refusedText != null && _controller.text != _refusedText) _refusedText = null;
@@ -389,13 +411,7 @@ class _MessageComposerState extends State<MessageComposer> {
       // A note announces nothing: "typing…" reaches the family.
       if (!_note) widget.onDraftChanged?.call(_reported);
       // An edit is not this chat's draft: the saved draft stays what it was.
-      if (widget.editing == null) {
-        widget.onDraft?.call(Draft(
-          _reported,
-          mentions: [for (final p in _picked) if (_reported.contains(p.label)) p],
-          replyToMessageId: widget.replyingTo?.messageId,
-        ));
-      }
+      if (widget.editing == null) _reportDraft();
     }
     _loadQuickReplies();
     final source = widget.mentionCandidates;
@@ -458,6 +474,8 @@ class _MessageComposerState extends State<MessageComposer> {
       if (note) _asSupervisor = false;
     });
     widget.onNoteChanged?.call(note);
+    // The draft is a note (or not) too: saved to the server as such, so it comes back as it was.
+    if (widget.editing == null && _controller.text.trim().isNotEmpty) _reportDraft();
     // Entering a note ends any "typing…" already announced; leaving it says what is in the box.
     widget.onDraftChanged?.call(note ? '' : _controller.text);
   }

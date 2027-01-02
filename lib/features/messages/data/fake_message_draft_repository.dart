@@ -72,7 +72,7 @@ class FakeMessageDraftRepository implements MessageDraftRepository {
 
   void remove(String id) => _rows.remove(id);
 
-  ServerDraft _copy(ServerDraft d, {int? rev, String? text, List<DraftAttachmentInfo>? attachments, String? replyTo}) => ServerDraft(
+  ServerDraft _copy(ServerDraft d, {int? rev, String? text, List<DraftAttachmentInfo>? attachments, String? replyTo, String? visibility}) => ServerDraft(
         id: d.id,
         conversationId: d.conversationId,
         ownerId: d.ownerId,
@@ -82,7 +82,7 @@ class FakeMessageDraftRepository implements MessageDraftRepository {
         text: text ?? d.text,
         attachments: attachments ?? d.attachments,
         replyToMessageId: replyTo ?? d.replyToMessageId,
-        visibility: d.visibility,
+        visibility: visibility ?? d.visibility,
         mentions: d.mentions,
         updatedAt: d.updatedAt,
       );
@@ -128,6 +128,7 @@ class FakeMessageDraftRepository implements MessageDraftRepository {
         text: r.text,
         attachments: _attachments(r, const []),
         replyToMessageId: r.replyToMessageId,
+        visibility: r.internal ? 'internal' : 'customer',
         updatedAt: DateTime.utc(2026, 1, 1),
       );
       _rows[draft.id] = draft;
@@ -146,7 +147,9 @@ class FakeMessageDraftRepository implements MessageDraftRepository {
         rev: existing.rev + 1,
         text: text,
         attachments: stale && r.attachments.isEmpty ? existing.attachments : _attachments(r, existing.attachments),
-        replyTo: r.replyToMessageId);
+        replyTo: r.replyToMessageId,
+        // As the server: a stale copy keeps the row's visibility, a fresh one takes what it sent.
+        visibility: stale ? existing.visibility : (r.internal ? 'internal' : 'customer'));
     _rows[existing.id] = next;
     return DraftSaveResult(next, merged: stale && text != r.text);
   }

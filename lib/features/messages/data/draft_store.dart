@@ -116,6 +116,7 @@ class Draft {
     this.serverRev = 0,
     this.draftId,
     this.dirty = false,
+    this.internal = false,
   });
 
   final String text;
@@ -130,6 +131,10 @@ class Draft {
   /// Changed on this device and not yet saved to the server.
   final bool dirty;
 
+  /// An internal note (staff only): the draft is saved to the server as one and comes back as one, never as a message
+  /// to the family.
+  final bool internal;
+
   bool get isBlank => text.trim().isEmpty && media == null;
 
   Draft copyWith({
@@ -143,6 +148,7 @@ class Draft {
     String? draftId,
     bool clearDraftId = false,
     bool? dirty,
+    bool? internal,
   }) =>
       Draft(
         text ?? this.text,
@@ -152,6 +158,7 @@ class Draft {
         serverRev: serverRev ?? this.serverRev,
         draftId: clearDraftId ? null : (draftId ?? this.draftId),
         dirty: dirty ?? this.dirty,
+        internal: internal ?? this.internal,
       );
 
   Map<String, Object?> toJson() => {
@@ -166,6 +173,7 @@ class Draft {
         if (serverRev > 0) 'rev': serverRev,
         if (draftId != null) 'draftId': draftId,
         if (dirty) 'dirty': true,
+        if (internal) 'internal': true,
       };
 
   /// Null for anything that is not a draft: a damaged entry is dropped, never shown.
@@ -192,6 +200,7 @@ class Draft {
       serverRev: (json['rev'] as num?)?.toInt() ?? 0,
       draftId: json['draftId'] as String?,
       dirty: json['dirty'] == true,
+      internal: json['internal'] == true,
     );
   }
 
@@ -201,10 +210,11 @@ class Draft {
       other.text == text &&
       other.replyToMessageId == replyToMessageId &&
       other.media == media &&
+      other.internal == internal &&
       const ListEquality<String>().equals(_keys(other.mentions), _keys(mentions));
 
   @override
-  int get hashCode => Object.hash(text, replyToMessageId, media, Object.hashAll(_keys(mentions)));
+  int get hashCode => Object.hash(text, replyToMessageId, media, internal, Object.hashAll(_keys(mentions)));
 
   static List<String> _keys(List<PickedMention> ms) => [for (final m in ms) '${m.label}|${m.actorId}|${m.role}'];
 }

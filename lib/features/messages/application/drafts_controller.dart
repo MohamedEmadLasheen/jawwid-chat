@@ -156,6 +156,7 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
         mentions: draft.mentions,
         replyToMessageId: reply,
         clearReply: reply == null,
+        internal: draft.internal,
       );
     });
   }
@@ -331,6 +332,7 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
       replyToMessageId: d.replyToMessageId,
       mentions: spansFor(d.text, d.mentions),
       baseRev: d.serverRev,
+      internal: d.internal,
     );
     final result = await _repo.saveOwn(conversationId, request);
     if (!ref.mounted) return;
@@ -411,7 +413,7 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
     final next = {...current, conversationId: adopted};
     state = AsyncData(next);
     _persist(next);
-    if (adopted.text != sent.text) ref.read(draftAdoptionProvider.notifier).announce(conversationId, adopted);
+    if (adopted.text != sent.text || adopted.internal != sent.internal) ref.read(draftAdoptionProvider.notifier).announce(conversationId, adopted);
   }
 
   /// The server's attachment for [local], so its id and link replace the path on this device.
@@ -441,6 +443,7 @@ class DraftsController extends AsyncNotifier<Map<String, Draft>> with SessionSco
       media: fromServer == null ? null : DraftMedia.fromServer(fromServer),
       serverRev: s.rev,
       draftId: s.id,
+      internal: s.visibility == 'internal',
     );
   }
 
