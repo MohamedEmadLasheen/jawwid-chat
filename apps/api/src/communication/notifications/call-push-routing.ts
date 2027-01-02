@@ -158,6 +158,9 @@ export function isReplyable(data: Record<string, string>): boolean {
   return data.replyable === '1' && REPLY_EVENT_TYPES.includes(data.eventType ?? '') && !!data.conversationId;
 }
 
+/** The academy line of a management account's call card, with its marks. */
+export const CARD_BRAND_MANAGEMENT = 'جَوِّد';
+
 export function buildPushData(input: {
   eventType: string;
   notificationId: string;
@@ -190,6 +193,11 @@ export function buildPushData(input: {
    */
   callerDisplayName?: string | null;
   callerRole?: string | null;
+  /**
+   * PD-104: the recipient is a management account, so the card's academy line reads «جَوِّد» instead of «أكاديمية جود».
+   * A brand word, not personal data. Only for a call.
+   */
+  cardBrand?: boolean;
 }): Record<string, string> {
   const isCall = isCallNotification(input.eventType);
   const callId = isCall ? callIdFromDedupeKey(input.dedupeKey) : null;
@@ -204,6 +212,7 @@ export function buildPushData(input: {
     ...(isCall && input.officialAcademy ? { officialAcademy: '1' } : {}),
     ...(isCall && input.verified ? { verified: '1' } : {}),
     ...(isCall && (input.locale === 'ar' || input.locale === 'en') ? { locale: input.locale } : {}),
+    ...(isCall && input.cardBrand ? { cardBrand: CARD_BRAND_MANAGEMENT } : {}),
     ...(name ? { callerDisplayName: name } : {}),
     ...(role ? { callerRole: role } : {}),
     ...(isCall ? {} : pushAction(input.action)),

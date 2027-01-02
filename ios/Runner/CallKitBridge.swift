@@ -71,8 +71,12 @@ enum CallCardText {
     return (preferredLanguages.first ?? "").lowercased().hasPrefix("ar") ? "ar" : "en"
   }
 
-  static func academyName(languageCode: String) -> String {
-    languageCode == "ar" ? academyNameArabic : academyNameEnglish
+  /// PD-104: a management account's push carries `cardBrand` («جَوِّد»), which replaces the academy's name on the card. Absent
+  /// for everyone else, so the parent and teacher cards are exactly as before.
+  static func academyName(languageCode: String, brand: String? = nil) -> String {
+    let brand = (brand ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    if !brand.isEmpty { return String(brand.prefix(20)) }
+    return languageCode == "ar" ? academyNameArabic : academyNameEnglish
   }
 
   private static func clean(_ value: String?) -> String {
@@ -80,10 +84,10 @@ enum CallCardText {
   }
 
   /// The big line, which is also the handle's value. The blue-check mark follows the server's `officialAcademy` flag only.
-  static func callerLine(name: String?, role: String?, officialAcademy: Bool, verified: Bool = false, languageCode: String) -> String {
+  static func callerLine(name: String?, role: String?, officialAcademy: Bool, verified: Bool = false, languageCode: String, brand: String? = nil) -> String {
     let name = clean(name)
     let role = clean(role)
-    var line = academyName(languageCode: languageCode)
+    var line = academyName(languageCode: languageCode, brand: brand)
     if !name.isEmpty { line = role.isEmpty ? name : name + separator + role }
     return (officialAcademy || verified) ? line + " \u{2713}" : line
   }
@@ -201,11 +205,12 @@ final class CallKitBridge: NSObject {
     callerDisplayName: String? = nil,
     callerRole: String? = nil,
     locale: String? = nil,
+    cardBrand: String? = nil,
     completion: @escaping () -> Void
   ) {
     let language = CallCardText.languageCode(payloadLocale: locale)
-    let line = CallCardText.callerLine(name: callerDisplayName, role: callerRole, officialAcademy: officialAcademy, verified: verified, languageCode: language)
-    applyAcademyName(languageCode: language)
+    let line = CallCardText.callerLine(name: callerDisplayName, role: callerRole, officialAcademy: officialAcademy, verified: verified, languageCode: language, brand: cardBrand)
+    applyAcademyName(languageCode: language, brand: cardBrand)
     CallDiag.log("callkit.report", "callId=\(callId ?? "-") conv=\(conversationId ?? "-") academy=\(officialAcademy) lang=\(language) named=\(!(callerDisplayName ?? "").isEmpty)") // CALLDIAG
     guard let callId, !callId.isEmpty else {
       reportAndEndUnidentified(completion: completion)
@@ -267,8 +272,8 @@ final class CallKitBridge: NSObject {
   }
 
   /// The provider's top line, in the push's language. Only a changed name replaces the configuration.
-  private func applyAcademyName(languageCode: String) {
-    let name = CallCardText.academyName(languageCode: languageCode)
+  private func applyAcademyName(languageCode: String, brand: String? = nil) {
+    let name = CallCardText.academyName(languageCode: languageCode, brand: brand)
     guard configuration.localizedName != name else { return }
     configuration = CallKitBridge.makeConfiguration(academyName: name)
     provider.configuration = configuration
