@@ -83,6 +83,7 @@ class MessageComposer extends StatefulWidget {
     this.emojiLoader,
     this.emojiStore,
     this.canWriteNote = false,
+    this.onNoteChanged,
     this.speakAsName,
     this.onSendStaff,
     this.onScheduleStaff,
@@ -93,6 +94,10 @@ class MessageComposer extends StatefulWidget {
   /// Staff only: offer the internal-note switch (a note never reaches the family). The server decides whether the
   /// note is accepted; this only offers it. Null/false for parents and teachers: nothing changes for them.
   final bool canWriteNote;
+
+  /// Told whenever note mode turns on or off, so what the screen sends without going through the text field (a file,
+  /// a sticker, a voice note) goes out as internal too while a note is being written. Never sticky past the chat.
+  final ValueChanged<bool>? onNoteChanged;
 
   /// PD-61: the responsible supervisor's name, ONLY when the server sent `speakAs` for this chat. Offers "Me /
   /// Supervisor X" per message (never sticky, never on a note). Null = no choice.
@@ -335,6 +340,7 @@ class _MessageComposerState extends State<MessageComposer> {
   /// now or at the first tap in the field.
   void _restore(Draft? draft) {
     if (draft == null || draft.text.isEmpty) return;
+    _takeNoteFrom(draft);
     final text = draft.text;
     _picked
       ..clear()
@@ -352,7 +358,11 @@ class _MessageComposerState extends State<MessageComposer> {
   /// [MessageComposer.onDraft] (the draft already is this).
   void _adopt(Draft draft) {
     final text = draft.text;
-    if (_controller.text == text) return;
+    if (_controller.text == text) {
+      if (_controller.text.isNotEmpty) _takeNoteFrom(draft); // runs in didUpdateWidget: the build follows
+      return;
+    }
+    _takeNoteFrom(draft);
     _picked
       ..clear()
       ..addAll(draft.mentions);
@@ -373,6 +383,23 @@ class _MessageComposerState extends State<MessageComposer> {
     super.dispose();
   }
 
+  void _reportDraft() {
+    widget.onDraft?.call(Draft(
+      _controller.text,
+      mentions: [for (final p in _picked) if (_controller.text.contains(p.label)) p],
+      replyToMessageId: widget.replyingTo?.messageId,
+      internal: _note,
+    ));
+  }
+
+  /// A draft that was a note comes back as one (only where the build offers notes).
+  void _takeNoteFrom(Draft draft) {
+    final note = draft.internal && widget.canWriteNote;
+    if (note == _note) return;
+    _note = note;
+    widget.onNoteChanged?.call(note);
+  }
+
   void _onChanged() {
     setState(() {
       if (_refusedText != null && _controller.text != _refusedText) _refusedText = null;
@@ -384,13 +411,7 @@ class _MessageComposerState extends State<MessageComposer> {
       // A note announces nothing: "typing…" reaches the family.
       if (!_note) widget.onDraftChanged?.call(_reported);
       // An edit is not this chat's draft: the saved draft stays what it was.
-      if (widget.editing == null) {
-        widget.onDraft?.call(Draft(
-          _reported,
-          mentions: [for (final p in _picked) if (_reported.contains(p.label)) p],
-          replyToMessageId: widget.replyingTo?.messageId,
-        ));
-      }
+      if (widget.editing == null) _reportDraft();
     }
     _loadQuickReplies();
     final source = widget.mentionCandidates;
@@ -452,6 +473,9 @@ class _MessageComposerState extends State<MessageComposer> {
       // A note is always under the own name.
       if (note) _asSupervisor = false;
     });
+    widget.onNoteChanged?.call(note);
+    // The draft is a note (or not) too: saved to the server as such, so it comes back as it was.
+    if (widget.editing == null && _controller.text.trim().isNotEmpty) _reportDraft();
     // Entering a note ends any "typing…" already announced; leaving it says what is in the box.
     widget.onDraftChanged?.call(note ? '' : _controller.text);
   }
@@ -662,8 +686,9 @@ class _MessageComposerState extends State<MessageComposer> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                // A note holds words only: a photo or recording here would go to the family.
-                if (widget.onAttach != null && !_note && !(widget.voice?.isHolding ?? false))
+                // A note takes files, stickers and voice too, as on the web: the screen sends them as internal
+                // (it is told by [MessageComposer.onNoteChanged]), so they never reach the family.
+                if (widget.onAttach != null && !(widget.voice?.isHolding ?? false))
                   IconButton(
                     onPressed: widget.onAttach,
                     // A plus, not a paperclip. §7 asks for `[ + ]` and it is the
@@ -673,7 +698,7 @@ class _MessageComposerState extends State<MessageComposer> {
                     icon: const Icon(Icons.add),
                     tooltip: l10n.composerAttach,
                   ),
-                if (widget.onSticker != null && !_note && !(widget.voice?.isHolding ?? false))
+                if (widget.onSticker != null && !(widget.voice?.isHolding ?? false))
                   IconButton(
                     key: const ValueKey('composer-sticker'),
                     onPressed: widget.onSticker,
@@ -751,7 +776,7 @@ class _MessageComposerState extends State<MessageComposer> {
                             ),
                           ),
                         )
-                else if (widget.onStartRecording != null && !_note)
+                else if (widget.onStartRecording != null)
                   HoldToRecordButton(
                     key: const ValueKey('composer-mic'),
                     voice: widget.voice ?? const VoiceComposerState(),

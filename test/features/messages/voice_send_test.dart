@@ -38,6 +38,7 @@ class _VoiceRepository implements MessageRepository {
   Future<UploadedAttachment> uploadVoiceNote({
     required String conversationId,
     required PendingVoiceNote note,
+    bool internal = false,
   }) async {
     uploads.add(note);
     if (uploadFailures > 0) {
@@ -96,6 +97,7 @@ class _VoiceRepository implements MessageRepository {
     required PendingAttachment attachment,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   }) async {
     attachmentUploads.add(attachment);
     return UploadedAttachment(

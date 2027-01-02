@@ -179,6 +179,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   ReplyPreview? _replyingTo;
 
+  /// The composer is in note mode (staff only): a file, a sticker or a recording sent now is an internal note, and
+  /// nothing of it is kept as a server draft, which is a message to the family. Set by the composer; never sticky.
+  bool _noteMode = false;
+
   /// PD-95: the reply last written into / read from the draft, so a change is reported once and a restored one is not echoed.
   String? _replyInDraft;
   late final DraftsController _drafts;
@@ -407,16 +411,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     // chat opened; a fetch still in flight or failed simply offers none.
     // PD-15: one "Lesson report" entry per lesson (its absence is inside it), and
     // only THE relevant lesson of each child here (lessonMenu).
-    final lessons = lessonMenu(ref.read(lessonTicketsProvider(widget.conversationId)).value ?? const []);
+    // An internal note holds files only (as on the web): no lesson forms, which go to the family.
+    final internal = _noteMode;
+    final lessons = internal
+        ? const LessonMenu()
+        : lessonMenu(ref.read(lessonTicketsProvider(widget.conversationId)).value ?? const []);
     // Refetch behind the menu: the next "+" reflects anything another device closed.
-    ref.invalidate(lessonTicketsProvider(widget.conversationId));
-    final supervision = widget.isTeacherSupervision
+    if (!internal) ref.invalidate(lessonTicketsProvider(widget.conversationId));
+    final supervision = widget.isTeacherSupervision && !internal
         ? ref.read(supervisionTicketsProvider(widget.conversationId)).value ?? SupervisionTickets.none
         : SupervisionTickets.none;
-    final trials = widget.isTrialGroup
+    final trials = widget.isTrialGroup && !internal
         ? ref.read(trialTicketsProvider(widget.conversationId)).value ?? const <TrialTicket>[]
         : const <TrialTicket>[];
-    if (widget.isTrialGroup) ref.invalidate(trialTicketsProvider(widget.conversationId));
+    if (widget.isTrialGroup && !internal) ref.invalidate(trialTicketsProvider(widget.conversationId));
     final choice = await showComposerMenu(
       context,
       tickets: lessons.tickets,
@@ -424,7 +432,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       moreLessons: lessons.more,
       supervisionTickets: supervision.kinds,
       trialTickets: trials,
-      offerReportEntry: ref.read(currentRoleProvider) == UserRole.teacher && widget.kind == ConversationKind.studentGroup,
+      offerReportEntry: !internal && ref.read(currentRoleProvider) == UserRole.teacher && widget.kind == ConversationKind.studentGroup,
     );
     if (choice == null || !mounted) return;
     final AttachmentSource source;
@@ -477,7 +485,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       context,
       attachment: picked,
       canSendLater: _canSendLater,
-      canSaveAsDraft: ref.read(messageDraftRepositoryProvider).isAvailable,
+      // A server draft is a message to the family (it carries no visibility), so a note's file is never kept as one.
+      canSaveAsDraft: ref.read(messageDraftRepositoryProvider).isAvailable && !internal,
     );
     if (draft == null || !mounted) return;
 
@@ -487,7 +496,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
 
     if (draft.sendLater) {
-      await _scheduleAttachment(draft);
+      await _scheduleAttachment(draft, internal: internal);
       return;
     }
 
@@ -496,6 +505,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           draft.attachment,
           body: draft.caption,
           replyTo: _replyingTo,
+          internal: internal,
         );
 
     setState(() => _replyingTo = null);
@@ -570,16 +580,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// order as any message); "make a sticker" opens create-your-own and sends what it makes.
   Future<void> _openStickers() async {
     final controller = ref.read(messagesControllerProvider(widget.conversationId).notifier);
+    final internal = _noteMode;
     final result = await showStickerPicker(context);
     if (!mounted || result == null) return;
 
     switch (result) {
       case StickerChosen(:final sticker):
-        controller.sendSticker(sticker, replyTo: _replyingTo);
+        controller.sendSticker(sticker, replyTo: _replyingTo, internal: internal);
       case StickerCreateRequested():
         final made = await showStickerCreate(context, conversationId: widget.conversationId);
         if (!mounted || made == null) return;
-        controller.sendCreatedSticker(made.webp, words: made.words, sound: made.sound, clip: made.clip, replyTo: _replyingTo);
+        controller.sendCreatedSticker(made.webp, words: made.words, sound: made.sound, clip: made.clip, replyTo: _replyingTo, internal: internal);
     }
     setState(() => _replyingTo = null);
     if (_isAwayFromBottom) _jumpToNewest();
@@ -669,7 +680,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   /// Hold Send on an attachment: upload it now, have the server keep the message for its time.
-  Future<void> _scheduleAttachment(AttachmentDraft draft) async {
+  Future<void> _scheduleAttachment(AttachmentDraft draft, {bool internal = false}) async {
     final choice = await showScheduleSendSheet(context, preview: draft.caption);
     if (choice == null || !mounted) return;
     final l10n = L10n.of(context);
@@ -677,6 +688,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       final uploaded = await ref.read(messageRepositoryProvider).uploadAttachment(
             conversationId: widget.conversationId,
             attachment: draft.attachment,
+            internal: internal,
           );
       await ref.read(scheduledMessageRepositoryProvider).create(
             conversationId: widget.conversationId,
@@ -685,6 +697,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             body: draft.caption,
             attachments: [uploaded],
             replyToMessageId: _replyingTo?.messageId,
+            internal: internal,
           );
       if (!mounted) return;
       setState(() => _replyingTo = null);
@@ -1562,7 +1575,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     ref.listen(voiceComposerProvider(widget.conversationId), (previous, next) {
       final was = previous?.draft;
       final now = next.draft;
-      if (now != null && now != was) {
+      // A note's recording is never kept as a server draft (a draft is a message to the family): it is sent as a note.
+      if (now != null && now != was && !_noteMode) {
         _drafts.setMedia(
           widget.conversationId,
           DraftMedia(
@@ -1809,6 +1823,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             onScheduleSend: _canSendLater ? _scheduleText : null,
             // Staff writing tools (PD-61, notes, quick replies): only where the build offers them to this account.
             canWriteNote: ref.watch(staffWritingToolsProvider),
+            onNoteChanged: (note) => _noteMode = note,
             speakAsName: ref.watch(staffWritingToolsProvider) ? widget.conversation?.speakAs?.supervisorName : null,
             showEmoji: kIsWeb || ref.watch(staffWritingToolsProvider),
             onSendStaff: ref.watch(staffWritingToolsProvider)
@@ -1862,11 +1877,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             onStopRecording: voiceController.stop,
             onLockRecording: voiceController.lock,
             // Hold-release: stop and send in one go; too short sets a failure notice instead.
-            onRecordingActivity: (r) => unawaited(ref.read(typingRepositoryProvider).setRecording(widget.conversationId, r).catchError((Object _) {})),
+            onRecordingActivity: (r) => _noteMode ? null : unawaited(ref.read(typingRepositoryProvider).setRecording(widget.conversationId, r).catchError((Object _) {})),
             onReleaseRecording: () async {
+              final internal = _noteMode;
               final draft = await voiceController.releaseToSend();
               if (draft == null || !mounted) return;
-              controller.sendVoice(draft, replyTo: _replyingTo);
+              controller.sendVoice(draft, replyTo: _replyingTo, internal: internal);
               setState(() => _replyingTo = null);
               if (_isAwayFromBottom) _jumpToNewest();
             },
@@ -1876,9 +1892,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               // stopAndTake() ends a locked recording first and then clears the
               // draft as it hands it over, so a second press cannot enqueue the
               // same recording twice.
+              final internal = _noteMode;
               final draft = await voiceController.stopAndTake();
               if (draft == null || !mounted) return;
-              controller.sendVoice(draft, replyTo: _replyingTo);
+              controller.sendVoice(draft, replyTo: _replyingTo, internal: internal);
               setState(() => _replyingTo = null);
               if (_isAwayFromBottom) _jumpToNewest();
             },

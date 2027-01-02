@@ -145,6 +145,7 @@ class DraftSaveRequest {
     this.replyToMessageId,
     this.mentions = const [],
     this.baseRev = 0,
+    this.internal = false,
   });
 
   final String text;
@@ -155,12 +156,17 @@ class DraftSaveRequest {
   final List<MessageMention> mentions;
   final int baseRev;
 
+  /// An internal note: sent as `visibility: internal`. An ordinary draft sends nothing (the server's default is the
+  /// family message, and it resets a draft that was a note).
+  final bool internal;
+
   Map<String, Object?> toWire() => {
         'text': text,
         'attachments': attachments,
         'replyToMessageId': replyToMessageId,
         if (mentions.isNotEmpty) 'mentions': [for (final m in mentions) m.toWire()],
         if (baseRev > 0) 'baseRev': baseRev,
+        if (internal) 'visibility': 'internal',
       };
 }
 

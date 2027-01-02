@@ -9,6 +9,7 @@ import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/features/messages/application/drafts_controller.dart' show pendingMessageStoreProvider;
 import 'package:jawwid_chat/features/messages/application/messages_controller.dart';
 import 'package:jawwid_chat/features/messages/data/pending_message_store.dart';
+import 'package:jawwid_chat/features/stickers/domain/sticker.dart';
 import 'package:jawwid_chat/shared/models/message.dart';
 
 /// A repository that records what it was asked to send and can be told to fail.
@@ -26,6 +27,9 @@ class _RecordingMessageRepository implements MessageRepository {
   /// Every voice note this repository was asked to upload, so a test can prove
   /// a retry did not push the same bytes twice.
   final uploads = <PendingVoiceNote>[];
+
+  /// The `internal` flag of every upload (voice or file), in order: a note's file is authorized as an internal send.
+  final uploadInternals = <bool>[];
   AppError? uploadFailure;
   int uploadFailuresRemaining = 0;
 
@@ -82,6 +86,7 @@ class _RecordingMessageRepository implements MessageRepository {
       createdAt: DateTime.utc(2026, 9, 5, 12, _sequence),
       deliveryState: DeliveryState.sent,
       isMine: true,
+      isInternal: message.isInternal,
     );
     history_.add(confirmed);
     return confirmed;
@@ -91,8 +96,10 @@ class _RecordingMessageRepository implements MessageRepository {
   Future<UploadedAttachment> uploadVoiceNote({
     required String conversationId,
     required PendingVoiceNote note,
+    bool internal = false,
   }) async {
     uploads.add(note);
+    uploadInternals.add(internal);
 
     if (uploadFailuresRemaining > 0) {
       uploadFailuresRemaining--;
@@ -114,8 +121,10 @@ class _RecordingMessageRepository implements MessageRepository {
     required PendingAttachment attachment,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   }) async {
     attachmentUploads.add(attachment);
+    uploadInternals.add(internal);
     if (uploadFailuresRemaining > 0) {
       uploadFailuresRemaining--;
       throw uploadFailure ?? const AppError(AppErrorKind.network);
@@ -279,6 +288,127 @@ void main() {
 
       expect(first, isNot(second));
       expect(read().log.length, 2);
+    });
+  });
+
+  group('internal note with a file, a sticker or a voice note (mgmt chat polish)', () {
+    const photo = PendingAttachment(filePath: '/tmp/p.jpg', kind: MessageKind.image, mimeType: 'image/jpeg', byteSize: 1200);
+    const voice = PendingVoiceNote(filePath: '/tmp/v.m4a', mimeType: 'audio/mp4', byteSize: 900, duration: Duration(seconds: 3));
+
+    test('a file sent in a note is authorized as internal, sent as internal and confirmed as an internal note', () async {
+      final c = controller();
+      await settle();
+      final id = c.sendAttachment(photo, body: 'for the team', internal: true);
+      expect(read().log.byClientId(id)?.isInternal, isTrue, reason: 'the echo already looks like a note');
+      await settle();
+      expect(repository.uploadInternals, [true]);
+      expect(repository.sent.single.isInternal, isTrue);
+      expect(read().log.byClientId(id)?.isInternal, isTrue);
+    });
+
+    test('an ordinary file is not internal: nothing changes for the family path', () async {
+      final c = controller();
+      await settle();
+      c.sendAttachment(photo);
+      await settle();
+      expect(repository.uploadInternals, [false]);
+      expect(repository.sent.single.isInternal, isFalse);
+    });
+
+    test('a failed upload of a note file, retried, stays internal (no silent turn into a message)', () async {
+      final c = controller();
+      await settle();
+      repository.uploadFailuresRemaining = 1;
+      final id = c.sendAttachment(photo, internal: true);
+      await settle();
+      expect(read().log.byClientId(id)?.deliveryState, DeliveryState.failed);
+      await c.retry(id);
+      await settle();
+      expect(repository.uploadInternals, [true, true]);
+      expect(repository.sent.single.isInternal, isTrue);
+    });
+
+    test('a failed send after the upload, retried, is still internal and the file is not uploaded twice', () async {
+      final c = controller();
+      await settle();
+      repository.failuresRemaining = 1;
+      final id = c.sendAttachment(photo, internal: true);
+      await settle();
+      await c.retry(id);
+      await settle();
+      expect(repository.attachmentUploads, hasLength(1));
+      expect(repository.sent.map((m) => m.isInternal), [true, true]);
+      expect(repository.sent.map((m) => m.clientMessageId).toSet(), hasLength(1), reason: 'one message, one client id');
+    });
+
+    test('a voice note in a note goes internal end to end', () async {
+      final c = controller();
+      await settle();
+      final id = c.sendVoice(voice, internal: true);
+      expect(read().log.byClientId(id)?.isInternal, isTrue);
+      await settle();
+      expect(repository.uploadInternals, [true]);
+      expect(repository.sent.single.isInternal, isTrue);
+    });
+
+    test('a sticker in a note goes internal; one outside a note does not', () async {
+      final c = controller();
+      await settle();
+      const sticker = Sticker(id: 'stk1', isLibrary: true, thumbUrl: 'https://x.invalid/t', url: 'https://x.invalid/s');
+      c.sendSticker(sticker, internal: true);
+      c.sendSticker(sticker);
+      await settle();
+      await settle();
+      expect(repository.sent.map((m) => m.isInternal), [true, false]);
+    });
+
+    test('a made sticker (picture and sound) in a note authorizes both uploads as internal', () async {
+      final c = controller();
+      await settle();
+      const webp = PendingAttachment(filePath: '/tmp/s.webp', kind: MessageKind.image, mimeType: 'image/webp', byteSize: 500);
+      c.sendCreatedSticker(webp, sound: voice, internal: true);
+      await settle();
+      await settle();
+      expect(repository.uploadInternals, [true, true]);
+      expect(repository.sent.single.isInternal, isTrue);
+    });
+
+    test('the note flag round-trips through what is written to the phone; an old entry without it reads as a message', () {
+      final at = DateTime.utc(2026, 12, 1);
+      final note = PendingText(clientMessageId: 'a', conversationId: 'c1', body: 'x', createdAt: at, internal: true);
+      expect(PendingText.fromJson('a', note.toJson())?.internal, isTrue);
+      final plain = PendingText(clientMessageId: 'b', conversationId: 'c1', body: 'x', createdAt: at);
+      expect(plain.toJson().containsKey('n'), isFalse);
+      expect(PendingText.fromJson('b', plain.toJson())?.internal, isFalse);
+    });
+
+    test('a typed note that survives the app being killed is sent as a note, never as a message to the family', () async {
+      final store = InMemoryPendingMessageStore();
+      final offline = _RecordingMessageRepository()..failuresRemaining = 1000;
+      final first = ProviderContainer(overrides: [
+        messageRepositoryProvider.overrideWithValue(offline),
+        pendingMessageStoreProvider.overrideWithValue(store),
+        principalIdProvider.overrideWithValue('staff-1'),
+      ]);
+      final c1 = first.read(messagesControllerProvider('c1').notifier);
+      await settle();
+      final id = c1.send('call them back', internal: true);
+      await settle();
+      expect((await store.forConversation('staff-1', 'c1')).single.internal, isTrue);
+      first.dispose();
+
+      final online = _RecordingMessageRepository();
+      final second = ProviderContainer(overrides: [
+        messageRepositoryProvider.overrideWithValue(online),
+        pendingMessageStoreProvider.overrideWithValue(store),
+        principalIdProvider.overrideWithValue('staff-1'),
+      ]);
+      addTearDown(second.dispose);
+      second.read(messagesControllerProvider('c1'));
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(online.sent.single.clientMessageId, id);
+      expect(online.sent.single.isInternal, isTrue);
     });
   });
 

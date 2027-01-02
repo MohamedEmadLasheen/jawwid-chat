@@ -212,6 +212,7 @@ class HttpMessageRepository implements MessageRepository, CachedMessageReads {
   Future<UploadedAttachment> uploadVoiceNote({
     required String conversationId,
     required PendingVoiceNote note,
+    bool internal = false,
   }) async {
     final objectKey = await _authorizeAndPut(
       conversationId: conversationId,
@@ -220,6 +221,7 @@ class HttpMessageRepository implements MessageRepository, CachedMessageReads {
       mimeType: note.mimeType,
       byteSize: note.byteSize,
       sizeChangedCode: 'voice_note_size_changed',
+      internal: internal,
     );
 
     return UploadedAttachment(
@@ -237,6 +239,7 @@ class HttpMessageRepository implements MessageRepository, CachedMessageReads {
     required PendingAttachment attachment,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   }) async {
     final objectKey = await _authorizeAndPut(
       conversationId: conversationId,
@@ -247,6 +250,7 @@ class HttpMessageRepository implements MessageRepository, CachedMessageReads {
       sizeChangedCode: 'attachment_size_changed',
       onProgress: onProgress,
       cancel: cancel,
+      internal: internal,
     );
 
     return UploadedAttachment(
@@ -275,10 +279,12 @@ class HttpMessageRepository implements MessageRepository, CachedMessageReads {
     required String sizeChangedCode,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   }) async {
     final authorized = await _client.post<Map<String, Object?>>(
       '${_base(conversationId)}/attachments/authorize',
-      data: {'kind': kind, 'mimeType': mimeType, 'byteSize': byteSize},
+      // An internal note's file is judged as an internal send (staff only), like the web.
+      data: {'kind': kind, 'mimeType': mimeType, 'byteSize': byteSize, if (internal) 'visibility': 'internal'},
     );
 
     final grant = authorized.data;

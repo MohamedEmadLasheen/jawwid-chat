@@ -90,6 +90,8 @@ class _NewDirectChatScreenState extends ConsumerState<NewDirectChatScreen> {
       cands.when(
         data: (list) {
           for (final c in list) {
+            // One letter is too short to ask the server, but the list the server gave is filtered here (the web does).
+            if (_term.isNotEmpty && searchMatchRanges(c.name, _term).isEmpty) continue;
             rows.add((id: c.id, name: c.name, kind: _kind(l10n, c.kind), conversationId: null));
           }
         },

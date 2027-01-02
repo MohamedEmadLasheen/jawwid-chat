@@ -889,6 +889,7 @@ class _SlowUploads extends FakeMessageRepository {
     required PendingAttachment attachment,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   }) async {
     onProgress?.call(400, 1000);
     await cancel!.whenCancelled;

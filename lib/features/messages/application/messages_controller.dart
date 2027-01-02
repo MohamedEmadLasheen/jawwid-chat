@@ -142,6 +142,7 @@ class MessagesController extends Notifier<MessagesState> {
             createdAt: at,
             replyToMessageId: outgoing.replyToMessageId,
             mentions: outgoing.mentions,
+            internal: outgoing.isInternal,
           ),
         )
         .catchError((Object _) {}));
@@ -169,6 +170,7 @@ class MessagesController extends Notifier<MessagesState> {
           createdAt: p.createdAt,
           deliveryState: DeliveryState.queued,
           isMine: true,
+          isInternal: p.internal,
         );
         _enqueue(
           echo: echo,
@@ -179,6 +181,7 @@ class MessagesController extends Notifier<MessagesState> {
             body: p.body,
             replyToMessageId: p.replyToMessageId,
             mentions: p.mentions,
+            isInternal: p.internal,
           ),
           now: p.createdAt,
         );
@@ -452,7 +455,7 @@ class MessagesController extends Notifier<MessagesState> {
   ///
   /// The echo's attachment points at the *local* file, so the sender can replay
   /// what they just recorded while it is still uploading.
-  String sendVoice(PendingVoiceNote note, {ReplyPreview? replyTo}) {
+  String sendVoice(PendingVoiceNote note, {ReplyPreview? replyTo, bool internal = false}) {
     final clientMessageId = _uuid.v4();
     final now = AppClock.now();
 
@@ -464,6 +467,7 @@ class MessagesController extends Notifier<MessagesState> {
       deliveryState: DeliveryState.queued,
       isMine: true,
       replyTo: replyTo,
+      isInternal: internal,
       attachments: [
         Attachment(
           id: clientMessageId,
@@ -485,6 +489,7 @@ class MessagesController extends Notifier<MessagesState> {
         kind: MessageKind.voice,
         replyToMessageId: replyTo?.messageId,
         voiceNote: note,
+        isInternal: internal,
       ),
       now: now,
     );
@@ -503,6 +508,7 @@ class MessagesController extends Notifier<MessagesState> {
     PendingAttachment attachment, {
     String body = '',
     ReplyPreview? replyTo,
+    bool internal = false,
   }) {
     final clientMessageId = _uuid.v4();
     final now = AppClock.now();
@@ -516,6 +522,7 @@ class MessagesController extends Notifier<MessagesState> {
       deliveryState: DeliveryState.queued,
       isMine: true,
       replyTo: replyTo,
+      isInternal: internal,
       attachments: [
         Attachment(
           id: clientMessageId,
@@ -539,6 +546,7 @@ class MessagesController extends Notifier<MessagesState> {
         body: body,
         replyToMessageId: replyTo?.messageId,
         pendingAttachment: attachment,
+        isInternal: internal,
       ),
       now: now,
     );
@@ -550,7 +558,7 @@ class MessagesController extends Notifier<MessagesState> {
   /// picture into this conversation and takes its words (which pass the contact shield).
   ///
   /// The echo shows the sticker's own picture while the server's copy is on its way.
-  String sendSticker(Sticker sticker, {ReplyPreview? replyTo}) {
+  String sendSticker(Sticker sticker, {ReplyPreview? replyTo, bool internal = false}) {
     final clientMessageId = _uuid.v4();
     final now = AppClock.now();
 
@@ -563,6 +571,7 @@ class MessagesController extends Notifier<MessagesState> {
       isMine: true,
       isSticker: true,
       replyTo: replyTo,
+      isInternal: internal,
       attachments: [
         Attachment(id: clientMessageId, kind: MessageKind.image, url: sticker.url, mimeType: 'image/webp'),
       ],
@@ -576,6 +585,7 @@ class MessagesController extends Notifier<MessagesState> {
         kind: MessageKind.image,
         replyToMessageId: replyTo?.messageId,
         stickerId: sticker.id,
+        isInternal: internal,
       ),
       now: now,
     );
@@ -598,6 +608,7 @@ class MessagesController extends Notifier<MessagesState> {
     PendingVoiceNote? sound,
     UploadedAttachment? clip,
     ReplyPreview? replyTo,
+    bool internal = false,
   }) {
     final clientMessageId = _uuid.v4();
     final now = AppClock.now();
@@ -612,6 +623,7 @@ class MessagesController extends Notifier<MessagesState> {
       isMine: true,
       isSticker: true,
       replyTo: replyTo,
+      isInternal: internal,
       attachments: [
         Attachment(
           id: clientMessageId,
@@ -648,6 +660,7 @@ class MessagesController extends Notifier<MessagesState> {
         pendingAttachment: webp,
         stickerCreate: true,
         stickerSound: sound,
+        isInternal: internal,
       ),
       now: now,
     );
@@ -726,10 +739,12 @@ class MessagesController extends Notifier<MessagesState> {
                   attachment: attachment,
                   onProgress: (sent, total) => _progress(entry.clientMessageId, sent, total),
                   cancel: cancel,
+                  internal: outbound.isInternal,
                 )
               : await _messages.uploadVoiceNote(
                   conversationId: conversationId,
                   note: (note ?? sound)!,
+                  internal: outbound.isInternal,
                 );
         } finally {
           _uploadCancels.remove(entry.clientMessageId);

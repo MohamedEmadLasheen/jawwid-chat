@@ -576,6 +576,7 @@ class _SpyRepository extends FakeMessageRepository {
     required PendingAttachment attachment,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   }) {
     order.add(attachment.kind.name);
     return super.uploadAttachment(
@@ -590,6 +591,7 @@ class _SpyRepository extends FakeMessageRepository {
   Future<UploadedAttachment> uploadVoiceNote({
     required String conversationId,
     required PendingVoiceNote note,
+    bool internal = false,
   }) {
     order.add('voice');
     if (failVoiceOnce) {
