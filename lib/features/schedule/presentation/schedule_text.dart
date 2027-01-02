@@ -99,23 +99,32 @@ class ScheduleText {
     _ => zone,
   };
 
+  // Building a DateFormat parses its pattern; a board labels hundreds of lessons on every build, so each format is made
+  // once per locale and pattern (the largest single cost of a rebuild before this cache existed).
+  static final Map<String, DateFormat> _formats = {};
+  static final Map<String, String> _clocks = {};
+
+  DateFormat _format(String key, DateFormat Function() make) => _formats.putIfAbsent('$locale|$key', make);
+
   /// A calendar day ("2026-10-26") as words. A day, not an instant: no zone can move it.
   String dayLabel(String day, String pattern) {
     final d = DateTime.utc(int.parse(day.substring(0, 4)), int.parse(day.substring(5, 7)), int.parse(day.substring(8, 10)), 12);
-    return DateFormat(pattern, locale).format(d);
+    return _format('d:$pattern', () => DateFormat(pattern, locale)).format(d);
   }
 
   /// "1:00 PM": a minute of a day on a 12-hour clock (owner, 2026-12-12: every time in the app is 12-hour).
   String clock(int minute) {
     final m = ((minute % 1440) + 1440) % 1440;
-    return DateFormat.jm(locale).format(DateTime(2000, 1, 1, m ~/ 60, m % 60)).replaceAll('\u202F', ' ');
+    return _clocks.putIfAbsent('$locale|$m', () => _format('jm', () => DateFormat.jm(locale)).format(DateTime(2000, 1, 1, m ~/ 60, m % 60)).replaceAll('\u202F', ' '));
   }
 
   /// "1:30": the clock without its AM / PM, for a column's head.
-  String clockBare(int minute) => clock(minute).replaceAll(RegExp(r'[\s\u202f\u00a0]+\S+$'), '');
+  String clockBare(int minute) => clock(minute).replaceAll(_trailingWord, '');
+
+  static final _trailingWord = RegExp(r'[\s\u202f\u00a0]+\S+$');
 
   /// "1 PM" on the hour.
-  String hourLabel(int hour) => DateFormat.j(locale).format(DateTime(2000, 1, 1, hour % 24)).replaceAll('\u202F', ' ');
+  String hourLabel(int hour) => _clocks.putIfAbsent('$locale|h${hour % 24}', () => _format('j', () => DateFormat.j(locale)).format(DateTime(2000, 1, 1, hour % 24)).replaceAll('\u202F', ' '));
 
   /// A lesson's start or end on the academy's (Cairo) clock.
   String cairoClock(String iso) => clock(CairoStamp.of(iso).minute);
@@ -169,9 +178,11 @@ class ScheduleText {
   }
 
   /// Minutes as hours with one decimal: 90 -> "1.5".
-  String hours(int minutes) => NumberFormat('#.#', locale).format(minutes / 60);
+  String hours(int minutes) => _numbers.putIfAbsent('$locale|h', () => NumberFormat('#.#', locale)).format(minutes / 60);
+
+  static final Map<String, NumberFormat> _numbers = {};
 
   String hoursUnit(int minutes) => l10n.mgsHours(hours(minutes));
 
-  String percent(double? ratio) => ratio == null ? '—' : NumberFormat.percentPattern(locale).format(ratio);
+  String percent(double? ratio) => ratio == null ? '—' : _numbers.putIfAbsent('$locale|p', () => NumberFormat.percentPattern(locale)).format(ratio);
 }

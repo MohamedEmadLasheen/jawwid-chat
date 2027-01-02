@@ -8941,6 +8941,15 @@ class L10nEn extends L10n {
   String get mgsSearchNone => 'No match';
 
   @override
+  String get mgsHeaderFold => 'Hide the schedule controls';
+
+  @override
+  String get mgsHeaderOpen => 'Show the schedule controls';
+
+  @override
+  String get mgsSearchClear => 'Clear the search';
+
+  @override
   String get mgsSavedViews => 'Saved filters';
 
   @override

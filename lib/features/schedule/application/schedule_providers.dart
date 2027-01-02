@@ -14,6 +14,18 @@ import '../domain/schedule_view_state.dart';
 /// Defaults to "none" so a build with no session (a widget test) needs no wiring; bootstrap supplies the HTTP one.
 final scheduleRepositoryProvider = Provider<ScheduleRepository>((ref) => const NoScheduleRepository());
 
+/// Whether the signed-in account may open the Teachers' schedules desk, where a student's teacher is changed: the super
+/// admin, or an account the server gave the lesson-manager area (web `deskAccess`). False when nobody is signed in (a widget
+/// test with no session).
+final scheduleDeskAccessProvider = Provider<bool>((ref) {
+  try {
+    final user = ref.watch(authControllerProvider).user;
+    return user != null && (user.isSuperAdmin || user.access.lessonManager);
+  } catch (_) {
+    return false;
+  }
+});
+
 final scheduleViewsRepositoryProvider = Provider<ScheduleViewsRepository>((ref) => const NoScheduleViewsRepository());
 
 /// The filter panel's choices, the legend's supervisors and who the viewer is (the server's `scope`).
@@ -66,16 +78,23 @@ final calendarStatsProvider = FutureProvider.autoDispose.family<CalendarStats, S
 });
 
 /// The day board's own choices, kept on this phone (the web keeps them in the browser): zoom, hiding empty teachers,
-/// the clock's zone (display only) and the day the week starts on. Never sent anywhere.
+/// the clock's zone (display only), the day the week starts on, and whether the header's tools are folded away to give the
+/// grid the room. Never sent anywhere.
 class ScheduleSettings {
-  const ScheduleSettings({this.detailed = true, this.hideEmpty = false, this.zone = CairoTime.zoneName, this.weekStart = scheduleWeekStart});
+  const ScheduleSettings({this.detailed = true, this.hideEmpty = false, this.zone = CairoTime.zoneName, this.weekStart = scheduleWeekStart, this.headerFolded = false});
   final bool detailed;
   final bool hideEmpty;
   final String zone;
   final int weekStart;
+  final bool headerFolded;
 
-  ScheduleSettings copyWith({bool? detailed, bool? hideEmpty, String? zone, int? weekStart}) =>
-      ScheduleSettings(detailed: detailed ?? this.detailed, hideEmpty: hideEmpty ?? this.hideEmpty, zone: zone ?? this.zone, weekStart: weekStart ?? this.weekStart);
+  ScheduleSettings copyWith({bool? detailed, bool? hideEmpty, String? zone, int? weekStart, bool? headerFolded}) => ScheduleSettings(
+    detailed: detailed ?? this.detailed,
+    hideEmpty: hideEmpty ?? this.hideEmpty,
+    zone: zone ?? this.zone,
+    weekStart: weekStart ?? this.weekStart,
+    headerFolded: headerFolded ?? this.headerFolded,
+  );
 }
 
 class ScheduleSettingsController extends Notifier<ScheduleSettings> {
@@ -83,6 +102,7 @@ class ScheduleSettingsController extends Notifier<ScheduleSettings> {
   static const _hide = 'jawwid.schedule.board-hide-empty';
   static const _zone = 'jawwid.schedule.zone';
   static const _week = 'jawwid.schedule.week-start';
+  static const _header = 'jawwid.schedule.header-folded';
 
   @override
   ScheduleSettings build() {
@@ -100,6 +120,7 @@ class ScheduleSettingsController extends Notifier<ScheduleSettings> {
         hideEmpty: p.getBool(_hide) ?? false,
         zone: isDisplayZone(zone) ? zone! : CairoTime.zoneName,
         weekStart: week != null && scheduleWeekStarts.contains(week) ? week : scheduleWeekStart,
+        headerFolded: p.getBool(_header) ?? false,
       );
     } catch (_) {
       // Storage unavailable: the defaults hold for this visit.
@@ -126,6 +147,11 @@ class ScheduleSettingsController extends Notifier<ScheduleSettings> {
     if (!isDisplayZone(zone)) return;
     state = state.copyWith(zone: zone);
     _write((p) => p.setString(_zone, zone));
+  }
+
+  void setHeaderFolded(bool v) {
+    state = state.copyWith(headerFolded: v);
+    _write((p) => p.setBool(_header, v));
   }
 
   void setWeekStart(int day) {
