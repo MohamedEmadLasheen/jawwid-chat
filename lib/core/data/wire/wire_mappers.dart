@@ -361,6 +361,7 @@ abstract final class WireMappers {
       wallpaperUrl: _nonEmpty(viewerState?['wallpaperUrl']),
       handledByLabel: handledByLabel,
       cover: _cover(json['cover']),
+      speakAs: _speakAs(json['speakAs']),
       isMentioned: viewerState?['mention'] is Map && (viewerState!['mention']! as Map)['seen'] == false,
       requiresApproval: requiresApproval,
       // An archived conversation is read-only for this client; the backend also refuses
@@ -474,6 +475,15 @@ abstract final class WireMappers {
         if (l is Map && l['id'] is String && l['name'] is String && (l['name'] as String).trim().isNotEmpty)
           ConversationLabel(id: l['id'] as String, name: (l['name'] as String).trim(), color: l['color']?.toString() ?? '1'),
     ];
+  }
+
+  /// PD-61: `speakAs` as the server sends it, or null when absent or malformed.
+  static ConversationSpeakAs? _speakAs(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _nonEmpty(raw['supervisorId']);
+    final name = _nonEmpty(raw['supervisorName']);
+    if (id == null || name == null) return null;
+    return ConversationSpeakAs(supervisorId: id, supervisorName: name);
   }
 
   static ConversationCover? _cover(Object? raw) {

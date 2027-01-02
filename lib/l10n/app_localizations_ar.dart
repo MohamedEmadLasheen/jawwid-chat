@@ -6446,6 +6446,83 @@ class L10nAr extends L10n {
   String get notificationPermissionContinue => 'متابعة';
 
   @override
+  String get composerModeMessage => 'رسالة';
+
+  @override
+  String get composerModeNote => 'ملاحظة داخلية';
+
+  @override
+  String get composerNoteStaffOnly =>
+      'للفريق فقط. لا تصل الأسرة إلى هذه الملاحظة.';
+
+  @override
+  String get composerNoteHint => 'اكتب ملاحظة للفريق';
+
+  @override
+  String get composerSpeakAsLabel => 'تُرسَل باسم';
+
+  @override
+  String get composerSpeakAsSelf => 'أنا';
+
+  @override
+  String composerSpeakAsSupervisor(String name) {
+    return 'المشرف $name';
+  }
+
+  @override
+  String get quickRepliesTitle => 'الردود السريعة';
+
+  @override
+  String get quickRepliesHint =>
+      'نصوص جاهزة. الإدراج يضع النص في خانة الرسالة ولا يرسل شيئاً.';
+
+  @override
+  String get quickTeam => 'الفريق';
+
+  @override
+  String get quickMine => 'ردودي';
+
+  @override
+  String get quickNone => 'لا توجد ردود سريعة هنا بعد.';
+
+  @override
+  String get quickNoMatch => 'لا يوجد رد سريع يبدأ بهذا.';
+
+  @override
+  String get quickInsert => 'إدراج';
+
+  @override
+  String get quickEdit => 'تعديل';
+
+  @override
+  String get quickDelete => 'حذف';
+
+  @override
+  String get quickAdd => 'رد سريع جديد';
+
+  @override
+  String get quickShortcut => 'الاختصار (اكتب / ثم الاختصار)';
+
+  @override
+  String get quickBody => 'النص';
+
+  @override
+  String get quickSave => 'حفظ';
+
+  @override
+  String get quickCancel => 'إلغاء';
+
+  @override
+  String get quickSaveFailed => 'تعذّر حفظ الرد السريع.';
+
+  @override
+  String get hideLastSeenTitle => 'إخفاء آخر ظهور لي';
+
+  @override
+  String get hideLastSeenHint =>
+      'عند التشغيل لا يرى أحد متى كنت متصلاً آخر مرة، ولا ترى آخر ظهور غيرك. حالة «متصل الآن» تبقى ظاهرة.';
+
+  @override
   String get composerEmoji => 'إيموجي';
 
   @override
