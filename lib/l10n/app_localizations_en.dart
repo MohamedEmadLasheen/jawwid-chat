@@ -7073,4 +7073,654 @@ class L10nEn extends L10n {
 
   @override
   String get familyGroupRenameAction => 'Rename';
+
+  @override
+  String get ciActionFailed => 'The action could not be completed. Try again.';
+
+  @override
+  String get ciTabFamily => 'Family';
+
+  @override
+  String get ciTabConversation => 'Conversation';
+
+  @override
+  String get ciFamilyMoney => 'Money';
+
+  @override
+  String get ciDueNow => 'Due now';
+
+  @override
+  String get ciNothingDue => 'Nothing due';
+
+  @override
+  String ciOverdue(String amount) {
+    return '$amount overdue';
+  }
+
+  @override
+  String ciDaysLate(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days late',
+      one: '1 day late',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ciNextDue(String date) {
+    return 'Next due $date';
+  }
+
+  @override
+  String get ciLastPayment => 'Last payment';
+
+  @override
+  String get ciOpenRequest => 'Open request';
+
+  @override
+  String get ciPackage => 'Package';
+
+  @override
+  String ciPlanMonths(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: '$months months',
+      one: '1 month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ciPlanNone => 'Not set';
+
+  @override
+  String get ciPlan => 'Plan';
+
+  @override
+  String get ciRecordPayment => 'Record a payment';
+
+  @override
+  String get ciRequestPayment => 'Request a payment';
+
+  @override
+  String get ciChildren => 'Children';
+
+  @override
+  String get ciParent => 'Parent';
+
+  @override
+  String ciNextLesson(String when) {
+    return 'Next lesson $when';
+  }
+
+  @override
+  String get ciMethodBank => 'Bank transfer';
+
+  @override
+  String get ciMethodCard => 'Card';
+
+  @override
+  String get ciMethodCash => 'Cash';
+
+  @override
+  String get ciMethodInvoice => 'Invoice';
+
+  @override
+  String get ciRecordTitle => 'Record a payment';
+
+  @override
+  String get ciRecordHint =>
+      'Record a bank transfer the family made. The server checks it and keeps it once, even if you send it twice.';
+
+  @override
+  String get ciTowards => 'Towards';
+
+  @override
+  String get ciTowardsNothing => 'Nothing in particular';
+
+  @override
+  String ciTowardsRequest(String label, String remaining) {
+    return 'Request: $label ($remaining left)';
+  }
+
+  @override
+  String ciTowardsInstalment(String label, String remaining) {
+    return 'Instalment: $label ($remaining left)';
+  }
+
+  @override
+  String get ciAmount => 'Amount';
+
+  @override
+  String get ciAmountInvalid =>
+      'Enter an amount with at most the currency\'s decimals.';
+
+  @override
+  String get ciCurrency => 'Currency';
+
+  @override
+  String get ciPaidOn => 'Paid on';
+
+  @override
+  String get ciChild => 'Child';
+
+  @override
+  String get ciNoChild => 'No particular child';
+
+  @override
+  String get ciReference => 'Reference (optional)';
+
+  @override
+  String get ciSaving => 'Saving…';
+
+  @override
+  String get ciRecordSave => 'Record';
+
+  @override
+  String get ciRequestTitle => 'Request a payment';
+
+  @override
+  String get ciRequestHint =>
+      'Creates a payment link for the family. The link shows once it is made, and can be copied.';
+
+  @override
+  String get ciPurpose => 'Purpose';
+
+  @override
+  String get ciPurposeSubscription => 'Subscription';
+
+  @override
+  String get ciPurposeRenewal => 'Renewal';
+
+  @override
+  String get ciPurposeInstalment => 'Instalment';
+
+  @override
+  String get ciPurposeBalance => 'Balance';
+
+  @override
+  String get ciPurposeOther => 'Other';
+
+  @override
+  String get ciLabel => 'Label';
+
+  @override
+  String get ciLabelHint => 'What the family sees next to the amount.';
+
+  @override
+  String get ciRequired => 'Required.';
+
+  @override
+  String get ciLessonsIncluded => 'Lessons included (optional)';
+
+  @override
+  String get ciPeriodStart => 'Period from';
+
+  @override
+  String get ciPeriodEnd => 'Period to';
+
+  @override
+  String get ciPeriodOrder => 'The end must not be before the start.';
+
+  @override
+  String get ciValidDays => 'Link valid for (days)';
+
+  @override
+  String get ciDaysInvalid => 'Enter 1 to 90 days.';
+
+  @override
+  String get ciRequestCreate => 'Create the link';
+
+  @override
+  String get ciRequestCreated => 'The payment request was created.';
+
+  @override
+  String get ciCopyLink => 'Copy the link';
+
+  @override
+  String get ciLinkCopied => 'Link copied';
+
+  @override
+  String get ciDone => 'Done';
+
+  @override
+  String get ciMembers => 'Members';
+
+  @override
+  String get ciRoleParent => 'Parent';
+
+  @override
+  String get ciRoleTeacher => 'Teacher';
+
+  @override
+  String get ciRoleStaff => 'Staff';
+
+  @override
+  String get ciNotifications => 'This chat for me';
+
+  @override
+  String get ciListNotLoaded =>
+      'Open the chat list once to change mute, pin and archive.';
+
+  @override
+  String get ciPin => 'Pin';
+
+  @override
+  String get ciUnpin => 'Unpin';
+
+  @override
+  String get ciArchive => 'Archive';
+
+  @override
+  String get ciUnarchive => 'Unarchive';
+
+  @override
+  String get ciGroupDetails => 'Group details';
+
+  @override
+  String get ciGroupDetailsHint => 'Photo, adding a member, each child\'s card';
+
+  @override
+  String get ciLessonsTitle => 'Package and lessons';
+
+  @override
+  String get ciNoPackage => 'No package';
+
+  @override
+  String ciPackageLeft(String left, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total lessons',
+      one: '1 lesson',
+    );
+    return '$left of $_temp0 left';
+  }
+
+  @override
+  String ciPackageFinished(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total lessons',
+      one: '1 lesson',
+    );
+    return 'The package is finished ($_temp0)';
+  }
+
+  @override
+  String ciPackageEnds(String date) {
+    return 'Ends $date';
+  }
+
+  @override
+  String ciApologies(String used, String allowance) {
+    return 'Apologies this month: $used of $allowance';
+  }
+
+  @override
+  String ciPausedUntil(String date) {
+    return 'Paused until $date';
+  }
+
+  @override
+  String ciPausedNoReturn(String date) {
+    return 'Paused since $date';
+  }
+
+  @override
+  String get ciPause => 'Pause the package';
+
+  @override
+  String get ciPauseTitle => 'Pause the package';
+
+  @override
+  String get ciPauseHint =>
+      'The lessons in this range are paused and the package\'s last day moves by the same days.';
+
+  @override
+  String get ciPauseReason => 'Reason';
+
+  @override
+  String get ciPauseFrom => 'From';
+
+  @override
+  String get ciPauseUntil => 'Back on';
+
+  @override
+  String get ciPauseSave => 'Pause';
+
+  @override
+  String get ciPauseDatesInvalid =>
+      'Choose a return date after the start date.';
+
+  @override
+  String get ciPauseMove => 'Move the return date';
+
+  @override
+  String get ciPauseEnd => 'End the pause now';
+
+  @override
+  String get ciPauseExams => 'Exams';
+
+  @override
+  String get ciPauseTeacherEmergency => 'Teacher emergency';
+
+  @override
+  String get ciPauseTravel => 'Travel';
+
+  @override
+  String get ciPauseHealth => 'Health';
+
+  @override
+  String get ciPauseHoliday => 'Holiday';
+
+  @override
+  String get ciPauseOther => 'Other';
+
+  @override
+  String get ciNote => 'Note (optional)';
+
+  @override
+  String get ciLessonActions => 'Lesson actions';
+
+  @override
+  String get ciLengthChange => 'Change the lesson length';
+
+  @override
+  String get ciLengthUndo => 'Undo the length change';
+
+  @override
+  String ciLengthNow(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'The lesson is $minutes minutes now.',
+      one: 'The lesson is 1 minute now.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ciLengthMerge => 'Merge with the next lesson';
+
+  @override
+  String get ciLengthExtend => 'Extend the time';
+
+  @override
+  String get ciLengthMinutes => 'New length (minutes)';
+
+  @override
+  String ciMinutesInvalid(String min, String max) {
+    return 'Enter a whole number of minutes from $min to $max, different from now.';
+  }
+
+  @override
+  String get ciScopeThis => 'This lesson only';
+
+  @override
+  String get ciScopeRest => 'All the remaining lessons in the package';
+
+  @override
+  String get ciLengthConfirm => 'Change the length';
+
+  @override
+  String get ciCountAction => 'Count this lesson';
+
+  @override
+  String get ciNotCountAction => 'Do not count this lesson';
+
+  @override
+  String get ciRewriteAction => 'Change how this lesson counts';
+
+  @override
+  String get ciReason => 'Reason';
+
+  @override
+  String get ciReasonRequired =>
+      'Choose a reason (and write a note where it is needed).';
+
+  @override
+  String get ciSave => 'Save';
+
+  @override
+  String get ciStateUpcoming => 'Upcoming';
+
+  @override
+  String get ciStateWaitingReport => 'Waiting for the report';
+
+  @override
+  String get ciStateCounted => 'Counted';
+
+  @override
+  String get ciStateNotCounted => 'Not counted';
+
+  @override
+  String get ciStateReturned => 'Returned to the package';
+
+  @override
+  String get ciStateMakeupOwed => 'Make-up owed';
+
+  @override
+  String get ciStateMadeUp => 'Made up';
+
+  @override
+  String get ciStatePaused => 'Paused';
+
+  @override
+  String get ciStateMoved => 'Moved';
+
+  @override
+  String get ciStateCancelled => 'Cancelled';
+
+  @override
+  String get ciStateVoided => 'Voided';
+
+  @override
+  String get ciTimesSection => 'Lesson times';
+
+  @override
+  String get ciTimesChange => 'Change lesson times';
+
+  @override
+  String ciTimesTitle(String name) {
+    return 'Change lesson times: $name';
+  }
+
+  @override
+  String get ciTimesHint =>
+      'Tick what changes. Only lessons still to come move; finished lessons and reports stay as they are. Everything ticked is saved together, or nothing is.';
+
+  @override
+  String get ciTimesNothing => 'Tick at least one subject to change.';
+
+  @override
+  String ciTimesClash(String a, String timeA, String b, String timeB) {
+    return '$a at $timeA clashes with $b at $timeB: a student cannot have two lessons at once.';
+  }
+
+  @override
+  String get ciTimesFrom => 'From';
+
+  @override
+  String get ciTimesFromNow => 'From now';
+
+  @override
+  String get ciMainSubject => 'Main subject';
+
+  @override
+  String get ciWeekday => 'Day';
+
+  @override
+  String get ciTime => 'Time';
+
+  @override
+  String get ciAddTime => 'Add a time';
+
+  @override
+  String get ciRemoveTime => 'Remove this time';
+
+  @override
+  String get ciDurationMinutes => 'Lesson length (minutes)';
+
+  @override
+  String get ciDurationInvalid => 'Enter 15 to 240 minutes.';
+
+  @override
+  String get ciTimesIncomplete => 'Every time needs a day and an hour.';
+
+  @override
+  String get ciTimesDone =>
+      'The times were changed everywhere: the schedule, the family, the teacher and the next reports.';
+
+  @override
+  String get ciTeacherSection => 'Teacher';
+
+  @override
+  String get ciChangeTeacher => 'Change the teacher';
+
+  @override
+  String ciTeacherTitle(String name) {
+    return 'Change the teacher: $name';
+  }
+
+  @override
+  String get ciTeacherHint =>
+      'Every child taught by the outgoing teacher moves together, in one step. The group, its members, messages and files stay.';
+
+  @override
+  String get ciNewTeacher => 'New teacher';
+
+  @override
+  String get ciTeacherInactive => 'Not active';
+
+  @override
+  String ciTeacherSuspended(String date) {
+    return 'Suspended until $date';
+  }
+
+  @override
+  String ciTeacherOnLeave(String date) {
+    return 'On leave until $date';
+  }
+
+  @override
+  String get ciTeacherLocked =>
+      'These children are locked for payment, so nothing can be moved now.';
+
+  @override
+  String get ciWhichReplaced => 'Which teacher is replaced';
+
+  @override
+  String get ciWhichReplacedHint =>
+      'The group has more than one teacher: choose one.';
+
+  @override
+  String get ciNoTeacher => 'No teacher';
+
+  @override
+  String ciFutureLessons(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n lessons to come',
+      one: '1 lesson to come',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ciSlotFree => 'free';
+
+  @override
+  String get ciSlotBusy => 'busy with the new teacher';
+
+  @override
+  String get ciChangeTime => 'Change';
+
+  @override
+  String get ciPickReplacement => 'Pick a replacement time';
+
+  @override
+  String get ciResolveBusy =>
+      'Replace every busy time with one of the new teacher\'s free times.';
+
+  @override
+  String get ciChooseNewTeacher => 'Choose the new teacher.';
+
+  @override
+  String get ciHandoverNote => 'Handover note (optional)';
+
+  @override
+  String get ciConfirmChange => 'Confirm the change';
+
+  @override
+  String get ciTeacherDone => 'The teacher was changed for the group.';
+
+  @override
+  String get ciReasonFamilyRequest => 'The family asked';
+
+  @override
+  String get ciReasonTeacherRequest => 'The teacher asked';
+
+  @override
+  String get ciReasonScheduleFit => 'Better times';
+
+  @override
+  String get ciReasonLevelFit => 'Better level fit';
+
+  @override
+  String get ciReasonQuality => 'Quality';
+
+  @override
+  String get ciReasonTeacherLeaving => 'The teacher is leaving';
+
+  @override
+  String get ciReasonOther => 'Other';
+
+  @override
+  String get ciSupervisorSection => 'Supervisor';
+
+  @override
+  String get ciChangeSupervisor => 'Change the supervisor';
+
+  @override
+  String ciSupervisorTitle(String name) {
+    return 'Change the supervisor: $name';
+  }
+
+  @override
+  String get ciSupervisorHint =>
+      'The same chat stays, with every member, message and file. Every child of the group moves to the new supervisor.';
+
+  @override
+  String ciCurrentSupervisor(String name) {
+    return 'Current supervisor: $name';
+  }
+
+  @override
+  String get ciAssignTo => 'Hand over to';
+
+  @override
+  String ciLearnerCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n students',
+      one: '1 student',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ciSupervisorMoved(String names, String supervisor) {
+    return '$names moved to $supervisor.';
+  }
+
+  @override
+  String get ciSupervisorUnchanged =>
+      'Nothing changed: the group already has this supervisor.';
 }
