@@ -367,9 +367,13 @@ class _AppLockSectionState extends ConsumerState<_AppLockSection> {
           key: const ValueKey('settings-app-lock'),
           secondary: const Icon(Icons.lock_outline),
           title: Text(l10n.appLockToggle(unlockPlatform(context))),
-          subtitle: Text(lock.available ? l10n.appLockToggleSubtitle : l10n.appLockUnavailable(unlockPlatform(context))),
+          subtitle: Text(!lock.available
+              ? l10n.appLockUnavailable(unlockPlatform(context))
+              : lock.mandatory
+                  ? l10n.appLockRequired
+                  : l10n.appLockToggleSubtitle),
           value: enabled,
-          onChanged: !lock.available || lock.authenticating
+          onChanged: !lock.available || lock.authenticating || lock.mandatory
               ? null
               : (value) => controller.setEnabled(value, reason: l10n.appLockReason),
         ),

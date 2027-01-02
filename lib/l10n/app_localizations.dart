@@ -1117,6 +1117,12 @@ abstract class L10n {
   /// **'{platform, select, android{Lock with fingerprint, face (if supported) or screen lock} other{Lock with Face ID, fingerprint or passcode}}'**
   String appLockToggle(String platform);
 
+  /// No description provided for @appLockRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required for staff accounts: the app asks for Face ID, a fingerprint or the phone passcode when you open it.'**
+  String get appLockRequired;
+
   /// No description provided for @appLockToggleSubtitle.
   ///
   /// In en, this message translates to:

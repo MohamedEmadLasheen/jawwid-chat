@@ -238,7 +238,8 @@ void main() {
       expect(world.store.stored, isEmpty, reason: 'nothing is recorded for later');
     });
 
-    test('staff who turned it off stay off', () async {
+    // PD-104 (owner, 2027-01-02): the lock is mandatory for staff, so an earlier "off" is not kept.
+    test('staff who had turned it off are locked again: the choice no longer exists', () async {
       start(
         role: UserRole.sales,
         storedSession: true,
@@ -246,8 +247,32 @@ void main() {
       );
       await coldStart();
 
-      expect(lock().settings.enabled, isFalse);
-      expect(lock().phase, AppLockPhase.unlocked);
+      expect(lock().settings.enabled, isTrue);
+      expect(lock().mandatory, isTrue);
+      expect(lock().phase, AppLockPhase.locked);
+    });
+
+    test('staff cannot switch it off; the setting stays on', () async {
+      start(role: UserRole.sales);
+      await signIn();
+
+      expect(await controller().setEnabled(false, reason: 'r'), isFalse);
+      expect(lock().settings.enabled, isTrue);
+      expect(world.store.stored['u_sales']?.enabled, isTrue);
+    });
+
+    test('a parent and a teacher keep the option: it can still be switched off', () async {
+      for (final role in const [UserRole.parent, UserRole.teacher]) {
+        start(role: role, prefs: {'u_${role.name}': on});
+        await signIn();
+
+        expect(lock().mandatory, isFalse, reason: role.name);
+        expect(await controller().setEnabled(false, reason: 'r'), isTrue, reason: role.name);
+        expect(lock().settings.enabled, isFalse, reason: role.name);
+        container.dispose();
+        world.dispose();
+      }
+      start();
     });
 
     test('staff restored for the first time since this shipped: on, and locked', () async {
