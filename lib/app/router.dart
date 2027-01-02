@@ -34,6 +34,7 @@ import '../features/presence/application/presence.dart';
 import '../features/profile/presentation/my_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/sales_payments/presentation/family_billing_screen.dart';
+import '../features/sales_payments/presentation/parent_file_screen.dart';
 import '../features/sales_payments/presentation/sales_payments_screen.dart';
 import '../features/sessions/presentation/devices_screen.dart';
 import '../features/settings/presentation/change_password_screen.dart';
@@ -169,6 +170,9 @@ abstract final class Routes {
 
   /// One family's instalments, opened from a search result.
   static String salesFamilyBilling(String familyId) => '$salesPayments/families/$familyId';
+
+  /// The family file (a parent's record) for management accounts; the screen draws nothing for anyone else.
+  static String parentFile(String contactId) => '$salesPayments/parents/${Uri.encodeComponent(contactId)}';
 
   /// One story, opened full-screen from the rail.
   ///
@@ -528,6 +532,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // Outside the shell, like a conversation: pushed over the search, with a back
       // button. The family's name rides along only for the title while it loads.
+      GoRoute(
+        path: '${Routes.salesPayments}/parents/:contactId',
+        pageBuilder: (context, state) => _page(state, ParentFileScreen(
+          contactId: state.pathParameters['contactId']!,
+          name: state.extra is String ? state.extra! as String : null,
+        )),
+      ),
       GoRoute(
         path: '${Routes.salesPayments}/families/:familyId',
         pageBuilder: (context, state) => _page(state, FamilyBillingScreen(

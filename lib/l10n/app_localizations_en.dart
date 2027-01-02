@@ -7901,4 +7901,73 @@ class L10nEn extends L10n {
   @override
   String get deleteForEveryoneRefused =>
       'You may not delete this message for everyone.';
+
+  @override
+  String get pfTitle => 'Family file';
+
+  @override
+  String get pfOpen => 'Open the family file';
+
+  @override
+  String get pfTabOverview => 'Overview';
+
+  @override
+  String get pfTabMoney => 'Money';
+
+  @override
+  String get pfTabChildren => 'Children';
+
+  @override
+  String get pfContact => 'Contact';
+
+  @override
+  String get pfPhone => 'Phone';
+
+  @override
+  String get pfEmail => 'E-mail';
+
+  @override
+  String get pfLocation => 'Location';
+
+  @override
+  String get pfOldRegion => 'Old note on region';
+
+  @override
+  String get pfNoteTitle => 'Internal note';
+
+  @override
+  String get pfNoteHint => 'For staff only. The parent never sees it.';
+
+  @override
+  String get pfNotSet => 'Not set';
+
+  @override
+  String get pfEdit => 'Edit';
+
+  @override
+  String get pfEditContact => 'Edit contact';
+
+  @override
+  String get pfEditNote => 'Edit the note';
+
+  @override
+  String get pfName => 'Name';
+
+  @override
+  String get pfSave => 'Save';
+
+  @override
+  String get pfInactive => 'Inactive';
+
+  @override
+  String get pfNoChildren => 'No children in this family.';
+
+  @override
+  String get pfOpenInstalments => 'Open instalments';
+
+  @override
+  String get pfMoneyNone => 'Nothing is owed.';
+
+  @override
+  String get pfStaffOnly => 'Staff only';
 }

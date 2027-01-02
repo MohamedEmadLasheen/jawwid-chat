@@ -13446,6 +13446,144 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'You may not delete this message for everyone.'**
   String get deleteForEveryoneRefused;
+
+  /// No description provided for @pfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Family file'**
+  String get pfTitle;
+
+  /// No description provided for @pfOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the family file'**
+  String get pfOpen;
+
+  /// No description provided for @pfTabOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get pfTabOverview;
+
+  /// No description provided for @pfTabMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get pfTabMoney;
+
+  /// No description provided for @pfTabChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Children'**
+  String get pfTabChildren;
+
+  /// No description provided for @pfContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get pfContact;
+
+  /// No description provided for @pfPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get pfPhone;
+
+  /// No description provided for @pfEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'E-mail'**
+  String get pfEmail;
+
+  /// No description provided for @pfLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get pfLocation;
+
+  /// No description provided for @pfOldRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Old note on region'**
+  String get pfOldRegion;
+
+  /// No description provided for @pfNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal note'**
+  String get pfNoteTitle;
+
+  /// No description provided for @pfNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For staff only. The parent never sees it.'**
+  String get pfNoteHint;
+
+  /// No description provided for @pfNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get pfNotSet;
+
+  /// No description provided for @pfEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get pfEdit;
+
+  /// No description provided for @pfEditContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit contact'**
+  String get pfEditContact;
+
+  /// No description provided for @pfEditNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the note'**
+  String get pfEditNote;
+
+  /// No description provided for @pfName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get pfName;
+
+  /// No description provided for @pfSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get pfSave;
+
+  /// No description provided for @pfInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive'**
+  String get pfInactive;
+
+  /// No description provided for @pfNoChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'No children in this family.'**
+  String get pfNoChildren;
+
+  /// No description provided for @pfOpenInstalments.
+  ///
+  /// In en, this message translates to:
+  /// **'Open instalments'**
+  String get pfOpenInstalments;
+
+  /// No description provided for @pfMoneyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is owed.'**
+  String get pfMoneyNone;
+
+  /// No description provided for @pfStaffOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff only'**
+  String get pfStaffOnly;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
