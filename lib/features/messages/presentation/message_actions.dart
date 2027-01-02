@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/message.dart';
+import '../../../shared/models/user_role.dart';
 import '../../../shared/utils/text_direction.dart';
 
 /// What the user chose from the long-press sheet.
@@ -16,14 +17,63 @@ enum MessageAction { reply, forward, select, star, pin, copy, edit, open, saveSt
 /// How long the author may still edit a text message (the server enforces the same window).
 const kEditWindow = Duration(minutes: 15);
 
-/// Whether [message] may be edited by the viewer now: own, published, plain text, within [kEditWindow].
-/// ADVISORY like every action here: the server decides and its refusal is presented.
-bool mayEditMessage(Message message, {DateTime? now}) {
-  if (!message.isMine || message.id == null || message.isDeleted || message.isSystem) return false;
+/// What the server says this viewer may do to OTHER people's messages in a chat, copied from Admin Web
+/// (`ChatThread.tsx`: `canModerate`, `viewerModerates`) and the API (`MessageService.deleteForEveryone`, `edit`):
+///
+/// * [moderates] is the conversation's `viewerModerates`: the author kinds (`teacher`, `contact`, `staff`) whose
+///   messages this viewer may edit and delete for everyone, at any time (PD-14). The server builds it from the
+///   viewer's standing in THIS chat (supervisor, backup, department manager, super admin), so no role name is
+///   read here.
+/// * [isManager] is `staffRole == 'manager'`: the server lets a manager delete for everyone at any time.
+/// * [isStaff] is the management account itself: who may open "Message info" on any published message.
+///
+/// ADVISORY: the server decides again and its refusal is shown. The default (nothing) is a parent's or a
+/// teacher's, whose menu does not change.
+class MessageRights {
+  const MessageRights({this.isStaff = false, this.isManager = false, this.moderates = const {}});
+
+  static const none = MessageRights();
+
+  final bool isStaff;
+  final bool isManager;
+  final Set<String> moderates;
+
+  /// The server's author kind for a message: `contact` (a parent), `teacher`, `staff`.
+  static String? authorKindOf(Message message) => switch (message.authorRole) {
+        ParticipantRole.parent => 'contact',
+        ParticipantRole.teacher => 'teacher',
+        ParticipantRole.admin => 'staff',
+        _ => null,
+      };
+
+  /// Someone else's message this viewer moderates here.
+  bool moderatesMessage(Message message) {
+    if (message.isMine) return false;
+    final kind = authorKindOf(message);
+    return kind != null && moderates.contains(kind);
+  }
+}
+
+/// Whether [message] may be edited by the viewer now: own, published, plain text, within [kEditWindow]; or -- PD-14 -- one
+/// they moderate here ([rights]), at any time. ADVISORY like every action here: the server decides and its refusal is
+/// presented.
+bool mayEditMessage(Message message, {DateTime? now, MessageRights rights = MessageRights.none}) {
+  final moderating = rights.moderatesMessage(message);
+  if ((!message.isMine && !moderating) || message.id == null || message.isDeleted || message.isSystem) return false;
   if (message.kind != MessageKind.text || message.card != null || message.attachments.isNotEmpty) return false;
   if (message.approvalState != ApprovalState.notRequired) return false;
   if (message.body.trim().isEmpty) return false;
+  if (moderating) return true;
   return (now ?? DateTime.now()).toUtc().difference(message.createdAt.toUtc()) < kEditWindow;
+}
+
+/// Whether "Delete for everyone" may be offered: the author's own published message (the server then applies its
+/// window: 60 minutes, managers none), a manager's, or one the viewer moderates here. Never a lesson report's card, which
+/// is deleted from the lesson record so the lesson is not counted with nothing in the chat.
+bool mayDeleteForEveryone(Message message, {MessageRights rights = MessageRights.none}) {
+  if (message.approvalState != ApprovalState.notRequired) return false;
+  if (message.card?.kind == 'lesson_report') return false;
+  return message.isMine || rights.isManager || rights.moderatesMessage(message);
 }
 
 /// The reactions a parent can leave.
@@ -79,6 +129,7 @@ Future<MessageActionResult?> showMessageActions(
   bool withMarks = false,
   bool withInfo = false,
   bool withReport = false,
+  MessageRights rights = MessageRights.none,
 }) {
   if (!canActOn(message)) return Future.value(null);
 
@@ -88,7 +139,8 @@ Future<MessageActionResult?> showMessageActions(
     // from and its last row disappears behind the tab bar.
     useRootNavigator: true,
     showDragHandle: true,
-    builder: (sheetContext) => _MessageActionsSheet(message: message, withMarks: withMarks, withInfo: withInfo, withReport: withReport),
+    builder: (sheetContext) =>
+        _MessageActionsSheet(message: message, withMarks: withMarks, withInfo: withInfo, withReport: withReport, rights: rights),
   );
 }
 
@@ -120,6 +172,7 @@ List<MessageAction> actionsFor(
   bool withInfo = false,
   bool withReport = false,
   DateTime? now,
+  MessageRights rights = MessageRights.none,
 }) {
   // PD-90: a sticker's body is the words printed on it; copying them is not offered, and a
   // sticker is not "opened" full-screen like a photo.
@@ -138,21 +191,21 @@ List<MessageAction> actionsFor(
     if (withMarks) MessageAction.star,
     if (withMarks && message.approvalState == ApprovalState.notRequired) MessageAction.pin,
     if (hasText) MessageAction.copy,
-    if (mayEditMessage(message, now: now)) MessageAction.edit,
+    if (mayEditMessage(message, now: now, rights: rights)) MessageAction.edit,
     if (openable) MessageAction.open,
     // PD-90: "حفظ الستيكر" on someone else's published sticker.
     if (maySaveSticker(message)) MessageAction.saveSticker,
     // PD-37: who read it -- one's OWN published message only; the server
     // answers the author and refuses anyone else.
-    if (withInfo && message.isMine && message.approvalState == ApprovalState.notRequired)
+    // A management account reads it on any published message (the server answers staff and the author).
+    if (withInfo && (message.isMine || rights.isStaff) && message.approvalState == ApprovalState.notRequired)
       MessageAction.info,
     if (withReport && mayReportMessage(message)) MessageAction.report,
     MessageAction.deleteForMe,
-    // Only the author's own message, and only one that actually reached
-    // everyone: a message still awaiting approval has been seen by nobody, so
-    // there is nothing to retract from anyone.
-    if (message.isMine && message.approvalState == ApprovalState.notRequired)
-      MessageAction.deleteForEveryone,
+    // The author's own message, and only one that actually reached everyone: a message still awaiting approval has
+    // been seen by nobody, so there is nothing to retract from anyone. A management account also gets it where the
+    // server says it moderates the author's kind, or is a manager ([MessageRights]).
+    if (mayDeleteForEveryone(message, rights: rights)) MessageAction.deleteForEveryone,
   ];
 }
 
@@ -183,17 +236,19 @@ class _MessageActionsSheet extends StatelessWidget {
     required this.withMarks,
     this.withInfo = false,
     this.withReport = false,
+    this.rights = MessageRights.none,
   });
 
   final Message message;
   final bool withMarks;
   final bool withInfo;
   final bool withReport;
+  final MessageRights rights;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final actions = actionsFor(message, withMarks: withMarks, withInfo: withInfo, withReport: withReport);
+    final actions = actionsFor(message, withMarks: withMarks, withInfo: withInfo, withReport: withReport, rights: rights);
     final mine = message.reactions.firstWhereOrNull((r) => r.mine)?.emoji;
 
     return SafeArea(

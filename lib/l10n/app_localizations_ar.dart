@@ -6749,4 +6749,185 @@ class L10nAr extends L10n {
 
   @override
   String get manageSoonBody => 'هذه الصفحة قيد الإعداد وستصل قريباً.';
+
+  @override
+  String get reactionsWhoAction => 'من تفاعل';
+
+  @override
+  String get reactionsWhoYou => 'أنت';
+
+  @override
+  String get reactionsWhoUnknown => 'شخص';
+
+  @override
+  String get mentionBannerLead => 'إشارة إليك من';
+
+  @override
+  String get mentionJoinAction => 'انضمام';
+
+  @override
+  String get mentionStepInAction => 'دخول المحادثة';
+
+  @override
+  String get mentionDismissAction => 'ليست لي';
+
+  @override
+  String get mentionJoinHint => 'الانضمام يتيح الرد هنا، ويظهر للعائلة.';
+
+  @override
+  String get mentionStepInHint =>
+      'الدخول إلى المحادثة يتيح الرد، ويظهر للعائلة.';
+
+  @override
+  String chatHeaderMembers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عضوًا',
+      few: '$count أعضاء',
+      two: 'عضوان',
+      one: 'عضو واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatHeaderLate(String amount) {
+    return '$amount متأخرة';
+  }
+
+  @override
+  String chatHeaderDue(String amount) {
+    return 'المستحق $amount';
+  }
+
+  @override
+  String packageExtrasLeft(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'متبقي $count حصة استثنائية لـ $name',
+      few: 'متبقي $count حصص استثنائية لـ $name',
+      two: 'متبقي حصتان استثنائيتان لـ $name',
+      one: 'متبقي حصة استثنائية واحدة لـ $name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String caseEscalatedBy(String name) {
+    return 'صعّد $name حالة إلى هذا القسم.';
+  }
+
+  @override
+  String caseEscalatedOwner(String name) {
+    return 'المسؤول: $name.';
+  }
+
+  @override
+  String get exportChatAction => 'تصدير المحادثة';
+
+  @override
+  String get exportChatBody =>
+      'سيتم تنزيل ملف zip يحتوي على نص المحادثة كاملًا مع الصور والملفات والرسائل الصوتية، بما فيها الملاحظات الداخلية. يحتوي على بيانات الأسر والأطفال، لذا احفظه في مكان آمن.';
+
+  @override
+  String get exportChatLogged => 'يُسجَّل كل تصدير في سجل التدقيق باسمك.';
+
+  @override
+  String get exportChatConfirm => 'حفظ ملف zip';
+
+  @override
+  String get exportChatWorking => 'جارٍ التجهيز…';
+
+  @override
+  String get exportChatDone => 'تم حفظ التصدير';
+
+  @override
+  String get exportChatFailed => 'تعذّر تجهيز التصدير. حاول مرة أخرى.';
+
+  @override
+  String get fullRecordAction => 'السجل الكامل';
+
+  @override
+  String get fullRecordTitle => 'السجل الكامل للمحادثة';
+
+  @override
+  String get fullRecordHint =>
+      'للمدير العام فقط: كل الرسائل كما هي محفوظة، ومنها المرفوضة والمحذوفة عند صاحبها والملاحظات الداخلية.';
+
+  @override
+  String fullRecordLatest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تُعرض آخر $count رسالة.',
+      few: 'تُعرض آخر $count رسائل.',
+      two: 'تُعرض آخر رسالتين.',
+      one: 'تُعرض آخر رسالة.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fullRecordEmpty => 'لا توجد رسائل في هذه المحادثة بعد.';
+
+  @override
+  String get fullRecordUnknownAuthor => 'مرسل غير معروف';
+
+  @override
+  String get fullRecordDeleted => 'تم حذف هذه الرسالة.';
+
+  @override
+  String get fullRecordAwaiting => 'بانتظار الموافقة';
+
+  @override
+  String get fullRecordRejected => 'مرفوضة';
+
+  @override
+  String get fullRecordKindFamily => 'العائلة';
+
+  @override
+  String get fullRecordKindStaff => 'موظف';
+
+  @override
+  String get fullRecordKindTeacher => 'معلم';
+
+  @override
+  String get fullRecordKindSystem => 'النظام';
+
+  @override
+  String fullRecordAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مرفقًا',
+      few: '$count مرفقات',
+      two: 'مرفقان',
+      one: 'مرفق واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sentByForYou(String name) {
+    return 'أرسلتها $name نيابةً عنكِ';
+  }
+
+  @override
+  String sentByYouCovering(String supervisor) {
+    return 'أنتِ، بدلًا من $supervisor';
+  }
+
+  @override
+  String sentByCoveringNoSupervisor(String name) {
+    return '$name، تغطية';
+  }
+
+  @override
+  String get forwardMaxMessages =>
+      'يمكن إعادة توجيه ٣٠ رسالة كحد أقصى في المرة الواحدة.';
+
+  @override
+  String get deleteForEveryoneRefused => 'لا يمكنك حذف هذه الرسالة للجميع.';
 }
