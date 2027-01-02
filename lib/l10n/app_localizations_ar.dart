@@ -12355,4 +12355,148 @@ class L10nAr extends L10n {
 
   @override
   String get smWalkNext => 'الطالب التالي';
+
+  @override
+  String get pdTabReceipts => 'الإيصالات';
+
+  @override
+  String get pdTabInstalments => 'الأقساط';
+
+  @override
+  String get pdTabFamilies => 'العائلات';
+
+  @override
+  String get pdReceiptsEmpty => 'لا توجد إيصالات تنتظر المراجعة.';
+
+  @override
+  String get pdReceiptsEmptyDecided => 'لا شيء هنا بعد.';
+
+  @override
+  String get pdInstalmentsEmpty => 'لا توجد أقساط في هذه القائمة.';
+
+  @override
+  String get pdDecideOnly => 'قرار الإيصالات لمن يسجّل المدفوعات فقط.';
+
+  @override
+  String get pdApprove => 'اعتماد';
+
+  @override
+  String get pdReject => 'رفض';
+
+  @override
+  String get pdAmountSent => 'المبلغ الذي أرسله ولي الأمر';
+
+  @override
+  String pdTransferredOn(String date) {
+    return 'حُوِّل بتاريخ $date';
+  }
+
+  @override
+  String get pdForWhat => 'لأجل';
+
+  @override
+  String get pdUploadedAt => 'وصل';
+
+  @override
+  String pdUploadedBy(String name) {
+    return 'من $name';
+  }
+
+  @override
+  String pdReviewedBy(String status, String name) {
+    return '$status بواسطة $name';
+  }
+
+  @override
+  String get pdNote => 'كتب ولي الأمر';
+
+  @override
+  String get pdHasNote => 'فيه ملاحظة';
+
+  @override
+  String get pdRejectReason => 'السبب المكتوب';
+
+  @override
+  String get pdOpenFile => 'فتح ملف الإيصال';
+
+  @override
+  String get pdFileFailed => 'تعذّر فتح الملف.';
+
+  @override
+  String get pdOpenFamily => 'فتح مدفوعات الأسرة';
+
+  @override
+  String pdApproveTitle(String label) {
+    return 'اعتماد $label';
+  }
+
+  @override
+  String get pdApproveHint =>
+      'الاعتماد يسجّل الدفعة على الأسرة. غيّر المبلغ أو اليوم فقط إذا وصل المال على نحو مختلف.';
+
+  @override
+  String get pdCorrectedAmount => 'المبلغ الواصل (اختياري)';
+
+  @override
+  String get pdInvalidAmount => 'اكتب مبلغًا صحيحًا.';
+
+  @override
+  String get pdPaidOn => 'يوم الوصول';
+
+  @override
+  String pdRejectTitle(String label) {
+    return 'رفض $label';
+  }
+
+  @override
+  String get pdRejectHint => 'يقرأ ولي الأمر هذا السبب.';
+
+  @override
+  String get pdApprovedDone => 'تم اعتماد الإيصال.';
+
+  @override
+  String get pdRejectedDone => 'تم رفض الإيصال.';
+
+  @override
+  String get pdFilterMine => 'الخاصة بي';
+
+  @override
+  String get pdFilterAll => 'الكل';
+
+  @override
+  String get pdFilterNone => 'بلا مشرفة';
+
+  @override
+  String pdDueOn(String date) {
+    return 'الاستحقاق $date';
+  }
+
+  @override
+  String pdDaysLate(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'متأخر $days يوم',
+      many: 'متأخر $days يومًا',
+      few: 'متأخر $days أيام',
+      two: 'متأخر يومين',
+      one: 'متأخر يومًا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pdSupervisorLine(String name) {
+    return 'المشرفة: $name';
+  }
+
+  @override
+  String pdFilterCount(String label, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$label ($count)',
+    );
+    return '$_temp0';
+  }
 }

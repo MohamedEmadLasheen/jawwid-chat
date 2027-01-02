@@ -12107,4 +12107,145 @@ class L10nEn extends L10n {
 
   @override
   String get smWalkNext => 'Next student';
+
+  @override
+  String get pdTabReceipts => 'Receipts';
+
+  @override
+  String get pdTabInstalments => 'Instalments';
+
+  @override
+  String get pdTabFamilies => 'Families';
+
+  @override
+  String get pdReceiptsEmpty => 'No receipts are waiting.';
+
+  @override
+  String get pdReceiptsEmptyDecided => 'Nothing here yet.';
+
+  @override
+  String get pdInstalmentsEmpty => 'No instalments in this list.';
+
+  @override
+  String get pdDecideOnly => 'Only payment recorders decide receipts.';
+
+  @override
+  String get pdApprove => 'Approve';
+
+  @override
+  String get pdReject => 'Reject';
+
+  @override
+  String get pdAmountSent => 'Amount the parent says they sent';
+
+  @override
+  String pdTransferredOn(String date) {
+    return 'Transferred on $date';
+  }
+
+  @override
+  String get pdForWhat => 'Paying for';
+
+  @override
+  String get pdUploadedAt => 'Sent';
+
+  @override
+  String pdUploadedBy(String name) {
+    return 'By $name';
+  }
+
+  @override
+  String pdReviewedBy(String status, String name) {
+    return '$status by $name';
+  }
+
+  @override
+  String get pdNote => 'The parent wrote';
+
+  @override
+  String get pdHasNote => 'Has a note';
+
+  @override
+  String get pdRejectReason => 'Reason given';
+
+  @override
+  String get pdOpenFile => 'Open the receipt file';
+
+  @override
+  String get pdFileFailed => 'The file could not be opened.';
+
+  @override
+  String get pdOpenFamily => 'Open the family payments';
+
+  @override
+  String pdApproveTitle(String label) {
+    return 'Approve $label';
+  }
+
+  @override
+  String get pdApproveHint =>
+      'Approving records the payment on the family. Change the amount or the day only if the money arrived differently.';
+
+  @override
+  String get pdCorrectedAmount => 'Amount received (optional)';
+
+  @override
+  String get pdInvalidAmount => 'Write a valid amount.';
+
+  @override
+  String get pdPaidOn => 'Arrived on';
+
+  @override
+  String pdRejectTitle(String label) {
+    return 'Reject $label';
+  }
+
+  @override
+  String get pdRejectHint => 'The parent reads this reason.';
+
+  @override
+  String get pdApprovedDone => 'The receipt was approved.';
+
+  @override
+  String get pdRejectedDone => 'The receipt was rejected.';
+
+  @override
+  String get pdFilterMine => 'Mine';
+
+  @override
+  String get pdFilterAll => 'All';
+
+  @override
+  String get pdFilterNone => 'No supervisor';
+
+  @override
+  String pdDueOn(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String pdDaysLate(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days late',
+      one: '1 day late',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pdSupervisorLine(String name) {
+    return 'Supervisor: $name';
+  }
+
+  @override
+  String pdFilterCount(String label, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$label ($count)',
+    );
+    return '$_temp0';
+  }
 }

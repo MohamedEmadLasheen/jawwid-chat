@@ -19,17 +19,32 @@ import '../domain/sales_billing.dart';
 ///
 /// Each result is a name, the family and how many children it has; nothing else about a
 /// parent is held. Tapping one opens that family's instalments.
-class SalesPaymentsScreen extends ConsumerStatefulWidget {
+class SalesPaymentsScreen extends StatelessWidget {
   const SalesPaymentsScreen({super.key});
+
+  /// How long typing must pause before the search is sent.
+  static const debounce = SalesFamilySearch.debounce;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(L10n.of(context).tabPayments)),
+    body: const SalesFamilySearch(),
+  );
+}
+
+/// The search and its results, without a frame: the Sales screen above wraps it, and the management Payments desk
+/// shows it as its Families tab.
+class SalesFamilySearch extends ConsumerStatefulWidget {
+  const SalesFamilySearch({super.key});
 
   /// How long typing must pause before the search is sent.
   static const debounce = Duration(milliseconds: 350);
 
   @override
-  ConsumerState<SalesPaymentsScreen> createState() => _SalesPaymentsScreenState();
+  ConsumerState<SalesFamilySearch> createState() => _SalesFamilySearchState();
 }
 
-class _SalesPaymentsScreenState extends ConsumerState<SalesPaymentsScreen> {
+class _SalesFamilySearchState extends ConsumerState<SalesFamilySearch> {
   final _controller = TextEditingController();
   Timer? _debounce;
 
@@ -45,7 +60,7 @@ class _SalesPaymentsScreenState extends ConsumerState<SalesPaymentsScreen> {
 
   void _onChanged(String value) {
     _debounce?.cancel();
-    _debounce = Timer(SalesPaymentsScreen.debounce, () {
+    _debounce = Timer(SalesFamilySearch.debounce, () {
       if (!mounted) return;
       final next = value.trim();
       if (next != _query) setState(() => _query = next);
@@ -57,35 +72,41 @@ class _SalesPaymentsScreenState extends ConsumerState<SalesPaymentsScreen> {
     final l10n = L10n.of(context);
     final state = ref.watch(parentSearchProvider(_query));
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.tabPayments)),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing4, vertical: Spacing.spacing2),
-            child: TextField(
-              key: const ValueKey('sales-payments-search'),
-              controller: _controller,
-              onChanged: _onChanged,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: l10n.salesSearchHint,
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Spacing.spacing4,
+            vertical: Spacing.spacing2,
+          ),
+          child: TextField(
+            key: const ValueKey('sales-payments-search'),
+            controller: _controller,
+            onChanged: _onChanged,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: l10n.salesSearchHint,
+              border: const OutlineInputBorder(),
+              isDense: true,
             ),
           ),
-          Expanded(
-            child: state.when(
-              skipLoadingOnRefresh: true,
-              loading: () => const JawwidLoadingView(),
-              error: (error, _) => _SearchError(error: error, onRetry: () => ref.invalidate(parentSearchProvider(_query))),
-              data: (result) => _Results(result: result, onRefresh: () => ref.refresh(parentSearchProvider(_query).future)),
+        ),
+        Expanded(
+          child: state.when(
+            skipLoadingOnRefresh: true,
+            loading: () => const JawwidLoadingView(),
+            error: (error, _) => _SearchError(
+              error: error,
+              onRetry: () => ref.invalidate(parentSearchProvider(_query)),
+            ),
+            data: (result) => _Results(
+              result: result,
+              onRefresh: () => ref.refresh(parentSearchProvider(_query).future),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -103,7 +124,10 @@ class _Results extends StatelessWidget {
     final tokens = JawwidTokens.of(context);
 
     if (result.items.isEmpty) {
-      return JawwidEmptyView(icon: Icons.person_search_outlined, title: l10n.salesSearchEmpty);
+      return JawwidEmptyView(
+        icon: Icons.person_search_outlined,
+        title: l10n.salesSearchEmpty,
+      );
     }
 
     return RefreshIndicator(
@@ -114,16 +138,28 @@ class _Results extends StatelessWidget {
           for (final hit in result.items)
             ListTile(
               key: ValueKey('sales-parent-${hit.id}'),
-              leading: JawwidAvatar(displayName: hit.name, imageUrl: hit.avatarUrl),
-              title: ContentText(hit.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              leading: JawwidAvatar(
+                displayName: hit.name,
+                imageUrl: hit.avatarUrl,
+              ),
+              title: ContentText(
+                hit.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               subtitle: ContentText(
                 '${hit.familyName} · ${l10n.salesChildrenCount(hit.childrenCount)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: tokens.colorTextSecondary),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: tokens.colorTextSecondary,
+                ),
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(Routes.salesFamilyBilling(hit.familyId), extra: hit.familyName),
+              onTap: () => context.push(
+                Routes.salesFamilyBilling(hit.familyId),
+                extra: hit.familyName,
+              ),
             ),
           if (result.truncated)
             Padding(
@@ -131,7 +167,9 @@ class _Results extends StatelessWidget {
               child: Text(
                 l10n.salesSearchTruncated,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: tokens.colorTextSecondary),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: tokens.colorTextSecondary,
+                ),
               ),
             ),
         ],
@@ -151,7 +189,10 @@ class _SearchError extends StatelessWidget {
     final l10n = L10n.of(context);
     final appError = asAppErrorOf(error);
     if (appError.kind == AppErrorKind.forbidden) {
-      return JawwidEmptyView(icon: Icons.lock_outline, title: l10n.salesPaymentsDenied);
+      return JawwidEmptyView(
+        icon: Icons.lock_outline,
+        title: l10n.salesPaymentsDenied,
+      );
     }
     final message = ErrorPresenter.present(appError, l10n);
     return JawwidErrorView(

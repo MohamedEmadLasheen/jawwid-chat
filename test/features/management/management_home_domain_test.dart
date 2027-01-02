@@ -33,6 +33,11 @@ void main() {
       '/chats?view=waiting&supervisor=s1',
     );
     expect(HomeTarget.web(ManageWebPage.hiring), '/manage/web/hiring');
+    // The receipts and the late instalments open the native Payments desk, not a web page.
+    expect(HomeTarget.receipts, '/manage/payments?tab=receipts');
+    expect(HomeTarget.instalments, '/manage/payments?tab=instalments');
+    expect(ManageWebPage.tryParse('receipts'), isNull);
+    expect(ManageWebPage.tryParse('instalments'), isNull);
     expect(ManageWebPage.tryParse('hiring'), ManageWebPage.hiring);
     expect(ManageWebPage.tryParse('../secret'), isNull);
     expect(ManageWebPage.hiring.query, {'stage': 'management_meeting'});
