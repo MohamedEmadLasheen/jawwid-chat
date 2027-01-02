@@ -17,6 +17,7 @@ import 'phone_week.dart';
 import 'saved_views_sheet.dart';
 import 'schedule_filters_sheet.dart';
 import 'schedule_text.dart';
+import 'students_board.dart';
 
 /// The management schedule: a true grid (teachers x time), the web's own phone layout, the server's numbers.
 /// A supervisor opens on his own students (`viewer.scope`), read from the server's answer and never from a role name.
@@ -69,8 +70,6 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         error: (e, _) => _Failure(error: e, onRetry: () => ref.invalidate(calendarSummaryProvider(q))),
         data: (d) => MonthAgenda(data: d, onOpenDay: (day) => _set(_s.copyWith(view: ScheduleViewMode.day, date: day))),
       );
-    } else if (_s.view == ScheduleViewMode.students) {
-      body = JawwidEmptyView(title: l10n.mgsViewStudents, body: l10n.mgsStudentsHint('0', '0'), icon: Icons.groups_outlined);
     } else {
       final win = ref.watch(calendarWindowProvider(q));
       final data = win.asData?.value ?? _last;
@@ -81,7 +80,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           error: (e, _) => _Failure(error: e, onRetry: () => ref.invalidate(calendarWindowProvider(q))),
           data: (_) => const SizedBox.shrink(),
         );
-      } else if (data.teachers.isEmpty) {
+      } else if (data.teachers.isEmpty && _s.view != ScheduleViewMode.students) {
         body = JawwidEmptyView(title: l10n.mgsNoTeachers, icon: Icons.event_busy_outlined);
       } else {
         final findings = findIssues(data);
@@ -93,6 +92,19 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
         body = _s.view == ScheduleViewMode.week
             ? PhoneWeek(data: data, findings: findings, today: today, onLesson: open)
+            : _s.view == ScheduleViewMode.students
+            ? StudentsBoard(
+                data: data,
+                day: _s.date,
+                learners: opts?.learners ?? const [],
+                findings: findings,
+                now: AppClock.now(),
+                isToday: _s.date == today,
+                zone: settings.zone,
+                detailed: settings.detailed,
+                hideEmpty: settings.hideEmpty,
+                onLesson: open,
+              )
             : DayBoard(
                 data: data,
                 day: _s.date,

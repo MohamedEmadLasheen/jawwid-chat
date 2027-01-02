@@ -88,11 +88,15 @@ class _FrozenGridState extends State<FrozenGrid> {
   Widget build(BuildContext context) {
     final rows = widget.rows;
     final theme = Theme.of(context);
+    // Rows of one height (the students board) use a fixed extent: a per-row extent builder makes every layout walk the
+    // rows from the top, which for thousands of rows costs several times the frame budget.
+    final uniform = rows.isNotEmpty && rows.every((r) => r.height == rows.first.height);
     Widget list(bool heads) => ListView.builder(
       controller: heads ? _heads : _tracks,
       padding: EdgeInsets.zero,
       itemCount: rows.length,
-      itemExtentBuilder: (i, _) => rows[i].height,
+      itemExtent: uniform ? rows.first.height : null,
+      itemExtentBuilder: uniform ? null : (i, _) => rows[i].height,
       itemBuilder: (context, i) => RepaintBoundary(key: ValueKey(rows[i].key ?? i), child: SizedBox(height: rows[i].height, child: heads ? rows[i].head : rows[i].track)),
     );
 

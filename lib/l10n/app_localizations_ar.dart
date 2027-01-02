@@ -11297,6 +11297,20 @@ class L10nAr extends L10n {
   String get mgsBoardCorner => 'المعلم';
 
   @override
+  String get mgsStudentsBoardLabel => 'لوحة الطلاب: الطلاب حسب الوقت';
+
+  @override
+  String get mgsStudentsBoardCorner => 'الطالب';
+
+  @override
+  String get mgsNoStudents => 'لا يوجد طالب يطابق عوامل التصفية هذه.';
+
+  @override
+  String mgsStudentLessonWith(String name, String teacher) {
+    return '$name مع $teacher';
+  }
+
+  @override
   String get mgsBoardCount => 'الحصص';
 
   @override
