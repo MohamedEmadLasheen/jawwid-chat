@@ -12,6 +12,17 @@ import '../../lessons/presentation/lesson_card_view.dart' show cardPreviewTitle;
 import '../../messages/application/chat_activity.dart';
 import '../../messages/application/drafts_controller.dart' show DraftPreview;
 import '../../messages/presentation/chat_status_line.dart';
+import '../domain/management_feed.dart' show WaitTone, waitTone;
+
+/// What a MANAGEMENT row shows on top of the ordinary one (the web's `ConversationRow`): whose chat it is, how long a
+/// family has waited, who wrote the last message, the cover, favourite and pin marks, and a pending summons. Null for
+/// everyone else, so a parent's and a teacher's row is exactly what it was.
+class ManagementRowInfo {
+  const ManagementRowInfo({required this.viewerId});
+
+  /// The signed-in staff member: a supervisor's own chats do not name her, and a cover mark is for the cover herself.
+  final String? viewerId;
+}
 
 /// One row of the chat list.
 ///
@@ -34,10 +45,14 @@ class ConversationTile extends StatelessWidget {
     this.draft,
     this.draftPreview,
     this.activity,
+    this.management,
   });
 
   final Conversation conversation;
   final DateTime now;
+
+  /// Management accounts only: the extra facts of the management list (see [ManagementRowInfo]).
+  final ManagementRowInfo? management;
 
   /// Someone typing or recording here right now: said instead of the last message, in the accent colour.
   final ChatActivitySummary? activity;
@@ -76,16 +91,27 @@ class ConversationTile extends StatelessWidget {
     // One semantic string for the whole row, so a screen reader announces it as a unit
     // rather than reading five disconnected fragments.
     final semanticLabel = [
-      conversation.displayTitle(l10n.supervisionChatTitle, trialGroupLabel: l10n.trialGroupTitle),
+      conversation.displayTitle(
+        l10n.supervisionChatTitle,
+        trialGroupLabel: l10n.trialGroupTitle,
+      ),
       if (conversation.isTrialGroup) l10n.trialBadge,
       if (conversation.handledByLabel != null)
         l10n.handledBy(conversation.handledByLabel!),
       if (conversation.hasHeld) l10n.heldRowLabel,
-      if (conversation.unreadCount > 0) l10n.unreadCount(conversation.unreadCount) else if (conversation.markedUnread) l10n.markedUnreadLabel,
+      if (conversation.unreadCount > 0)
+        l10n.unreadCount(conversation.unreadCount)
+      else if (conversation.markedUnread)
+        l10n.markedUnreadLabel,
       if (conversation.isMentioned) l10n.mentionedMark,
       if (conversation.isPinned) l10n.favoriteLabel,
       if (conversation.isMuted) l10n.mutedLabel,
       if (conversation.isArchived) l10n.archivedLabel,
+      if (management != null && conversation.isFavorite) l10n.favoriteLabel,
+      if (management != null && conversation.needsReply)
+        l10n.mgmtWaitedLabel(
+          _waitedFor(l10n, now.difference(conversation.updatedAt)),
+        ),
     ].join('. ');
 
     return Semantics(
@@ -94,198 +120,362 @@ class ConversationTile extends StatelessWidget {
       child: ExcludeSemantics(
         child: Material(
           // PD-80: a chat with an undecided held message is red (a tint AND a labelled shield: never colour alone).
-          color: conversation.hasHeld ? tokens.colorStatusDangerBg : Colors.transparent,
+          color: conversation.hasHeld
+              ? tokens.colorStatusDangerBg
+              : Colors.transparent,
           child: InkWell(
-          key: conversation.hasHeld ? const ValueKey('conversation-held-row') : null,
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // A right-click opens the same menu on a laptop.
-          onSecondaryTap: onLongPress,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 76),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Spacing.spacing5,
-                vertical: Spacing.spacing4,
-              ),
-              child: Row(
-                children: [
-                  // The WHOLE row opens the conversation, avatar and name included,
-                  // as in WhatsApp (owner 2026-10-24: tapping a group's avatar used to
-                  // land on Group Info). Group Info and a person's profile are one tap
-                  // further, from the chat header.
-                  JawwidAvatar(
-                    displayName: conversation.displayTitle(l10n.supervisionChatTitle, trialGroupLabel: l10n.trialGroupTitle),
-                    imageUrl: conversation.avatarUrl,
-                    size: Sizes.avatarLg,
-                  ),
-                  const SizedBox(width: Spacing.spacing4),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Laid out in the name's own direction: this UI can be in
-                        // English while every name in it is Arabic, and vice versa.
-                        Row(
-                          children: [
-                            Flexible(
-                              flex: 3,
-                              child: ContentText(
-                                conversation.displayTitle(l10n.supervisionChatTitle, trialGroupLabel: l10n.trialGroupTitle),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight:
-                                      unread ? FontWeight.w700 : FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            // PD-97: a student with several subjects: the subject beside the name, on the primary subject's chat too
-                            // (an added subject's chat title already carries it).
-                            if (conversation.subjectName != null && !conversation.title.contains(conversation.subjectName!)) ...[
-                              const SizedBox(width: Spacing.spacing2),
+            key: conversation.hasHeld
+                ? const ValueKey('conversation-held-row')
+                : null,
+            onTap: onTap,
+            onLongPress: onLongPress,
+            // A right-click opens the same menu on a laptop.
+            onSecondaryTap: onLongPress,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 76),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.spacing5,
+                  vertical: Spacing.spacing4,
+                ),
+                child: Row(
+                  children: [
+                    // The WHOLE row opens the conversation, avatar and name included,
+                    // as in WhatsApp (owner 2026-10-24: tapping a group's avatar used to
+                    // land on Group Info). Group Info and a person's profile are one tap
+                    // further, from the chat header.
+                    JawwidAvatar(
+                      displayName: conversation.displayTitle(
+                        l10n.supervisionChatTitle,
+                        trialGroupLabel: l10n.trialGroupTitle,
+                      ),
+                      imageUrl: conversation.avatarUrl,
+                      size: Sizes.avatarLg,
+                    ),
+                    const SizedBox(width: Spacing.spacing4),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Laid out in the name's own direction: this UI can be in
+                          // English while every name in it is Arabic, and vice versa.
+                          Row(
+                            children: [
                               Flexible(
-                                flex: 2,
+                                flex: 3,
                                 child: ContentText(
-                                  conversation.subjectName!,
-                                  key: ValueKey('conversation-subject-${conversation.id}'),
+                                  conversation.displayTitle(
+                                    l10n.supervisionChatTitle,
+                                    trialGroupLabel: l10n.trialGroupTitle,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: unread
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                  ),
                                 ),
                               ),
+                              // PD-97: a student with several subjects: the subject beside the name, on the primary subject's chat too
+                              // (an added subject's chat title already carries it).
+                              if (conversation.subjectName != null &&
+                                  !conversation.title.contains(
+                                    conversation.subjectName!,
+                                  )) ...[
+                                const SizedBox(width: Spacing.spacing2),
+                                Flexible(
+                                  flex: 2,
+                                  child: ContentText(
+                                    conversation.subjectName!,
+                                    key: ValueKey(
+                                      'conversation-subject-${conversation.id}',
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (conversation.counterpartVerified) ...[
+                                const SizedBox(width: Spacing.spacing1),
+                                const VerifiedBadge(),
+                              ],
+                              // PD-32: a trial group says so beside its name.
+                              if (conversation.isTrialGroup) ...[
+                                const SizedBox(width: Spacing.spacing2),
+                                const Flexible(child: TrialBadge()),
+                              ],
+                              if (conversation.hasHeld) ...[
+                                const SizedBox(width: Spacing.spacing2),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: _HeldMark(
+                                      count: conversation.heldCount,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
-                            if (conversation.counterpartVerified) ...[
-                              const SizedBox(width: Spacing.spacing1),
-                              const VerifiedBadge(),
-                            ],
-                            // PD-32: a trial group says so beside its name.
-                            if (conversation.isTrialGroup) ...[
-                              const SizedBox(width: Spacing.spacing2),
-                              const TrialBadge(),
-                            ],
-                            if (conversation.hasHeld) ...[
-                              const SizedBox(width: Spacing.spacing2),
-                              _HeldMark(count: conversation.heldCount),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: Spacing.spacing1),
-                        if (activity case final activity?)
-                          Text(
-                            activityLine(l10n, activity, direct: conversation.kind.isDirect),
-                            key: const ValueKey('conversation-activity'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          )
-                        else
-                        _Preview(
-                          conversation: conversation,
-                          unread: unread,
-                          draft: draftPreview ?? (draft == null ? null : DraftPreview(text: draft!)),
-                        ),
-                        if (conversation.labels.isNotEmpty) ...[
-                          const SizedBox(height: Spacing.spacing1),
-                          RowLabelChips(labels: conversation.labels),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: Spacing.spacing3),
-                  // The trailing column is fixed at the row's start alignment so the stamp
-                  // sits on the name's baseline and the badge hangs beneath it, exactly
-                  // where the eye expects to find it.
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        stamp,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: unread
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                          fontWeight:
-                              unread ? FontWeight.w700 : FontWeight.w400,
-                        ),
-                      ),
-                      const SizedBox(height: Spacing.spacing2),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // PD-36: mentioned here, not opened since.
-                          if (conversation.isMentioned)
-                            Padding(
-                              key: const ValueKey('conversation-mentioned'),
-                              padding: const EdgeInsetsDirectional.only(
-                                end: Spacing.spacing2,
-                              ),
-                              child: Icon(
-                                Icons.alternate_email,
-                                size: 14,
-                                color: tokens.colorAccentStrong,
-                              ),
-                            ),
-                          if (conversation.isPinned)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                end: Spacing.spacing2,
-                              ),
-                              child: Icon(
-                                Icons.star,
-                                size: 14,
-                                color: tokens.colorAccent,
-                              ),
-                            ),
-                          if (conversation.isMuted)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                end: Spacing.spacing2,
-                              ),
-                              child: Icon(
-                                Icons.notifications_off_outlined,
-                                size: 14,
+                          ),
+                          if (management != null &&
+                              conversation.supervisor != null &&
+                              conversation.supervisor!.id !=
+                                  management!.viewerId)
+                            ContentText(
+                              conversation.supervisor!.name,
+                              key: const ValueKey('row-supervisor'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          if (conversation.unreadCount > 0)
-                            _UnreadBadge(count: conversation.unreadCount)
-                          else if (conversation.markedUnread)
-                            // PD-91: marked unread by hand: a plain dot, no number.
-                            Container(
-                              key: const ValueKey('conversation-marked-unread-dot'),
-                              width: 12,
-                              height: 12,
-                              margin: const EdgeInsetsDirectional.only(end: 4),
-                              decoration: BoxDecoration(color: theme.colorScheme.primary, shape: BoxShape.circle),
+                          const SizedBox(height: Spacing.spacing1),
+                          if (activity case final activity?)
+                            Text(
+                              activityLine(
+                                l10n,
+                                activity,
+                                direct: conversation.kind.isDirect,
+                              ),
+                              key: const ValueKey('conversation-activity'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          else
+                            _Preview(
+                              conversation: conversation,
+                              unread: unread,
+                              draft:
+                                  draftPreview ??
+                                  (draft == null
+                                      ? null
+                                      : DraftPreview(text: draft!)),
+                              who: management == null
+                                  ? null
+                                  : _lastWho(l10n, conversation),
                             ),
+                          if (conversation.labels.isNotEmpty) ...[
+                            const SizedBox(height: Spacing.spacing1),
+                            RowLabelChips(labels: conversation.labels),
+                          ],
                         ],
                       ),
-                    ],
-                  ),
-                  if (onMenu != null)
-                    IconButton(
-                      key: const ValueKey('conversation-row-menu'),
-                      icon: const Icon(Icons.more_vert, size: 20),
-                      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onMenu,
                     ),
-                ],
+                    const SizedBox(width: Spacing.spacing3),
+                    // The trailing column is fixed at the row's start alignment so the stamp
+                    // sits on the name's baseline and the badge hangs beneath it, exactly
+                    // where the eye expects to find it.
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (management != null && conversation.needsReply)
+                          _WaitedMark(since: conversation.updatedAt, now: now)
+                        else
+                          Text(
+                            stamp,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: unread
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                              fontWeight: unread
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        const SizedBox(height: Spacing.spacing2),
+                        _Marks(
+                          wrap: management != null,
+                          children: [
+                            // PD-36: mentioned here, not opened since.
+                            if (conversation.isMentioned)
+                              Padding(
+                                key: const ValueKey('conversation-mentioned'),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: Spacing.spacing2,
+                                ),
+                                child: Icon(
+                                  Icons.alternate_email,
+                                  size: 14,
+                                  color: tokens.colorAccentStrong,
+                                ),
+                              ),
+                            if (management != null &&
+                                conversation.cover != null &&
+                                conversation.cover!.coverId != null &&
+                                conversation.cover!.coverId ==
+                                    management!.viewerId)
+                              Padding(
+                                key: const ValueKey('conversation-cover-mark'),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: Spacing.spacing2,
+                                ),
+                                child: Tooltip(
+                                  message: l10n.mgmtRowCoveringFor(
+                                    conversation.cover!.supervisorName,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.swap_horiz,
+                                        size: 14,
+                                        color: tokens.colorAccentStrong,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Flexible(
+                                        child: Text(
+                                          l10n.mgmtRowCovering,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: tokens.colorAccentStrong,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (management != null && conversation.isFavorite)
+                              Padding(
+                                key: const ValueKey(
+                                  'conversation-favorite-mark',
+                                ),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: Spacing.spacing2,
+                                ),
+                                child: Icon(
+                                  Icons.favorite,
+                                  size: 14,
+                                  color: tokens.colorAccent,
+                                ),
+                              ),
+                            if (conversation.isPinned)
+                              Padding(
+                                key: management != null
+                                    ? const ValueKey('conversation-pinned-mark')
+                                    : null,
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: Spacing.spacing2,
+                                ),
+                                child: Icon(
+                                  management != null
+                                      ? Icons.push_pin
+                                      : Icons.star,
+                                  size: 14,
+                                  color: tokens.colorAccent,
+                                ),
+                              ),
+                            if (conversation.isMuted)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: Spacing.spacing2,
+                                ),
+                                child: Icon(
+                                  Icons.notifications_off_outlined,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            if (management != null &&
+                                conversation.summonsPending)
+                              Container(
+                                key: const ValueKey(
+                                  'conversation-summoned-badge',
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: tokens.colorAccent.withValues(
+                                    alpha: 0.18,
+                                  ),
+                                  borderRadius: const BorderRadius.all(
+                                    Radii.radiusFull,
+                                  ),
+                                ),
+                                child: Text(
+                                  l10n.mgmtRowMentioned,
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              )
+                            else if (conversation.unreadCount > 0)
+                              _UnreadBadge(count: conversation.unreadCount)
+                            else if (conversation.markedUnread)
+                              // PD-91: marked unread by hand: a plain dot, no number.
+                              Container(
+                                key: const ValueKey(
+                                  'conversation-marked-unread-dot',
+                                ),
+                                width: 12,
+                                height: 12,
+                                margin: const EdgeInsetsDirectional.only(
+                                  end: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    if (onMenu != null)
+                      IconButton(
+                        key: const ValueKey('conversation-row-menu'),
+                        icon: const Icon(Icons.more_vert, size: 20),
+                        tooltip: MaterialLocalizations.of(context)
+                            .showMenuTooltip,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onMenu,
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The small marks and the unread badge at the row's trailing edge. A management row carries more of them (cover,
+/// favourite, pin, mute, the wait), so there they wrap onto a second line instead of pushing the row wider than the
+/// phone; everyone else's row is the single line it always was.
+class _Marks extends StatelessWidget {
+  const _Marks({required this.wrap, required this.children});
+
+  final bool wrap;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => wrap
+      ? ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 132),
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 2,
+            children: children,
+          ),
+        )
+      : Row(mainAxisSize: MainAxisSize.min, children: children);
 }
 
 /// PD-80: the small red label on a chat that has a held message waiting for a decision.
@@ -303,14 +493,21 @@ class _HeldMark extends StatelessWidget {
       key: const ValueKey('conversation-held-mark'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.shield_outlined, size: 14, color: tokens.colorStatusDangerFg),
+        Icon(
+          Icons.shield_outlined,
+          size: 14,
+          color: tokens.colorStatusDangerFg,
+        ),
         const SizedBox(width: Spacing.spacing1),
-        Text(
-          count > 1 ? '${l10n.heldRowLabel} $count' : l10n.heldRowLabel,
-          maxLines: 1,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: tokens.colorStatusDangerFg,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            count > 1 ? '${l10n.heldRowLabel} $count' : l10n.heldRowLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: tokens.colorStatusDangerFg,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -322,11 +519,19 @@ class _HeldMark extends StatelessWidget {
 /// message. One line, never two — two-line previews halve how many conversations fit on a
 /// phone screen, and this list exists to be scanned.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.conversation, required this.unread, this.draft});
+  const _Preview({
+    required this.conversation,
+    required this.unread,
+    this.draft,
+    this.who,
+  });
 
   final Conversation conversation;
   final bool unread;
   final DraftPreview? draft;
+
+  /// Management rows: who wrote the last message ("You", or the writer), said before the text.
+  final String? who;
 
   @override
   Widget build(BuildContext context) {
@@ -344,9 +549,16 @@ class _Preview extends StatelessWidget {
             key: const ValueKey('conversation-observed-tag'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.tertiary),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.tertiary,
+            ),
           ),
-          _PreviewText(conversation: conversation, unread: unread, draft: draft),
+          _PreviewText(
+            conversation: conversation,
+            unread: unread,
+            draft: draft,
+            who: who,
+          ),
         ],
       );
     }
@@ -365,21 +577,37 @@ class _Preview extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
           ),
-          _PreviewText(conversation: conversation, unread: unread, draft: draft),
+          _PreviewText(
+            conversation: conversation,
+            unread: unread,
+            draft: draft,
+            who: who,
+          ),
         ],
       );
     }
 
-    return _PreviewText(conversation: conversation, unread: unread, draft: draft);
+    return _PreviewText(
+      conversation: conversation,
+      unread: unread,
+      draft: draft,
+      who: who,
+    );
   }
 }
 
 class _PreviewText extends StatelessWidget {
-  const _PreviewText({required this.conversation, required this.unread, this.draft});
+  const _PreviewText({
+    required this.conversation,
+    required this.unread,
+    this.draft,
+    this.who,
+  });
 
   final Conversation conversation;
   final bool unread;
   final DraftPreview? draft;
+  final String? who;
 
   @override
   Widget build(BuildContext context) {
@@ -395,14 +623,15 @@ class _PreviewText extends StatelessWidget {
     final draft = this.draft;
     final words = draft == null ? null : draftWords(draft.text);
     // PD-95: the first words -- or, with none, a mark for the photo or the recording it holds.
-    final shown = words ??
+    final shown =
+        words ??
         (draft == null
             ? null
             : draft.hasPhoto
-                ? l10n.draftPhotoMark
-                : draft.hasRecording
-                    ? l10n.draftRecordingMark
-                    : null);
+            ? l10n.draftPhotoMark
+            : draft.hasRecording
+            ? l10n.draftRecordingMark
+            : null);
     if (draft != null && shown != null) {
       final owner = draft.ownerName;
       return Row(
@@ -415,18 +644,41 @@ class _PreviewText extends StatelessWidget {
             ),
           ),
           Flexible(
-            child: ContentText(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+            child: ContentText(
+              shown,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
         ],
       );
     }
 
     // Without this, an Arabic sentence in an English UI puts its full stop on the left.
-    return ContentText(
+    final text = ContentText(
       previewText(conversation, L10n.of(context)),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: style,
+    );
+    final said = who;
+    if (said == null || conversation.lastMessageKind == 'held') return text;
+    // Management rows say who wrote it: "You:" / "Name:", then what was said in its own direction.
+    return Row(
+      children: [
+        Flexible(
+          flex: 2,
+          child: Text(
+            '$said: ',
+            key: const ValueKey('conversation-last-who'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        Flexible(flex: 5, child: text),
+      ],
     );
   }
 }
@@ -471,7 +723,8 @@ class _UnreadBadge extends StatelessWidget {
 /// note, a video, a file, a deleted message or a system event -- a word for it
 /// in the reader's language (the server sends the kind, never wording).
 String previewText(Conversation conversation, L10n l10n) {
-  if (conversation.lastMessagePreview.isNotEmpty) return conversation.lastMessagePreview;
+  if (conversation.lastMessagePreview.isNotEmpty)
+    return conversation.lastMessagePreview;
   final kind = conversation.lastMessageKind;
   if (kind == null) return '';
   if (kind.startsWith('system:')) {
@@ -492,7 +745,9 @@ String previewText(Conversation conversation, L10n l10n) {
     };
   }
   // RQA-F4: a card (a lesson report, a make-up booked, ...) is named, never a blank row.
-  if (kind.startsWith('card:')) return cardPreviewTitle(kind.substring('card:'.length), l10n) ?? l10n.systemUpdate;
+  if (kind.startsWith('card:'))
+    return cardPreviewTitle(kind.substring('card:'.length), l10n) ??
+        l10n.systemUpdate;
   return switch (kind) {
     'sticker' => l10n.stickerLabel,
     'image' => l10n.attachmentPhotoLabel,
@@ -504,6 +759,24 @@ String previewText(Conversation conversation, L10n l10n) {
     'held' => l10n.heldPreview,
     _ => '',
   };
+}
+
+/// The colour of a label key ('1'..'8'); an unknown key reads as the first.
+Color labelTone(String key) => labelTones[key] ?? labelTones['1']!;
+
+/// A label as a small chip (the same look as on a row), for the filter row and the labels sheet.
+class LabelChip extends StatelessWidget {
+  const LabelChip({super.key, required this.name, required this.color});
+
+  final String name;
+  final String color;
+
+  @override
+  Widget build(BuildContext context) => _Chip(
+    text: name,
+    tone: labelTone(color),
+    dark: Theme.of(context).brightness == Brightness.dark,
+  );
 }
 
 /// How many chips a row shows before "+N".
@@ -530,7 +803,12 @@ class RowLabelChips extends StatelessWidget {
           Flexible(
             child: Padding(
               padding: const EdgeInsetsDirectional.only(end: 4),
-              child: _Chip(key: const ValueKey('row-label-chip'), text: l.name, tone: labelTones[l.color] ?? labelTones['1']!, dark: dark),
+              child: _Chip(
+                key: const ValueKey('row-label-chip'),
+                text: l.name,
+                tone: labelTone(l.color),
+                dark: dark,
+              ),
             ),
           ),
         if (more > 0)
@@ -547,7 +825,13 @@ class RowLabelChips extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({super.key, required this.text, required this.tone, required this.dark, this.ltr = false});
+  const _Chip({
+    super.key,
+    required this.text,
+    required this.tone,
+    required this.dark,
+    this.ltr = false,
+  });
 
   final String text;
 
@@ -572,8 +856,68 @@ class _Chip extends StatelessWidget {
         textDirection: ltr ? TextDirection.ltr : null,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w500, height: 1.5),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: fg,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          height: 1.5,
+        ),
       ),
+    );
+  }
+}
+
+/// Who wrote the newest message, as a management row says it: "You", or the writer's name; null when it is a system
+/// event, or the payload does not name the writer.
+String? _lastWho(L10n l10n, Conversation c) {
+  final kind = c.lastMessageKind;
+  if (kind != null && (kind.startsWith('system:') || kind == 'deleted'))
+    return null;
+  return c.lastFromViewer ? l10n.mgmtRowYou : c.lastAuthorName;
+}
+
+/// "18 minutes", "3 hours", "2 days": how long something has waited, in words.
+String _waitedFor(L10n l10n, Duration waited) {
+  final minutes = waited.inMinutes < 0 ? 0 : waited.inMinutes;
+  if (minutes < 60) return l10n.mgmtWaitMinutes(minutes < 1 ? 1 : minutes);
+  if (minutes < 1440) return l10n.mgmtWaitHours((minutes / 60).round());
+  return l10n.mgmtWaitDays((minutes / 1440).round());
+}
+
+/// A family owed an answer: how long it has waited is the row's one emphasised fact, grey, then amber, then red. Never
+/// colour alone: the hourglass and the words say it too.
+class _WaitedMark extends StatelessWidget {
+  const _WaitedMark({required this.since, required this.now});
+
+  final DateTime since;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final tokens = JawwidTokens.of(context);
+    final tone = waitTone(since, now);
+    final color = switch (tone) {
+      WaitTone.calm => theme.colorScheme.onSurfaceVariant,
+      WaitTone.soon => tokens.colorStatusWarningFg,
+      WaitTone.late => tokens.colorStatusDangerFg,
+    };
+    final age = _waitedFor(l10n, now.difference(since));
+    return Row(
+      key: ValueKey('conversation-waited-${tone.name}'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.hourglass_bottom, size: 14, color: color),
+        const SizedBox(width: 2),
+        Text(
+          age,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

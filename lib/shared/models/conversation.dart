@@ -75,10 +75,25 @@ class LearnerRef {
 /// ("Amira is covering for Noura until 3 Nov"). Straight from the server's
 /// `cover`; the client never works it out.
 class ConversationCover {
-  const ConversationCover({required this.supervisorName, required this.coverName});
+  const ConversationCover({
+    required this.supervisorName,
+    required this.coverName,
+    this.coverId,
+  });
 
   final String supervisorName;
   final String coverName;
+
+  /// The covering person's id, so the list can mark "you are covering here" for THAT viewer (staff only; null otherwise).
+  final String? coverId;
+}
+
+/// Whose chat this is (staff only): the supervisor who runs the group or holds the private chat with a parent.
+class ConversationSupervisor {
+  const ConversationSupervisor({required this.id, required this.name});
+
+  final String id;
+  final String name;
 }
 
 /// PD-30: a family / student group locked for payment, as `GET /conversations/:id`
@@ -179,11 +194,19 @@ class LessonLink {
 
 /// One of the viewer's own private labels on a chat (staff only). [color] is the palette key '1'..'8' the web uses.
 class ConversationLabel {
-  const ConversationLabel({required this.id, required this.name, required this.color});
+  const ConversationLabel({
+    required this.id,
+    required this.name,
+    required this.color,
+    this.ownerId,
+  });
 
   final String id;
   final String name;
   final String color;
+
+  /// The supervisor the label belongs to (her cover shares it); null from an older server: then it is the viewer's own.
+  final String? ownerId;
 }
 
 class Conversation {
@@ -226,6 +249,15 @@ class Conversation {
     this.viewerSeatReason,
     this.subjectName,
     this.labels = const [],
+    this.isFavorite = false,
+    this.isViewerArchived = false,
+    this.isServerArchived = false,
+    this.needsReply = false,
+    this.waitingOnUs = false,
+    this.supervisor,
+    this.lastAuthorName,
+    this.lastFromViewer = false,
+    this.summonsPending = false,
   });
 
   final String id;
@@ -341,6 +373,35 @@ class Conversation {
   /// The viewer's own labels on this chat, staff only (the server sends them to no one else).
   final List<ConversationLabel> labels;
 
+  /// STAFF ONLY (the wire mapper reads these for staff alone; a parent or teacher always gets the defaults):
+  ///
+  /// The viewer's own favourite (`viewerState.favorite`), which is not the pin.
+  final bool isFavorite;
+
+  /// The viewer archived this chat from their own list (`viewerState.archived`); [isArchived] also covers the server's.
+  final bool isViewerArchived;
+
+  /// The server closed this chat for everyone (`archivedAt`): read-only, and listed in the server archive.
+  final bool isServerArchived;
+
+  /// A family is owed an answer (`needsReply`): the row shows how long it has waited.
+  final bool needsReply;
+
+  /// The server's conversation state is `waiting_on_jawwid` (the "waiting for our reply" filter).
+  final bool waitingOnUs;
+
+  /// Whose chat this is, or null when the server names nobody.
+  final ConversationSupervisor? supervisor;
+
+  /// Who wrote the newest message, for a row that says "name: text"; null for a system message or an unknown author.
+  final String? lastAuthorName;
+
+  /// The newest message is the viewer's own.
+  final bool lastFromViewer;
+
+  /// The viewer was asked to step in here (a pending summons): the row says so instead of the unread count.
+  final bool summonsPending;
+
   bool get hasHeld => heldCount > 0;
 
   bool get hasUnread => unreadCount > 0 || markedUnread;
@@ -373,6 +434,8 @@ class Conversation {
     String? wallpaperUrl,
     bool? isMentioned,
     LessonLink? Function()? lessonLink,
+    bool? isFavorite,
+    List<ConversationLabel>? labels,
   }) {
     return Conversation(
       id: id,
@@ -412,7 +475,16 @@ class Conversation {
       heldCount: heldCount,
       viewerSeatReason: viewerSeatReason,
       subjectName: subjectName,
-      labels: labels,
+      labels: labels ?? this.labels,
+      isFavorite: isFavorite ?? this.isFavorite,
+      isViewerArchived: isArchived ?? isViewerArchived,
+      isServerArchived: isServerArchived,
+      needsReply: needsReply,
+      waitingOnUs: waitingOnUs,
+      supervisor: supervisor,
+      lastAuthorName: lastAuthorName,
+      lastFromViewer: lastFromViewer,
+      summonsPending: summonsPending,
     );
   }
 }

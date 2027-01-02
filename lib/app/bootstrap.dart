@@ -52,10 +52,14 @@ import '../features/calls/data/fake_scheduled_call_repository.dart';
 import '../features/calls/data/http_account_call_history.dart';
 import '../features/calls/data/http_scheduled_call_repository.dart';
 import '../features/calls/data/scheduled_call_repository.dart';
+import '../features/conversations/application/management_chat_providers.dart';
+import '../features/conversations/data/management_chat_repository.dart';
 import '../features/conversations/data/people_search_repository.dart';
 import '../features/group_staff/application/group_staff_providers.dart';
 import '../features/group_staff/data/group_staff_repository.dart';
 import '../features/hiring_stage/data/hiring_stage_repository.dart';
+import '../features/labels/application/labels_controller.dart';
+import '../features/labels/data/labels_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
@@ -242,6 +246,12 @@ List<Override> _httpOverrides() {
         viewerRole: session.role,
         viewerActorId: session.actorId,
       ),
+    ),
+    labelsRepositoryProvider.overrideWithValue(
+      HttpLabelsRepository(client: client),
+    ),
+    managementChatRepositoryProvider.overrideWithValue(
+      HttpManagementChatRepository(client: client),
     ),
     conversationArchiveRepositoryProvider.overrideWithValue(
       HttpConversationArchiveRepository(

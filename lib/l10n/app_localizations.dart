@@ -7075,6 +7075,366 @@ abstract class L10n {
   /// **'Starred'**
   String get filterStarred;
 
+  /// No description provided for @mgmtFilterWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a reply'**
+  String get mgmtFilterWaiting;
+
+  /// No description provided for @mgmtFilterJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get mgmtFilterJoined;
+
+  /// No description provided for @mgmtFilterArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get mgmtFilterArchived;
+
+  /// No description provided for @mgmtFilterArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get mgmtFilterArchive;
+
+  /// No description provided for @mgmtFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat filters'**
+  String get mgmtFilterLabel;
+
+  /// No description provided for @mgmtFilterEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats in this view.'**
+  String get mgmtFilterEmpty;
+
+  /// No description provided for @mgmtSupervisorTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisors'**
+  String get mgmtSupervisorTabs;
+
+  /// No description provided for @mgmtTabUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unread'**
+  String mgmtTabUnread(int count);
+
+  /// No description provided for @mgmtLabelFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by label'**
+  String get mgmtLabelFilter;
+
+  /// No description provided for @mgmtWaitedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {age}'**
+  String mgmtWaitedLabel(String age);
+
+  /// No description provided for @mgmtWaitMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String mgmtWaitMinutes(int count);
+
+  /// No description provided for @mgmtWaitHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String mgmtWaitHours(int count);
+
+  /// No description provided for @mgmtWaitDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String mgmtWaitDays(int count);
+
+  /// No description provided for @mgmtRowYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get mgmtRowYou;
+
+  /// No description provided for @mgmtRowMentioned.
+  ///
+  /// In en, this message translates to:
+  /// **'Mentioned'**
+  String get mgmtRowMentioned;
+
+  /// No description provided for @mgmtRowCoveringFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Covering for {name}'**
+  String mgmtRowCoveringFor(String name);
+
+  /// No description provided for @mgmtRowCovering.
+  ///
+  /// In en, this message translates to:
+  /// **'Covering'**
+  String get mgmtRowCovering;
+
+  /// No description provided for @mgmtRowListDraftFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft from {name}:'**
+  String mgmtRowListDraftFrom(String name);
+
+  /// No description provided for @mgmtActionPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin chat'**
+  String get mgmtActionPin;
+
+  /// No description provided for @mgmtActionUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin chat'**
+  String get mgmtActionUnpin;
+
+  /// No description provided for @mgmtActionLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels…'**
+  String get mgmtActionLabels;
+
+  /// No description provided for @mgmtActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat options'**
+  String get mgmtActions;
+
+  /// No description provided for @mgmtActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get mgmtActionFailed;
+
+  /// No description provided for @labelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels'**
+  String get labelsTitle;
+
+  /// No description provided for @labelsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels are shared only as the academy shares them: your supervisor, her backup, the manager and the super admin. Families and teachers never see them.'**
+  String get labelsHint;
+
+  /// No description provided for @labelsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No labels yet.'**
+  String get labelsNone;
+
+  /// No description provided for @labelsNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New label'**
+  String get labelsNewTitle;
+
+  /// No description provided for @labelsNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label name'**
+  String get labelsNameLabel;
+
+  /// No description provided for @labelsColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get labelsColorLabel;
+
+  /// No description provided for @labelsColorOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour {n}'**
+  String labelsColorOption(String n);
+
+  /// No description provided for @labelsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get labelsAdd;
+
+  /// No description provided for @labelsRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get labelsRename;
+
+  /// No description provided for @labelsRecolor.
+  ///
+  /// In en, this message translates to:
+  /// **'Change colour'**
+  String get labelsRecolor;
+
+  /// No description provided for @labelsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete label'**
+  String get labelsDelete;
+
+  /// No description provided for @labelsChipMore.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count}'**
+  String labelsChipMore(int count);
+
+  /// No description provided for @chatsOfflineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Live updates are disconnected. Showing the last loaded state.'**
+  String get chatsOfflineBanner;
+
+  /// No description provided for @handoverMine.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} holds your chats.'**
+  String handoverMine(String name);
+
+  /// No description provided for @handoverHolding.
+  ///
+  /// In en, this message translates to:
+  /// **'You are holding {name}\'s chats.'**
+  String handoverHolding(String name);
+
+  /// No description provided for @handoverTakeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Take my chats back'**
+  String get handoverTakeBack;
+
+  /// No description provided for @handoverEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End handover'**
+  String get handoverEnd;
+
+  /// No description provided for @handoverOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over chats'**
+  String get handoverOpen;
+
+  /// No description provided for @handoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over chats'**
+  String get handoverTitle;
+
+  /// No description provided for @handoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The substitute holds every group and every private chat of this supervisor with parents. In groups she is shown as the supervisor; in private chats she writes under her own name. The supervisor keeps full access. It ends when the supervisor takes her chats back or her manager ends it.'**
+  String get handoverHint;
+
+  /// No description provided for @handoverPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor'**
+  String get handoverPrimary;
+
+  /// No description provided for @handoverSubstitute.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitute'**
+  String get handoverSubstitute;
+
+  /// No description provided for @handoverChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose…'**
+  String get handoverChoose;
+
+  /// No description provided for @handoverGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over'**
+  String get handoverGo;
+
+  /// No description provided for @handoverNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Who holds whose chats now'**
+  String get handoverNow;
+
+  /// No description provided for @handoverNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody holds anyone\'s chats right now.'**
+  String get handoverNone;
+
+  /// No description provided for @handoverNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no chats you can hand over.'**
+  String get handoverNothing;
+
+  /// No description provided for @handoverLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{sub} holds {primary}\'s chats'**
+  String handoverLine(String sub, String primary);
+
+  /// No description provided for @coverAwayBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re away. {backup} is covering your families.'**
+  String coverAwayBanner(String backup);
+
+  /// No description provided for @coverScheduledBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{backup} will cover your families.'**
+  String coverScheduledBanner(String backup);
+
+  /// No description provided for @coverCoveringBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re covering {name}\'s families.'**
+  String coverCoveringBanner(String name);
+
+  /// No description provided for @coverExtend.
+  ///
+  /// In en, this message translates to:
+  /// **'Extend'**
+  String get coverExtend;
+
+  /// No description provided for @coverEndNow.
+  ///
+  /// In en, this message translates to:
+  /// **'End cover now'**
+  String get coverEndNow;
+
+  /// No description provided for @archiveTabDead.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody left to answer'**
+  String get archiveTabDead;
+
+  /// No description provided for @archiveTabIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet for 30 days'**
+  String get archiveTabIdle;
+
+  /// No description provided for @archiveTabsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive sections'**
+  String get archiveTabsLabel;
+
+  /// No description provided for @archiveSectionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats in this section.'**
+  String get archiveSectionEmpty;
+
   /// PD-32: the small label on a trial group, beside its name.
   ///
   /// In en, this message translates to:
