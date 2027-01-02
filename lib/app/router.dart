@@ -41,7 +41,6 @@ import '../features/management/departments/presentation/teacher_files_screen.dar
 import '../features/management/departments/presentation/team_screen.dart';
 import '../features/management/departments/presentation/trials_screen.dart';
 import '../features/management/presentation/manage_home_entry.dart';
-import '../features/management/presentation/manage_placeholder_screen.dart';
 import '../features/management/presentation/manage_web_page_screen.dart';
 import '../features/management/presentation/managed_task_list_screen.dart';
 import '../features/management/presentation/my_tasks_screen.dart';
@@ -52,6 +51,7 @@ import '../features/applicants/domain/applicant_models.dart';
 import '../features/applicants/presentation/applicant_detail_screen.dart';
 import '../features/applicants/presentation/applicants_list_screen.dart';
 import '../features/academy/presentation/academy_routes.dart';
+import '../features/students_mgmt/presentation/manage_students_entry.dart';
 import '../l10n/app_localizations.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/finance_screens.dart';
@@ -430,7 +430,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/manage/students',
             pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-students'), area: ManageArea.students)),
+                _still(state, const ManageStudentsEntry(key: ValueKey('manage-students-entry'))),
           ),
           GoRoute(
             path: '/manage/payments',
