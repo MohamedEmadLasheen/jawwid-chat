@@ -14,7 +14,7 @@ import { NotificationService } from '@communication/notifications/notification.s
 import type { PushMessage, PushProvider, PushResult } from '@communication/notifications/push.provider';
 import type { RealtimePublisher } from '@communication/realtime/realtime.publisher';
 import { ShiftHandoverService } from '../../src/org/shift-handover.service';
-import { Scenario, buildGraph, seed, truncate } from './harness';
+import { Scenario, buildGraph, seed, seedSuperAdmin, truncate } from './harness';
 
 jest.setTimeout(60_000);
 
@@ -144,5 +144,64 @@ describe('names ON: the caller line travels in the push itself', () => {
     await g.prisma.$executeRawUnsafe(`update chat.staff set is_official_academy = true where id = '${s.ownerId}'::uuid`);
     const m = await ringParent(s.ownerId);
     expect(m.data).toMatchObject({ officialAcademy: '1', callerDisplayName: 'Maryam' });
+  });
+});
+
+/**
+ * PD-104: a PARENT's name on a MANAGEMENT phone's locked call card, as «ولي أمر فلان». Management = super admin and
+ * manager. Nobody else's lock screen gets a family name; the recipient's own "names off" is kept.
+ */
+describe('PD-104: a parent calling a management phone', () => {
+  const PARENT_NAME = 'Mona Test';
+
+  /** The parent calls `recipientId` directly; returns what that recipient's VoIP token received. */
+  async function parentCalls(recipientId: string) {
+    await g.notifications.registerDevice({ actorId: recipientId, token: `voip-${recipientId}`, platform: 'ios', isVoip: true });
+    const conv = await g.conversations.getOrCreateDirect(s.parentId, recipientId);
+    await g.calls.start(conv.id, s.parentId);
+    await worker.drain(100);
+    await notifications.dispatchDue();
+    return push.sent.filter((m) => m.isVoip && m.token === `voip-${recipientId}`);
+  }
+
+  beforeEach(async () => {
+    await g.prisma.$executeRawUnsafe(`update chat.contact set name = '${PARENT_NAME}' where id = '${s.parentId}'::uuid`);
+  });
+
+  it('a manager sees «ولي أمر <name>» and no role', async () => {
+    const sent = await parentCalls(s.managerId);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].data.callerDisplayName).toBe(`ولي أمر ${PARENT_NAME}`);
+    expect(sent[0].data).not.toHaveProperty('callerRole');
+  });
+
+  it('the super admin sees it too', async () => {
+    const owner = await seedSuperAdmin(g.prisma);
+    const sent = await parentCalls(owner);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].data.callerDisplayName).toBe(`ولي أمر ${PARENT_NAME}`);
+  });
+
+  it('a manager who turned names off keeps them off: no name anywhere in the push', async () => {
+    await namesOn(s.managerId, false);
+    const sent = await parentCalls(s.managerId);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].data).not.toHaveProperty('callerDisplayName');
+    expect(JSON.stringify(sent[0])).not.toContain(PARENT_NAME);
+  });
+
+  it('the wire carries no phone number and nothing but the name line', async () => {
+    const sent = await parentCalls(s.managerId);
+    const wire = JSON.stringify(sent[0]);
+    expect(wire).not.toMatch(/\+?\d{8,}/);
+    expect(wire).not.toContain('salary');
+  });
+
+  it('a supervisor (not management) gets no family name', async () => {
+    const sent = await parentCalls(s.ownerId);
+    for (const m of sent) {
+      expect(m.data).not.toHaveProperty('callerDisplayName');
+      expect(JSON.stringify(m)).not.toContain(PARENT_NAME);
+    }
   });
 });

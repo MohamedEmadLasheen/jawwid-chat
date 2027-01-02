@@ -14,7 +14,7 @@ import { ACADEMY_CALL_TEMPLATE, buildPushData, callIdFromDedupeKey, callerRoleLa
 import { DEFAULT_RING_WINDOW_SECONDS, callRingWindowPassed, retryWouldRingTooLate } from './call-ring-window';
 import { deviceStateColumns, type DeviceState } from './device-state';
 import { displayedAsPrimary } from '../conversations/display-identity';
-import { recipientAllowsDetails, recipientShowsNames } from './lock-screen-names';
+import { parentCallerLine, recipientAllowsDetails, recipientSeesParentNames, recipientShowsNames } from './lock-screen-names';
 import { PushDetailsService } from './push-details.service';
 import { ACADEMY_ZONE, canonicalZone, clockIn as clockInEn, dayIn as dayInEn, zoneLabel } from '../../platform/time-zone';
 import { clock12, day12 } from './push-details';
@@ -369,7 +369,8 @@ export class NotificationService {
    * Three conditions, all required, else `{}` and the card carries the academy's name alone:
    *   1. the recipient turned lock-screen names on (privacy policy 4.12.4; the same switch every other push follows);
    *   2. the call is a direct call (a group call announces itself generically);
-   *   3. the caller is staff or a teacher -- a family member's name never goes to a staff phone's lock screen.
+   *   3. the caller is staff or a teacher -- a family member's name never goes to a staff phone's lock screen, EXCEPT a
+   *      parent calling a management account (super admin, manager): «ولي أمر فلان», name only (PD-104).
    * The caller is who the recipient is SHOWN: the covered supervisor, never her substitute (ADR-017), exactly as the in-app
    * call and the call history are masked.
    */
@@ -390,6 +391,15 @@ export class NotificationService {
       if (teacher && teacher.organizationId === call.organizationId) {
         const role = callerRoleLabel('teacher', n.locale);
         return { callerDisplayName: teacher.name, ...(role ? { callerRole: role } : {}) };
+      }
+      // PD-104: a PARENT calling a MANAGEMENT phone is shown as «ولي أمر فلان» (name only, no role, no number). Nobody
+      // else's lock screen gets a family name: the check is on the recipient, and the names switch above already held.
+      if (await recipientSeesParentNames(this.prisma, n.recipientId)) {
+        const contact = await this.prisma.contact.findUnique({ where: { id: shownId }, select: { name: true, organizationId: true, purgedAt: true } });
+        if (contact && contact.organizationId === call.organizationId && !contact.purgedAt) {
+          const line = parentCallerLine(contact.name);
+          if (line) return { callerDisplayName: line };
+        }
       }
       return {};
     } catch (e) {

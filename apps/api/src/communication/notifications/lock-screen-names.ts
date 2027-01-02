@@ -1,5 +1,6 @@
 import type { PrismaService } from '../../platform/prisma.service';
 import type { AppConfigService } from '../../platform/app-config.service';
+import { StaffRole } from '../contracts/vocab';
 
 /**
  * Did this recipient turn lock-screen names on (else the academy default)?
@@ -30,4 +31,28 @@ export async function recipientAllowsDetails(
   recipientId: string,
 ): Promise<boolean> {
   return recipientShowsNames(prisma, config, recipientId);
+}
+
+/**
+ * PD-104: the staff whose phone may show a PARENT's name on a locked screen while a call rings: the management accounts
+ * (the organization owner and the department managers). Supervisors, finance and the rest keep the rule that a family
+ * member's name never goes to a staff phone's lock screen; parents' and teachers' phones are not staff at all.
+ */
+export const LOCK_SCREEN_PARENT_NAME_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER]);
+
+export async function recipientSeesParentNames(
+  prisma: Pick<PrismaService, 'staff'>,
+  recipientId: string,
+): Promise<boolean> {
+  const staff = await prisma.staff.findUnique({ where: { id: recipientId }, select: { role: true, isActive: true } });
+  return Boolean(staff && staff.isActive !== false && LOCK_SCREEN_PARENT_NAME_ROLES.has(staff.role));
+}
+
+/**
+ * The big line of a call from a parent on a management phone: «ولي أمر فلان». The name only -- never a phone number, a
+ * child's name or anything else about the family. Blank when the parent has no usable name.
+ */
+export function parentCallerLine(name: string | null | undefined): string | null {
+  const clean = (name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return clean ? `ولي أمر ${clean}` : null;
 }
