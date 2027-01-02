@@ -7970,4 +7970,179 @@ class L10nEn extends L10n {
 
   @override
   String get pfStaffOnly => 'Staff only';
+
+  @override
+  String get lrOpen => 'Lesson record';
+
+  @override
+  String get lrTitle => 'Lesson record';
+
+  @override
+  String lrTitleFor(String name) {
+    return 'Lesson record — $name';
+  }
+
+  @override
+  String get lrUnavailable => 'You cannot open this lesson\'s record.';
+
+  @override
+  String get lrLesson => 'Lesson';
+
+  @override
+  String get lrOutcome => 'Outcome';
+
+  @override
+  String get lrNoOutcome => 'No outcome yet';
+
+  @override
+  String get lrExcuseReason => 'Reason';
+
+  @override
+  String get lrNoteStaffTeacher => 'Note (staff and the teacher only)';
+
+  @override
+  String get lrReasonStaffTeacher => 'Reason (staff and the teacher only)';
+
+  @override
+  String get lrReportHeading => 'Report';
+
+  @override
+  String lrVersion(String n) {
+    return 'Version $n';
+  }
+
+  @override
+  String get lrDeletedReport => 'This report was deleted.';
+
+  @override
+  String get lrCorrect => 'Correct outcome';
+
+  @override
+  String get lrCorrectTo => 'Correct to';
+
+  @override
+  String get lrCorrectHint =>
+      'The previous outcome, the new one, your reason and the time are kept. The statistics follow automatically.';
+
+  @override
+  String get lrChoose => 'Choose…';
+
+  @override
+  String get lrRequestCorrection => 'Request correction';
+
+  @override
+  String get lrRequestReport => 'Ask for the report';
+
+  @override
+  String get lrRequestHint =>
+      'The teacher gets your reason in their supervision chat and edits the report themselves. Every version is kept.';
+
+  @override
+  String get lrRequestReason => 'What needs correcting';
+
+  @override
+  String get lrRequested => 'Request sent to the teacher.';
+
+  @override
+  String get lrDeleteReport => 'Delete report';
+
+  @override
+  String get lrDeleteHow => 'After deleting';
+
+  @override
+  String get lrResend => 'Resend a corrected version';
+
+  @override
+  String get lrResendHint =>
+      'The old card leaves the chat and the corrected one is posted. The lesson is still counted once.';
+
+  @override
+  String get lrLeaveUnsent => 'Leave it unsent';
+
+  @override
+  String get lrLeaveUnsentHint =>
+      'The card leaves the chat and this lesson is removed from every statistic. This cannot be undone.';
+
+  @override
+  String get lrHistory => 'History';
+
+  @override
+  String get lrNoHistory => 'No changes recorded.';
+
+  @override
+  String lrHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes',
+      one: '1 change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lrReasonInternal => 'Reason (staff only)';
+
+  @override
+  String get lrRequired => 'Required';
+
+  @override
+  String get lrSave => 'Save';
+
+  @override
+  String get lrSaving => 'Saving…';
+
+  @override
+  String get lrBack => 'Back';
+
+  @override
+  String get lrCorrectionSaved => 'Outcome corrected.';
+
+  @override
+  String get lrReportDeletedDone => 'Report deleted.';
+
+  @override
+  String get lrOutcomeHeld => 'Student attended';
+
+  @override
+  String get lrOutcomeStudentNoShow => 'Student did not attend';
+
+  @override
+  String get lrOutcomeStudentApology => 'Student excuse';
+
+  @override
+  String get lrOutcomeTeacherApology => 'Teacher excuse';
+
+  @override
+  String get lrOutcomeTeacherNoShow => 'Teacher absent';
+
+  @override
+  String get lrOutcomeAdminCancelled => 'Cancelled';
+
+  @override
+  String get lrOutcomeRescheduled => 'Moved';
+
+  @override
+  String get lrOutcomeSuspended => 'Paused';
+
+  @override
+  String get lrOutcomeVoided => 'Removed from the record';
+
+  @override
+  String get lrTimingBefore => 'Before the lesson started';
+
+  @override
+  String get lrTimingAfter => 'After the lesson started';
+
+  @override
+  String get lrRevEdit => 'Report edited';
+
+  @override
+  String get lrRevDelete => 'Report deleted';
+
+  @override
+  String get lrRevResend => 'Report deleted and resent';
+
+  @override
+  String get lrRevRestore => 'Report restored';
 }

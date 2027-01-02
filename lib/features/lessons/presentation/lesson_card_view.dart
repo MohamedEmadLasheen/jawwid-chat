@@ -14,6 +14,8 @@ import '../../materials/data/materials_repository.dart';
 import '../../rewards/presentation/lesson_rewards_row.dart';
 import '../domain/excuse_category.dart';
 import '../domain/report_vocab.dart';
+import '../application/lesson_record_providers.dart';
+import 'lesson_record_sheet.dart' show showLessonRecordSheet;
 import 'lesson_report_sheet.dart' show showEditReportSheet;
 import 'lesson_ticket_sheet.dart' show lessonWhen, weeklyLabel;
 
@@ -131,6 +133,13 @@ final apologyRequestProvider = FutureProvider.autoDispose.family<ApologyRequestV
     return null;
   }
 });
+
+/// The cards that are about one lesson, and so open its record (web `LESSON_CARD_KINDS`).
+const _recordCardKinds = {
+  'lesson_report', 'lesson_absence', 'lesson_apology', 'lesson_teacher_apology', 'lesson_cancelled',
+  'lesson_late_apology', 'lesson_apology_requested', 'lesson_apology_rejected', 'lesson_ruling', 'lesson_corrected',
+  'lesson_count_changed', 'lesson_makeup_booked', 'lesson_moved',
+};
 
 /// The cards that announce a time to come -- the only ones an old time could mislead.
 const _timedCards = {'lesson_scheduled', 'lesson_moved', 'lesson_makeup_booked'};
@@ -482,6 +491,18 @@ class _LessonCard extends ConsumerWidget {
                 },
                 icon: const Icon(Icons.edit_outlined, size: 16),
                 label: Text(l10n.reportEdit),
+              ),
+            ),
+          // PD-15, management app: the full lesson record (web LessonRecordDialog). The server decides each action.
+          if (lessonId != null && _recordCardKinds.contains(card.kind) && ref.watch(lessonRecordOfferedProvider))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: ValueKey('lesson-record-$lessonId'),
+                style: TextButton.styleFrom(foregroundColor: foreground, padding: EdgeInsets.zero),
+                onPressed: () => showLessonRecordSheet(context, lessonId),
+                icon: const Icon(Icons.fact_check_outlined, size: 16),
+                label: Text(l10n.lrOpen),
               ),
             ),
         ],

@@ -8108,4 +8108,183 @@ class L10nAr extends L10n {
 
   @override
   String get pfStaffOnly => 'للفريق فقط';
+
+  @override
+  String get lrOpen => 'سجل الحصة';
+
+  @override
+  String get lrTitle => 'سجل الحصة';
+
+  @override
+  String lrTitleFor(String name) {
+    return 'سجل الحصة — $name';
+  }
+
+  @override
+  String get lrUnavailable => 'لا يمكنك فتح سجل هذه الحصة.';
+
+  @override
+  String get lrLesson => 'الحصة';
+
+  @override
+  String get lrOutcome => 'النتيجة';
+
+  @override
+  String get lrNoOutcome => 'لم تُسجَّل نتيجة بعد';
+
+  @override
+  String get lrExcuseReason => 'السبب';
+
+  @override
+  String get lrNoteStaffTeacher => 'ملاحظة (للإدارة والمعلم فقط)';
+
+  @override
+  String get lrReasonStaffTeacher => 'السبب (للإدارة والمعلم فقط)';
+
+  @override
+  String get lrReportHeading => 'التقرير';
+
+  @override
+  String lrVersion(String n) {
+    return 'النسخة $n';
+  }
+
+  @override
+  String get lrDeletedReport => 'حُذف هذا التقرير.';
+
+  @override
+  String get lrCorrect => 'تصحيح النتيجة';
+
+  @override
+  String get lrCorrectTo => 'تصحيح إلى';
+
+  @override
+  String get lrCorrectHint =>
+      'تُحفظ النتيجة السابقة والجديدة وسببك والوقت. تتحدّث الإحصائيات تلقائيًا.';
+
+  @override
+  String get lrChoose => 'اختر…';
+
+  @override
+  String get lrRequestCorrection => 'طلب تصحيح';
+
+  @override
+  String get lrRequestReport => 'طلب التقرير';
+
+  @override
+  String get lrRequestHint =>
+      'يصل سببك إلى المعلم في محادثة الإشراف ويعدّل التقرير بنفسه. تُحفظ كل النسخ.';
+
+  @override
+  String get lrRequestReason => 'ما الذي يحتاج إلى تصحيح';
+
+  @override
+  String get lrRequested => 'أُرسل الطلب إلى المعلم.';
+
+  @override
+  String get lrDeleteReport => 'حذف التقرير';
+
+  @override
+  String get lrDeleteHow => 'بعد الحذف';
+
+  @override
+  String get lrResend => 'إرسال نسخة مصحّحة';
+
+  @override
+  String get lrResendHint =>
+      'تُحذف البطاقة القديمة من المحادثة وتُنشر المصحّحة. تبقى الحصة محسوبة مرة واحدة.';
+
+  @override
+  String get lrLeaveUnsent => 'عدم الإرسال';
+
+  @override
+  String get lrLeaveUnsentHint =>
+      'تُحذف البطاقة من المحادثة وتُزال هذه الحصة من كل الإحصائيات. لا يمكن التراجع عن ذلك.';
+
+  @override
+  String get lrHistory => 'السجل';
+
+  @override
+  String get lrNoHistory => 'لا توجد تغييرات مسجلة.';
+
+  @override
+  String lrHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تغيير',
+      many: '$count تغييرًا',
+      few: '$count تغييرات',
+      two: 'تغييران',
+      one: 'تغيير واحد',
+      zero: 'لا تغييرات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lrReasonInternal => 'السبب (للإدارة فقط)';
+
+  @override
+  String get lrRequired => 'مطلوب';
+
+  @override
+  String get lrSave => 'حفظ';
+
+  @override
+  String get lrSaving => 'جارٍ الحفظ…';
+
+  @override
+  String get lrBack => 'رجوع';
+
+  @override
+  String get lrCorrectionSaved => 'تم تصحيح النتيجة.';
+
+  @override
+  String get lrReportDeletedDone => 'حُذف التقرير.';
+
+  @override
+  String get lrOutcomeHeld => 'حضر الطالب';
+
+  @override
+  String get lrOutcomeStudentNoShow => 'لم يحضر الطالب';
+
+  @override
+  String get lrOutcomeStudentApology => 'عذر الطالب';
+
+  @override
+  String get lrOutcomeTeacherApology => 'عذر المعلم';
+
+  @override
+  String get lrOutcomeTeacherNoShow => 'غياب المعلم';
+
+  @override
+  String get lrOutcomeAdminCancelled => 'ملغاة';
+
+  @override
+  String get lrOutcomeRescheduled => 'نُقلت';
+
+  @override
+  String get lrOutcomeSuspended => 'موقوفة';
+
+  @override
+  String get lrOutcomeVoided => 'محذوفة من السجل';
+
+  @override
+  String get lrTimingBefore => 'قبل بداية الحصة';
+
+  @override
+  String get lrTimingAfter => 'بعد بداية الحصة';
+
+  @override
+  String get lrRevEdit => 'عُدّل التقرير';
+
+  @override
+  String get lrRevDelete => 'حُذف التقرير';
+
+  @override
+  String get lrRevResend => 'حُذف التقرير وأُعيد إرساله';
+
+  @override
+  String get lrRevRestore => 'استُعيد التقرير';
 }
