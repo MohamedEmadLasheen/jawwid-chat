@@ -218,6 +218,47 @@ class ConversationLabel {
   final String? ownerId;
 }
 
+/// Group package lock: exceptional lessons running in a group, as `GET /conversations/:id` says it (`packageExtras`;
+/// staff and the teacher only). After the report of the last one the group locks again.
+class ExtraLessonsLeft {
+  const ExtraLessonsLeft({required this.id, required this.name, required this.lessonsLeft});
+
+  final String id;
+  final String name;
+  final int lessonsLeft;
+}
+
+/// PD-36: the viewer's own open or unseen mention here (`viewerState.mention`). A `summons` is a request to step in
+/// while not a member; a `member` mention is only a highlight and a ping.
+class ViewerMention {
+  const ViewerMention({
+    required this.mentionId,
+    required this.isSummons,
+    required this.isPending,
+    required this.mentionedById,
+    this.at,
+    this.seen = false,
+  });
+
+  final String mentionId;
+  final bool isSummons;
+
+  /// A summons still waiting for an answer.
+  final bool isPending;
+  final String mentionedById;
+  final DateTime? at;
+  final bool seen;
+}
+
+/// A member as `GET /conversations/:id` lists them: enough to name who asked the viewer in, and to count members.
+class ConversationMemberRef {
+  const ConversationMemberRef({required this.actorId, required this.displayName, this.actorKind = ''});
+
+  final String actorId;
+  final String displayName;
+  final String actorKind;
+}
+
 class Conversation {
   const Conversation({
     required this.id,
@@ -269,6 +310,12 @@ class Conversation {
     this.lastFromViewer = false,
     this.summonsPending = false,
     this.speakAs,
+    this.viewerModerates = const {},
+    this.familyId,
+    this.members = const [],
+    this.viewerMention,
+    this.packageExtras = const [],
+    this.supervisorName,
   });
 
   final String id;
@@ -418,6 +465,24 @@ class Conversation {
 
   /// The viewer was asked to step in here (a pending summons): the row says so instead of the unread count.
   final bool summonsPending;
+  /// PD-14, detail route, staff: the author kinds (`teacher`, `contact`, `staff`) whose sent messages this viewer may edit
+  /// or delete for everyone, at any time, in this chat. Advisory: the server decides again.
+  final Set<String> viewerModerates;
+
+  /// The family this chat belongs to (a family or student group); the header's money line reads it.
+  final String? familyId;
+
+  /// The members, when the server sent them (the detail route does, the list does not).
+  final List<ConversationMemberRef> members;
+
+  /// PD-36: the viewer's own mention here, or null.
+  final ViewerMention? viewerMention;
+
+  /// Group package lock: exceptional lessons running here (staff and the teacher).
+  final List<ExtraLessonsLeft> packageExtras;
+
+  /// Staff only: the supervisor who runs this chat.
+  final String? supervisorName;
 
   bool get hasHeld => heldCount > 0;
 
@@ -504,6 +569,12 @@ class Conversation {
       lastFromViewer: lastFromViewer,
       summonsPending: summonsPending,
       speakAs: speakAs,
+      viewerModerates: viewerModerates,
+      familyId: familyId,
+      members: members,
+      viewerMention: viewerMention,
+      packageExtras: packageExtras,
+      supervisorName: supervisorName,
     );
   }
 }

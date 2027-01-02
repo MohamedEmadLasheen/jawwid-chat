@@ -13194,6 +13194,252 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Nothing changed: the group already has this supervisor.'**
   String get ciSupervisorUnchanged;
+
+  /// No description provided for @reactionsWhoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Who reacted'**
+  String get reactionsWhoAction;
+
+  /// No description provided for @reactionsWhoYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get reactionsWhoYou;
+
+  /// No description provided for @reactionsWhoUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone'**
+  String get reactionsWhoUnknown;
+
+  /// No description provided for @mentionBannerLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mentioned by'**
+  String get mentionBannerLead;
+
+  /// No description provided for @mentionJoinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get mentionJoinAction;
+
+  /// No description provided for @mentionStepInAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Step in'**
+  String get mentionStepInAction;
+
+  /// No description provided for @mentionDismissAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Not for me'**
+  String get mentionDismissAction;
+
+  /// No description provided for @mentionJoinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Join to reply here; the family sees you join.'**
+  String get mentionJoinHint;
+
+  /// No description provided for @mentionStepInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Step in to reply; the family sees it.'**
+  String get mentionStepInHint;
+
+  /// No description provided for @chatHeaderMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member} other{{count} members}}'**
+  String chatHeaderMembers(int count);
+
+  /// No description provided for @chatHeaderLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} late'**
+  String chatHeaderLate(String amount);
+
+  /// No description provided for @chatHeaderDue.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} due'**
+  String chatHeaderDue(String amount);
+
+  /// No description provided for @packageExtrasLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 exceptional lesson left for {name}} other{{count} exceptional lessons left for {name}}}'**
+  String packageExtrasLeft(int count, String name);
+
+  /// No description provided for @caseEscalatedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} escalated a case to this department.'**
+  String caseEscalatedBy(String name);
+
+  /// No description provided for @caseEscalatedOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner: {name}.'**
+  String caseEscalatedOwner(String name);
+
+  /// No description provided for @exportChatAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export chat'**
+  String get exportChatAction;
+
+  /// No description provided for @exportChatBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads a .zip with the whole conversation as text plus its photos, files and voice notes, including internal notes. It contains family and children\'s data, so keep it somewhere safe.'**
+  String get exportChatBody;
+
+  /// No description provided for @exportChatLogged.
+  ///
+  /// In en, this message translates to:
+  /// **'Every export is recorded in the audit log under your name.'**
+  String get exportChatLogged;
+
+  /// No description provided for @exportChatConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the .zip'**
+  String get exportChatConfirm;
+
+  /// No description provided for @exportChatWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing…'**
+  String get exportChatWorking;
+
+  /// No description provided for @exportChatDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Export saved'**
+  String get exportChatDone;
+
+  /// No description provided for @exportChatFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The export couldn\'t be made. Try again.'**
+  String get exportChatFailed;
+
+  /// No description provided for @fullRecordAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Full record'**
+  String get fullRecordAction;
+
+  /// No description provided for @fullRecordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full record of the conversation'**
+  String get fullRecordTitle;
+
+  /// No description provided for @fullRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Super admin only: every message as stored, including rejected ones, ones deleted only by their owner, and internal notes.'**
+  String get fullRecordHint;
+
+  /// No description provided for @fullRecordLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Showing the latest message.} other{Showing the latest {count} messages.}}'**
+  String fullRecordLatest(int count);
+
+  /// No description provided for @fullRecordEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages in this conversation yet.'**
+  String get fullRecordEmpty;
+
+  /// No description provided for @fullRecordUnknownAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown sender'**
+  String get fullRecordUnknownAuthor;
+
+  /// No description provided for @fullRecordDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted.'**
+  String get fullRecordDeleted;
+
+  /// No description provided for @fullRecordAwaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting approval'**
+  String get fullRecordAwaiting;
+
+  /// No description provided for @fullRecordRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get fullRecordRejected;
+
+  /// No description provided for @fullRecordKindFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get fullRecordKindFamily;
+
+  /// No description provided for @fullRecordKindStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff'**
+  String get fullRecordKindStaff;
+
+  /// No description provided for @fullRecordKindTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get fullRecordKindTeacher;
+
+  /// No description provided for @fullRecordKindSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get fullRecordKindSystem;
+
+  /// No description provided for @fullRecordAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment} other{{count} attachments}}'**
+  String fullRecordAttachments(int count);
+
+  /// No description provided for @sentByForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by {name} for you'**
+  String sentByForYou(String name);
+
+  /// No description provided for @sentByYouCovering.
+  ///
+  /// In en, this message translates to:
+  /// **'You, covering for {supervisor}'**
+  String sentByYouCovering(String supervisor);
+
+  /// No description provided for @sentByCoveringNoSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, covering'**
+  String sentByCoveringNoSupervisor(String name);
+
+  /// No description provided for @forwardMaxMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'You can forward at most 30 messages at once.'**
+  String get forwardMaxMessages;
+
+  /// No description provided for @deleteForEveryoneRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not delete this message for everyone.'**
+  String get deleteForEveryoneRefused;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

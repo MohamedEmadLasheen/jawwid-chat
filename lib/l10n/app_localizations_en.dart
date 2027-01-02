@@ -7723,4 +7723,178 @@ class L10nEn extends L10n {
   @override
   String get ciSupervisorUnchanged =>
       'Nothing changed: the group already has this supervisor.';
+
+  @override
+  String get reactionsWhoAction => 'Who reacted';
+
+  @override
+  String get reactionsWhoYou => 'You';
+
+  @override
+  String get reactionsWhoUnknown => 'Someone';
+
+  @override
+  String get mentionBannerLead => 'Mentioned by';
+
+  @override
+  String get mentionJoinAction => 'Join';
+
+  @override
+  String get mentionStepInAction => 'Step in';
+
+  @override
+  String get mentionDismissAction => 'Not for me';
+
+  @override
+  String get mentionJoinHint => 'Join to reply here; the family sees you join.';
+
+  @override
+  String get mentionStepInHint => 'Step in to reply; the family sees it.';
+
+  @override
+  String chatHeaderMembers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatHeaderLate(String amount) {
+    return '$amount late';
+  }
+
+  @override
+  String chatHeaderDue(String amount) {
+    return '$amount due';
+  }
+
+  @override
+  String packageExtrasLeft(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count exceptional lessons left for $name',
+      one: '1 exceptional lesson left for $name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String caseEscalatedBy(String name) {
+    return '$name escalated a case to this department.';
+  }
+
+  @override
+  String caseEscalatedOwner(String name) {
+    return 'Owner: $name.';
+  }
+
+  @override
+  String get exportChatAction => 'Export chat';
+
+  @override
+  String get exportChatBody =>
+      'Downloads a .zip with the whole conversation as text plus its photos, files and voice notes, including internal notes. It contains family and children\'s data, so keep it somewhere safe.';
+
+  @override
+  String get exportChatLogged =>
+      'Every export is recorded in the audit log under your name.';
+
+  @override
+  String get exportChatConfirm => 'Save the .zip';
+
+  @override
+  String get exportChatWorking => 'Preparing…';
+
+  @override
+  String get exportChatDone => 'Export saved';
+
+  @override
+  String get exportChatFailed => 'The export couldn\'t be made. Try again.';
+
+  @override
+  String get fullRecordAction => 'Full record';
+
+  @override
+  String get fullRecordTitle => 'Full record of the conversation';
+
+  @override
+  String get fullRecordHint =>
+      'Super admin only: every message as stored, including rejected ones, ones deleted only by their owner, and internal notes.';
+
+  @override
+  String fullRecordLatest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Showing the latest $count messages.',
+      one: 'Showing the latest message.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fullRecordEmpty => 'No messages in this conversation yet.';
+
+  @override
+  String get fullRecordUnknownAuthor => 'Unknown sender';
+
+  @override
+  String get fullRecordDeleted => 'This message was deleted.';
+
+  @override
+  String get fullRecordAwaiting => 'Awaiting approval';
+
+  @override
+  String get fullRecordRejected => 'Rejected';
+
+  @override
+  String get fullRecordKindFamily => 'Family';
+
+  @override
+  String get fullRecordKindStaff => 'Staff';
+
+  @override
+  String get fullRecordKindTeacher => 'Teacher';
+
+  @override
+  String get fullRecordKindSystem => 'System';
+
+  @override
+  String fullRecordAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attachments',
+      one: '1 attachment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sentByForYou(String name) {
+    return 'Sent by $name for you';
+  }
+
+  @override
+  String sentByYouCovering(String supervisor) {
+    return 'You, covering for $supervisor';
+  }
+
+  @override
+  String sentByCoveringNoSupervisor(String name) {
+    return '$name, covering';
+  }
+
+  @override
+  String get forwardMaxMessages =>
+      'You can forward at most 30 messages at once.';
+
+  @override
+  String get deleteForEveryoneRefused =>
+      'You may not delete this message for everyone.';
 }

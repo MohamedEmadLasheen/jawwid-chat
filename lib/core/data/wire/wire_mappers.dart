@@ -408,7 +408,54 @@ abstract final class WireMappers {
           ? (viewerState['seat']! as Map)['reason'] as String
           : null,
       subjectName: _subjectName(json['subject']),
+      viewerModerates: isStaff ? _stringSet(json['viewerModerates']) : const {},
+      familyId: _nonEmpty(json['familyId']),
+      members: _memberRefs(json['members']),
+      viewerMention: _viewerMention(viewerState?['mention']),
+      packageExtras: isStaff || viewerRole == UserRole.teacher ? _packageExtras(json['packageExtras']) : const [],
+      supervisorName: isStaff && json['supervisor'] is Map ? _nonEmpty((json['supervisor'] as Map)['name']) : null,
     );
+  }
+
+  static Set<String> _stringSet(Object? raw) => {
+        if (raw is List)
+          for (final v in raw)
+            if (v is String) v,
+      };
+
+  static List<ConversationMemberRef> _memberRefs(Object? raw) => [
+        if (raw is List)
+          for (final m in raw)
+            if (m is Map && m['actorId'] is String)
+              ConversationMemberRef(
+                actorId: m['actorId'] as String,
+                displayName: _nonEmpty(m['displayName']) ?? '',
+                actorKind: m['actorKind'] is String ? m['actorKind'] as String : '',
+              ),
+      ];
+
+  /// `viewerState.mention`: absent, null or without an id reads as no mention.
+  static ViewerMention? _viewerMention(Object? raw) {
+    if (raw is! Map || raw['mentionId'] is! String) return null;
+    return ViewerMention(
+      mentionId: raw['mentionId'] as String,
+      isSummons: raw['kind'] == 'summons',
+      isPending: raw['state'] == 'pending',
+      mentionedById: raw['mentionedById'] is String ? raw['mentionedById'] as String : '',
+      at: parseTime(raw['at']),
+      seen: raw['seen'] == true,
+    );
+  }
+
+  /// `packageExtras` off `GET /conversations/:id`: each child with exceptional lessons left. Malformed rows are skipped.
+  static List<ExtraLessonsLeft> _packageExtras(Object? raw) {
+    final children = raw is Map ? raw['children'] : null;
+    return [
+      if (children is List)
+        for (final c in children)
+          if (c is Map && c['id'] is String && c['lessonsLeft'] is num)
+            ExtraLessonsLeft(id: c['id'] as String, name: c['name'] is String ? c['name'] as String : '', lessonsLeft: (c['lessonsLeft'] as num).toInt()),
+    ];
   }
 
   /// One row of `GET /conversations/archive`: the same shape as the list row, plus `archiveKind` and
@@ -626,12 +673,15 @@ abstract final class WireMappers {
 
     final reactionsRaw = (json['reactions'] as List?) ?? const [];
     final byEmoji = <String, List<String>>{};
+    final namesByEmoji = <String, List<String>>{};
     for (final entry in reactionsRaw) {
       if (entry is! Map) continue;
       final emoji = entry['emoji'];
       final actor = entry['actorId'];
       if (emoji is String && actor is String) {
         byEmoji.putIfAbsent(emoji, () => []).add(actor);
+        final name = _nonEmpty(entry['actorName']);
+        if (name != null) namesByEmoji.putIfAbsent(emoji, () => []).add(name);
       }
     }
 
@@ -675,6 +725,7 @@ abstract final class WireMappers {
             emoji: entry.key,
             count: entry.value.length,
             mine: entry.value.contains(viewerActorId),
+            names: namesByEmoji[entry.key] ?? const [],
           ),
       ],
       deliveryState: deliveryState(json['status'] as String?),
@@ -689,6 +740,20 @@ abstract final class WireMappers {
       isSticker: json['sticker'] == true,
       // PD-90 PR 5: only a well-formed clip; anything else leaves the still poster.
       stickerVideo: json['sticker'] == true ? StickerVideo.tryParse(json['stickerVideo']) : null,
+      attribution: _attribution(json['attribution']),
+    );
+  }
+
+  /// DEC-26: `MessageDto.attribution`, staff only. Anything unreadable is null.
+  static MessageAttribution? _attribution(Object? raw) {
+    if (raw is! Map || raw['sender'] is! Map) return null;
+    final shownAs = raw['shownAs'] is Map ? _nonEmpty((raw['shownAs'] as Map)['name']) : null;
+    return MessageAttribution(
+      senderName: _nonEmpty((raw['sender'] as Map)['name']) ?? '',
+      shownAsName: shownAs,
+      viaCover: raw['viaCover'] == true,
+      mine: raw['mine'] == true,
+      underMyName: raw['underMyName'] == true,
     );
   }
 

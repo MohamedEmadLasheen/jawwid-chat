@@ -101,8 +101,8 @@ class ApiClient {
         extra: const {_retryableFlag: true},
       );
 
-  Future<Response<T>> get<T>(String path, {Map<String, Object?>? query}) =>
-      _guard(() => _dio.get<T>(path, queryParameters: query));
+  Future<Response<T>> get<T>(String path, {Map<String, Object?>? query, Options? options}) =>
+      _guard(() => _dio.get<T>(path, queryParameters: query, options: options));
 
   Future<Response<T>> post<T>(
     String path, {

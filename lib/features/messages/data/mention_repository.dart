@@ -45,6 +45,13 @@ abstract interface class MentionRepository {
 
   /// The viewer opened the chat: its "@" marker on their list goes.
   Future<void> markSeen(String conversationId);
+
+  /// PD-36 -> PD-35: answer a mention by taking a VISIBLE seat (`POST /conversations/:id/join`, `reason: mention`). In a
+  /// group it is a member seat, in a 1:1 the effective seat; the family sees who joined.
+  Future<void> joinOnMention(String conversationId, String mentionId);
+
+  /// "Not for me": decline the request (`POST /mentions/:id/dismiss`).
+  Future<void> dismiss(String mentionId);
 }
 
 class NoMentionRepository implements MentionRepository {
@@ -56,6 +63,10 @@ class NoMentionRepository implements MentionRepository {
   Future<MentionCandidates> candidates(String conversationId, String query) async => const MentionCandidates();
   @override
   Future<void> markSeen(String conversationId) async {}
+  @override
+  Future<void> joinOnMention(String conversationId, String mentionId) async {}
+  @override
+  Future<void> dismiss(String mentionId) async {}
 }
 
 class HttpMentionRepository implements MentionRepository {
@@ -95,5 +106,18 @@ class HttpMentionRepository implements MentionRepository {
   @override
   Future<void> markSeen(String conversationId) async {
     await _client.post<void>('/conversations/$conversationId/mentions/seen');
+  }
+
+  @override
+  Future<void> joinOnMention(String conversationId, String mentionId) async {
+    await _client.post<Object?>(
+      '/conversations/$conversationId/join',
+      data: {'reason': 'mention', 'sourceId': mentionId},
+    );
+  }
+
+  @override
+  Future<void> dismiss(String mentionId) async {
+    await _client.post<Object?>('/mentions/$mentionId/dismiss');
   }
 }

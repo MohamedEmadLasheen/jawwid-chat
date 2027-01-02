@@ -138,14 +138,42 @@ class ReplyPreview {
 }
 
 class Reaction {
-  const Reaction({required this.emoji, required this.count, required this.mine});
+  const Reaction({required this.emoji, required this.count, required this.mine, this.names = const []});
 
   final String emoji;
   final int count;
   final bool mine;
 
-  Reaction copyWith({int? count, bool? mine}) =>
-      Reaction(emoji: emoji, count: count ?? this.count, mine: mine ?? this.mine);
+  /// Who reacted with it, by name, as the server sends them (`reactions[].actorName`, owner 2026-12-22); an
+  /// older server omits them, and then "who reacted" shows only the count.
+  final List<String> names;
+
+  Reaction copyWith({int? count, bool? mine, List<String>? names}) =>
+      Reaction(emoji: emoji, count: count ?? this.count, mine: mine ?? this.mine, names: names ?? this.names);
+}
+
+/// DEC-26, staff only (`MessageDto.attribution`): who really wrote a message and whether it went out under the
+/// supervisor's name. The server sends it to no parent.
+class MessageAttribution {
+  const MessageAttribution({
+    required this.senderName,
+    this.shownAsName,
+    this.viaCover = false,
+    this.mine = false,
+    this.underMyName = false,
+  });
+
+  final String senderName;
+
+  /// The name the family read it under, when it differs from the sender's.
+  final String? shownAsName;
+  final bool viaCover;
+
+  /// The viewer wrote it, covering for someone.
+  final bool mine;
+
+  /// Someone covering wrote it under the viewer's own name.
+  final bool underMyName;
 }
 
 /// Contact Shield (PD-80): what the server says about a message it held or refused. Sent to the
@@ -243,6 +271,7 @@ class Message {
     this.shield,
     this.isSticker = false,
     this.stickerVideo,
+    this.attribution,
   });
 
   /// Server id. Null until the server has accepted the message.
@@ -351,6 +380,9 @@ class Message {
   /// still poster, so an app that does not know this field shows the still sticker.
   final StickerVideo? stickerVideo;
 
+  /// DEC-26, staff only: who really wrote it (`MessageDto.attribution`); null for everyone else.
+  final MessageAttribution? attribution;
+
   bool get isSystem => kind == MessageKind.system;
   bool get isPending => deliveryState.isInFlight;
   bool get canRetry => deliveryState == DeliveryState.failed;
@@ -399,6 +431,7 @@ class Message {
         shield: shield,
         isSticker: isSticker,
         stickerVideo: stickerVideo,
+        attribution: attribution,
       );
 
   Message copyWith({
@@ -452,6 +485,7 @@ class Message {
       shield: shield,
       isSticker: isSticker,
       stickerVideo: stickerVideo,
+      attribution: attribution,
     );
   }
 }
