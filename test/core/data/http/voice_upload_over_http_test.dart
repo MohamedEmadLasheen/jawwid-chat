@@ -116,6 +116,18 @@ void main() {
     expect(authorize.json['byteSize'], voiceBytes.length);
   });
 
+  test('an internal note asks for its upload as an internal send; an ordinary one says nothing of it', () async {
+    final file = writeRecording(voiceBytes);
+    server.on('POST', authorizePath, [Reply.ok(grant()), Reply.ok(grant())]);
+    server.on('PUT', storagePath, [const Reply(201, null), const Reply(201, null)]);
+
+    await repository.uploadVoiceNote(conversationId: conversationId, note: note(file));
+    expect(server.lastRequestTo('POST', authorizePath)!.json.containsKey('visibility'), isFalse);
+
+    await repository.uploadVoiceNote(conversationId: conversationId, note: note(file), internal: true);
+    expect(server.lastRequestTo('POST', authorizePath)!.json['visibility'], 'internal');
+  });
+
   test('the bytes reach the signed url unchanged, and the result is usable', () async {
     final file = writeRecording(voiceBytes);
     server.on('POST', authorizePath, [Reply.ok(grant())]);

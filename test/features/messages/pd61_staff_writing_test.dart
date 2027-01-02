@@ -136,16 +136,27 @@ void main() {
       expect(sent.last, (body: 'hello family', internal: false, asSupervisor: false));
     });
 
-    testWidgets('in a note nothing that would reach the family is offered: no attach, no sticker, no microphone', (tester) async {
-      await tester.pumpWidget(composer());
+    testWidgets('a note keeps attach, sticker and microphone, as on the web (the screen sends them as internal)', (tester) async {
+      final modes = <bool>[];
+      await tester.pumpWidget(host(MessageComposer(
+        canWriteNote: true,
+        onSend: (_) {},
+        onSendStaff: (body, mentions, {required internal, required asSupervisor}) {},
+        onNoteChanged: modes.add,
+        onAttach: () {},
+        onSticker: () {},
+        onStartRecording: () {},
+      )));
+      await tester.tap(find.text('Internal note'));
+      await tester.pump();
       expect(find.byIcon(Icons.add), findsOneWidget);
       expect(find.byKey(const ValueKey('composer-sticker')), findsOneWidget);
       expect(find.byKey(const ValueKey('composer-mic')), findsOneWidget);
-      await tester.tap(find.text('Internal note'));
+      expect(find.byKey(const ValueKey('composer-note-flag')), findsOneWidget, reason: 'still visibly different, in words');
+      expect(modes, [true], reason: 'the screen is told, so what it sends without the text field goes internal');
+      await tester.tap(find.text('Message').first);
       await tester.pump();
-      expect(find.byIcon(Icons.add), findsNothing);
-      expect(find.byKey(const ValueKey('composer-sticker')), findsNothing);
-      expect(find.byKey(const ValueKey('composer-mic')), findsNothing);
+      expect(modes, [true, false]);
     });
 
     testWidgets('a note announces no "typing…" to the family; going back says what is in the box', (tester) async {

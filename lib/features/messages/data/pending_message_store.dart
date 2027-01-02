@@ -17,6 +17,7 @@ class PendingText {
     required this.createdAt,
     this.replyToMessageId,
     this.mentions = const [],
+    this.internal = false,
   });
 
   /// Assigned at compose time and never changed: re-sending it after a restart is the SAME message to the server,
@@ -30,12 +31,16 @@ class PendingText {
   /// The "@..." spans of [body]: kept with it, so a message sent after a restart still pings the people it named.
   final List<MessageMention> mentions;
 
+  /// An internal note: kept as one, so a note that survives a restart is never sent to the family as a message.
+  final bool internal;
+
   Map<String, Object?> toJson() => {
         'c': conversationId,
         'b': body,
         't': createdAt.toUtc().toIso8601String(),
         if (replyToMessageId != null) 'r': replyToMessageId,
         if (mentions.isNotEmpty) 'm': [for (final m in mentions) m.toWire()],
+        if (internal) 'n': true,
       };
 
   static PendingText? fromJson(String clientMessageId, Object? json) {
@@ -48,6 +53,7 @@ class PendingText {
       body: json['b'] as String,
       createdAt: at,
       replyToMessageId: json['r'] is String ? json['r'] as String : null,
+      internal: json['n'] == true,
       mentions: [
         if (json['m'] is List)
           for (final m in json['m'] as List)

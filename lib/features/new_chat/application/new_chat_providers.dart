@@ -18,10 +18,20 @@ final newChatEntryEnabledProvider = Provider<bool>(
   (ref) => kRoleTabs && ref.watch(currentRoleProvider) == UserRole.sales,
 );
 
-/// Teachers and colleagues from `GET /conversations/direct-candidates`. Parents are found by typing a name.
-final directCandidatesProvider = FutureProvider.autoDispose<List<DirectCandidate>>((ref) {
+/// Who the new direct chat lists before anything is typed. Like the web: where the server answers `GET /admin/users`
+/// (the super admin) the full list of teachers and parents; where it refuses (a 403), what `GET
+/// /conversations/direct-candidates` gives (teachers and colleagues; parents are then found by typing a name). The
+/// server decides; the app tries and draws only what it is given. Any other failure (offline) is shown with a retry.
+final directCandidatesProvider = FutureProvider.autoDispose<List<DirectCandidate>>((ref) async {
   ref.watch(principalIdProvider);
-  return ref.watch(newChatRepositoryProvider).directCandidates();
+  final repo = ref.watch(newChatRepositoryProvider);
+  try {
+    // By name, like the web.
+    return [...await repo.directoryPeople()]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  } on Object catch (e) {
+    if (asAppErrorOf(e).kind != AppErrorKind.forbidden) rethrow;
+  }
+  return repo.directCandidates();
 });
 
 /// The families this viewer may open a family group for (`GET /org/group-candidates`).

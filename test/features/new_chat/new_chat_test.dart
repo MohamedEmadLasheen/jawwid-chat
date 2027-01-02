@@ -42,7 +42,11 @@ class _FakeNewChat implements NewChatRepository {
     this.seats = const [],
     this.familiesRefused = false,
     this.failWith,
+    this.directory,
   });
+
+  /// What `GET /admin/users` answers; null = refused (403), as for everyone but the super admin.
+  final List<DirectCandidate>? directory;
 
   final List<DirectCandidate> direct;
   final List<FamilyCandidate> families;
@@ -53,7 +57,18 @@ class _FakeNewChat implements NewChatRepository {
   NewFamilyGroup? created;
 
   @override
-  Future<List<DirectCandidate>> directCandidates() async => direct;
+  Future<List<DirectCandidate>> directCandidates() async {
+    calls.add('direct-candidates');
+    return direct;
+  }
+
+  @override
+  Future<List<DirectCandidate>> directoryPeople() async {
+    calls.add('admin-users');
+    if (directory == null) throw _refusal;
+    return directory!;
+  }
+
   @override
   Future<List<FamilyCandidate>> familyCandidates() async {
     if (familiesRefused) throw _refusal;
@@ -382,6 +397,100 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('You do not supervise this child.'), findsOneWidget);
       expect(opened, isNull);
+    });
+  });
+
+  group('new direct chat: the full list of parents for the super admin (GET /admin/users)', () {
+    const directory = [
+      DirectCandidate(id: 'c9', kind: 'contact', name: 'Zed Parent'),
+      DirectCandidate(id: 'c1', kind: 'contact', name: 'Amal Parent'),
+      DirectCandidate(id: 't1', kind: 'teacher', name: 'Teacher One'),
+    ];
+
+    Future<_FakeNewChat> pump(
+      WidgetTester tester, {
+      List<DirectCandidate>? dir,
+      Locale locale = const Locale('en'),
+      double scale = 1,
+    }) async {
+      final backend = FakeBackend(role: UserRole.sales);
+      addTearDown(backend.dispose);
+      final repo = _FakeNewChat(
+        direct: const [DirectCandidate(id: 's1', kind: 'staff', name: 'Colleague One')],
+        directory: dir,
+      );
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: NewDirectChatScreen(onOpen: (_) {}),
+            ),
+          ),
+          locale: locale,
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(_DirectOpener(backend)),
+            peopleSearchRepositoryProvider.overrideWithValue(_People()),
+            newChatRepositoryProvider.overrideWithValue(repo),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    testWidgets('where the server answers: every parent and teacher is listed, by name, and no colleague', (tester) async {
+      final repo = await pump(tester, dir: directory);
+      expect(find.text('Amal Parent'), findsOneWidget);
+      expect(find.text('Zed Parent'), findsOneWidget);
+      expect(find.text('Teacher One'), findsOneWidget);
+      expect(find.text('Colleague One'), findsNothing, reason: 'the web offers the super admin teachers and parents only');
+      expect(find.text('Parent'), findsNWidgets(2));
+      expect(tester.getTopLeft(find.text('Amal Parent')).dy, lessThan(tester.getTopLeft(find.text('Zed Parent')).dy));
+      expect(repo.calls, ['admin-users'], reason: 'the existing endpoint only; nothing else asked');
+    });
+
+    testWidgets('where the server refuses (403): exactly what the web gives other staff, teachers and colleagues', (tester) async {
+      final repo = await pump(tester);
+      expect(find.text('Colleague One'), findsOneWidget);
+      expect(find.text('Amal Parent'), findsNothing);
+      expect(repo.calls, ['admin-users', 'direct-candidates']);
+    });
+
+    testWidgets('one typed letter narrows the full list on the phone; two ask the server as before', (tester) async {
+      await pump(tester, dir: directory);
+      await tester.enterText(find.byKey(const ValueKey('new-direct-search')), 'z');
+      await tester.pumpAndSettle();
+      expect(find.text('Zed Parent'), findsOneWidget);
+      expect(find.text('Amal Parent'), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('new-direct-search')), 'par');
+      await tester.pumpAndSettle();
+      expect(find.text('Parent One'), findsOneWidget, reason: 'the people search answered');
+    });
+
+    testWidgets('Arabic, RTL, large text: the long list scrolls without overflow', (tester) async {
+      await pump(
+        tester,
+        dir: [for (var i = 0; i < 40; i++) DirectCandidate(id: 'c$i', kind: 'contact', name: 'ولي أمر $i')],
+        locale: const Locale('ar'),
+        scale: 1.6,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('ولي أمر 0'), findsOneWidget);
+    });
+
+    test('a row of GET /admin/users counts only when active and a teacher or a parent', () {
+      Map<String, Object?> row(String kind, {bool active = true}) => {'id': 'x', 'displayName': 'N', 'principalKind': kind, 'isActive': active};
+      expect(DirectCandidate.fromAdminUser(row('contact'))?.kind, 'contact');
+      expect(DirectCandidate.fromAdminUser(row('teacher'))?.kind, 'teacher');
+      expect(DirectCandidate.fromAdminUser(row('staff')), isNull);
+      expect(DirectCandidate.fromAdminUser(row('contact', active: false)), isNull);
+    });
+
+    test('the default repository (no session) refuses, so the list falls back and nothing is drawn from it', () async {
+      final container = ProviderContainer(overrides: [principalIdProvider.overrideWithValue('me')]);
+      addTearDown(container.dispose);
+      expect(await container.read(directCandidatesProvider.future), isEmpty);
     });
   });
 

@@ -161,6 +161,7 @@ class FakeMessageRepository implements MessageRepository {
   Future<UploadedAttachment> uploadVoiceNote({
     required String conversationId,
     required PendingVoiceNote note,
+    bool internal = false,
   }) async =>
       backend.uploadVoiceNote(conversationId, note);
 
@@ -170,6 +171,7 @@ class FakeMessageRepository implements MessageRepository {
     required PendingAttachment attachment,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   }) async {
     final uploaded = backend.uploadAttachment(conversationId, attachment);
     onProgress?.call(attachment.byteSize, attachment.byteSize);

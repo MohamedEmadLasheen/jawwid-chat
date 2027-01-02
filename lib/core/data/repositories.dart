@@ -804,6 +804,8 @@ abstract interface class MessageRepository {
 
   Future<Message> send(OutgoingMessage message);
 
+  /// [internal] on either upload: the file is for an internal note, so the server judges it as an internal send.
+  ///
   /// Put a recording into storage and return the reference to attach to a
   /// message.
   ///
@@ -814,6 +816,7 @@ abstract interface class MessageRepository {
   Future<UploadedAttachment> uploadVoiceNote({
     required String conversationId,
     required PendingVoiceNote note,
+    bool internal = false,
   });
 
   /// The same two steps as [uploadVoiceNote], for a photo or a document.
@@ -829,6 +832,7 @@ abstract interface class MessageRepository {
     required PendingAttachment attachment,
     void Function(int sent, int total)? onProgress,
     UploadCancel? cancel,
+    bool internal = false,
   });
 
   /// [conversationId] is part of the route, not a convenience: every message

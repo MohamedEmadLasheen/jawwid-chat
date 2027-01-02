@@ -1,13 +1,14 @@
 import '../../../core/errors/app_error.dart';
 import '../../../core/network/api_client.dart';
 
-/// A person in `GET /conversations/direct-candidates`: a teacher or a colleague this viewer may open a 1:1 with.
+/// A person this viewer may open a 1:1 with: a teacher or a colleague from `GET /conversations/direct-candidates`, or a
+/// teacher or a parent (`contact`) from `GET /admin/users`.
 class DirectCandidate {
   const DirectCandidate({required this.id, required this.kind, required this.name, this.staffRole});
 
   final String id;
 
-  /// `staff` or `teacher`.
+  /// `staff`, `teacher` or `contact` (a parent).
   final String kind;
   final String name;
   final String? staffRole;
@@ -21,6 +22,17 @@ class DirectCandidate {
     final kind = raw['kind'];
     if (id is! String || id.isEmpty || name is! String || (kind != 'staff' && kind != 'teacher')) return null;
     return DirectCandidate(id: id, kind: kind as String, name: name, staffRole: raw['staffRole'] as String?);
+  }
+
+  /// One row of `GET /admin/users` as NewDirectChatDialog.tsx reads it: an ACTIVE teacher or parent; never staff.
+  static DirectCandidate? fromAdminUser(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final name = raw['displayName'];
+    final kind = raw['principalKind'];
+    if (id is! String || id.isEmpty || name is! String || (kind != 'teacher' && kind != 'contact')) return null;
+    if (raw['isActive'] != true) return null;
+    return DirectCandidate(id: id, kind: kind as String, name: name);
   }
 }
 
@@ -143,6 +155,10 @@ abstract interface class NewChatRepository {
   /// `GET /conversations/direct-candidates`: teachers and colleagues. Empty for an account that may not.
   Future<List<DirectCandidate>> directCandidates();
 
+  /// `GET /admin/users`: every active teacher and parent, as the web offers the super admin. The server
+  /// refuses everyone else (a 403 is the answer "not for you"): the caller then falls back to [directCandidates].
+  Future<List<DirectCandidate>> directoryPeople();
+
   /// `GET /org/group-candidates`: the families this viewer may open a family group for. Throws on 403.
   Future<List<FamilyCandidate>> familyCandidates();
 
@@ -168,6 +184,8 @@ class DisabledNewChatRepository implements NewChatRepository {
   @override
   Future<List<DirectCandidate>> directCandidates() async => const [];
   @override
+  Future<List<DirectCandidate>> directoryPeople() async => _off();
+  @override
   Future<List<FamilyCandidate>> familyCandidates() async => _off();
   @override
   Future<String> createFamilyGroup(NewFamilyGroup body) async => _off();
@@ -188,6 +206,12 @@ class HttpNewChatRepository implements NewChatRepository {
   Future<List<DirectCandidate>> directCandidates() async {
     final r = await _client.get<Map<String, Object?>>('/conversations/direct-candidates');
     return [for (final row in (r.data?['people'] as List?) ?? const []) ?DirectCandidate.fromJson(row)];
+  }
+
+  @override
+  Future<List<DirectCandidate>> directoryPeople() async {
+    final r = await _client.get<Map<String, Object?>>('/admin/users');
+    return [for (final row in (r.data?['users'] as List?) ?? const []) ?DirectCandidate.fromAdminUser(row)];
   }
 
   @override
