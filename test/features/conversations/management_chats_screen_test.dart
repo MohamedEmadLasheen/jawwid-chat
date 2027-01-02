@@ -265,6 +265,36 @@ void main() {
       expect(shownIds(tester), hasLength(4));
     });
 
+    mgmtTest('a link from the home opens the list on its view and its supervisor (`?view=waiting&supervisor=`)', (
+      tester,
+    ) async {
+      final waitingRows = [
+        chat('w1', supervisor: 's1', waiting: true, needsReply: true, minutesAgo: 1),
+        chat('w2', supervisor: 's2', waiting: true, needsReply: true, minutesAgo: 2),
+        chat('n1', supervisor: 's1', minutesAgo: 3),
+      ];
+      await tester.pumpWidget(
+        harness(
+          const ChatsScreen(management: true, initialView: MgmtView.waiting, initialSupervisor: 's1'),
+          rows: waitingRows,
+          mgmt: mgmt,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(shownIds(tester), ['w1']);
+
+      // A supervisor this viewer has no tab for is ignored, never an empty list nobody can leave.
+      await tester.pumpWidget(
+        harness(
+          ChatsScreen(key: const ValueKey('other'), management: true, initialView: MgmtView.waiting, initialSupervisor: 'nobody'),
+          rows: waitingRows,
+          mgmt: mgmt,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(shownIds(tester), ['w1', 'w2']);
+    });
+
     mgmtTest('the server gives no tabs: no tab row is drawn', (tester) async {
       await tester.pumpWidget(harness(screen(), rows: rows));
       await tester.pumpAndSettle();

@@ -14,6 +14,7 @@ import '../features/calls/presentation/calls_screen.dart';
 import '../features/conversations/application/chat_realtime.dart';
 import '../features/conversations/application/realtime_keeper.dart';
 import '../features/conversations/presentation/chat_archive_screen.dart';
+import '../features/conversations/domain/management_feed.dart';
 import '../features/conversations/presentation/chats_screen.dart';
 import '../features/feedback/presentation/teacher_feedback_screen.dart';
 import '../features/lessons/presentation/child_schedule_screen.dart';
@@ -27,7 +28,13 @@ import '../features/moderation/presentation/blocked_people_screen.dart';
 import '../features/moderation/presentation/my_reports_screen.dart';
 import '../features/management/application/admin_web_config.dart';
 import '../features/management/presentation/admin_web_screen.dart';
+import '../features/management/domain/managed_task.dart';
+import '../features/management/domain/management_home.dart';
+import '../features/management/presentation/manage_home_entry.dart';
 import '../features/management/presentation/manage_placeholder_screen.dart';
+import '../features/management/presentation/manage_web_page_screen.dart';
+import '../features/management/presentation/managed_task_list_screen.dart';
+import '../features/management/presentation/my_tasks_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
 import '../features/presence/application/presence.dart';
@@ -330,7 +337,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: Routes.chats,
-            pageBuilder: (context, state) => _still(state, const ChatsScreen()),
+            pageBuilder: (context, state) {
+              // The management home opens the list already filtered (`?view=waiting&supervisor=<id>`); only the
+              // management list reads them, so a parent's and a teacher's Chats tab is exactly what it was.
+              final view = mgmtViewFromQuery(state.uri.queryParameters['view']);
+              final supervisor = state.uri.queryParameters['supervisor'];
+              return _still(
+                state,
+                view == null && supervisor == null
+                    ? const ChatsScreen()
+                    : ChatsScreen(
+                        key: ValueKey('chats-${state.uri.query}'),
+                        initialView: view ?? MgmtView.all,
+                        initialSupervisor: supervisor,
+                      ),
+              );
+            },
           ),
           GoRoute(
             path: Routes.calls,
@@ -355,8 +377,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/manage/home',
-            pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-home'), area: ManageArea.home)),
+            pageBuilder: (context, state) => _still(state, const ManageHomeEntry(key: ValueKey('manage-home'))),
           ),
           GoRoute(
             path: '/manage/payroll',
@@ -405,8 +426,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/manage/tasks',
-            pageBuilder: (context, state) =>
-                _still(state, const ManagePlaceholderScreen(key: ValueKey('manage-tasks'))),
+            pageBuilder: (context, state) => _still(state, const MyTasksScreen(key: ValueKey('manage-tasks'))),
           ),
           GoRoute(
             path: Routes.boards,
@@ -441,6 +461,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '${Routes.boards}/:boardId',
         pageBuilder: (context, state) => _page(state, BoardEditorScreen(boardId: state.pathParameters['boardId']!)),
+      ),
+      // The places a row of the management home or tasks screen opens: pushed over the shell, with a Back.
+      GoRoute(
+        path: '/manage/tasks/list',
+        pageBuilder: (context, state) =>
+            _page(state, ManagedTaskListScreen(query: TaskQuery.fromParameters(state.uri.queryParameters))),
+      ),
+      GoRoute(
+        path: '/manage/web/:page',
+        // A fixed list: an unknown name is not a page.
+        redirect: (context, state) => ManageWebPage.tryParse(state.pathParameters['page']) == null ? Routes.chats : null,
+        pageBuilder: (context, state) =>
+            _page(state, ManageWebPageScreen(page: ManageWebPage.tryParse(state.pathParameters['page'])!)),
       ),
       // Conversations open full-screen, above the tab bar, so the thread gets the whole
       // viewport — the composer and keyboard already claim a large share of a small screen.

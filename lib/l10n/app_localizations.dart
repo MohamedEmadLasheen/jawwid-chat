@@ -16223,6 +16223,492 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'h'**
   String get prHoursUnit;
+
+  /// No description provided for @mgTaskTplLessonReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the lesson report: {learner}, {when}'**
+  String mgTaskTplLessonReport(String learner, String when);
+
+  /// No description provided for @mgTaskTplReportCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the lesson report: {learner}, {when}'**
+  String mgTaskTplReportCorrection(String learner, String when);
+
+  /// No description provided for @mgTaskTplLessonRuling.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule on a lesson: {learner}, {when}'**
+  String mgTaskTplLessonRuling(String learner, String when);
+
+  /// No description provided for @mgTaskTplLeaveDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide on leave: {teacher}, {first} to {last}'**
+  String mgTaskTplLeaveDecision(String teacher, String first, String last);
+
+  /// No description provided for @mgTaskTplViolationDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide on a violation: {teacher}'**
+  String mgTaskTplViolationDecision(String teacher);
+
+  /// No description provided for @mgTaskTplCase.
+  ///
+  /// In en, this message translates to:
+  /// **'Escalation: {title}'**
+  String mgTaskTplCase(String title);
+
+  /// No description provided for @mgTaskTplInstalment.
+  ///
+  /// In en, this message translates to:
+  /// **'Instalment due: {family}, {label}, {amount}'**
+  String mgTaskTplInstalment(String family, String label, String amount);
+
+  /// No description provided for @mgTaskTplPackageLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons running out: {learner}, {balance} left'**
+  String mgTaskTplPackageLow(String learner, String balance);
+
+  /// No description provided for @mgTaskTplRenewalRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Renewal requested: {learner}'**
+  String mgTaskTplRenewalRequest(String learner);
+
+  /// No description provided for @mgTaskTplReceiptReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review a transfer receipt: {family}, {amount}'**
+  String mgTaskTplReceiptReview(String family, String amount);
+
+  /// No description provided for @mgTaskTplCheckoutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Card payment failed: {family}, {label}, {amount}'**
+  String mgTaskTplCheckoutFailed(String family, String label, String amount);
+
+  /// No description provided for @mgTaskTplFamilyUnsupervised.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an Operations supervisor: {family}, {count} waiting'**
+  String mgTaskTplFamilyUnsupervised(String family, String count);
+
+  /// No description provided for @mgTaskTplTeacherSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish setting up {teacher}: {count} left'**
+  String mgTaskTplTeacherSetup(String teacher, String count);
+
+  /// No description provided for @mgTaskTplNewStudentAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign the new family: {prospect}, trial {when}'**
+  String mgTaskTplNewStudentAssign(String prospect, String when);
+
+  /// No description provided for @mgTaskTplNewStudentGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the family group: {family}'**
+  String mgTaskTplNewStudentGroup(String family);
+
+  /// No description provided for @mgTaskTplTeacherUnsupervised.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a supervisor for {teacher}'**
+  String mgTaskTplTeacherUnsupervised(String teacher);
+
+  /// No description provided for @mgTaskTplTrialAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Record attendance: {prospect}, trial {when}'**
+  String mgTaskTplTrialAttendance(String prospect, String when);
+
+  /// No description provided for @mgTaskTplTrialOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the trial outcome: {prospect}, trial {when}'**
+  String mgTaskTplTrialOutcome(String prospect, String when);
+
+  /// No description provided for @mgTaskTplCertificateAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide on a suggested certificate: {name}'**
+  String mgTaskTplCertificateAccept(String name);
+
+  /// No description provided for @mgTaskTplCertificateDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Design the certificate: {name}'**
+  String mgTaskTplCertificateDesign(String name);
+
+  /// No description provided for @mgTaskTplCertificateResubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Revise the certificate request: {name}'**
+  String mgTaskTplCertificateResubmit(String name);
+
+  /// No description provided for @mgTaskTplCertificateReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the certificate design: {name}'**
+  String mgTaskTplCertificateReview(String name);
+
+  /// No description provided for @mgTaskTplCertificateSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the certificate: {name}'**
+  String mgTaskTplCertificateSend(String name);
+
+  /// No description provided for @mgTaskTplComplaint.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve a complaint about {teacher}'**
+  String mgTaskTplComplaint(String teacher);
+
+  /// No description provided for @mgTaskTplFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer a parent about {teacher}: {learner}'**
+  String mgTaskTplFeedback(String teacher, String learner);
+
+  /// No description provided for @mgTaskTplScheduleChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide on new lesson times: {learner}'**
+  String mgTaskTplScheduleChange(String learner);
+
+  /// No description provided for @mgTaskTplMakeupOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'Make sure a lesson is made up: {learner}, {when}'**
+  String mgTaskTplMakeupOwed(String learner, String when);
+
+  /// No description provided for @mgTaskTplFamilyWithoutAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'A family has nobody who can sign in: {family}, {count} children'**
+  String mgTaskTplFamilyWithoutAccount(String family, String count);
+
+  /// No description provided for @mgTaskTplTeacherAccountDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'A teacher deleted their account: record their departure'**
+  String get mgTaskTplTeacherAccountDeleted;
+
+  /// No description provided for @mgTaskTplTeacherDeletionRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the lessons and payroll of {teacher}, who asked to delete their account'**
+  String mgTaskTplTeacherDeletionRequest(String teacher);
+
+  /// No description provided for @mgTaskTplLearnerNeedsTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a new teacher for {learner}: their teacher’s account was deleted ({count} lessons ahead to move or cancel)'**
+  String mgTaskTplLearnerNeedsTeacher(String learner, String count);
+
+  /// No description provided for @mgTaskTplErasedTeacherPayroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll still open for a deleted teacher: pay what is owed (their bank details are deleted once it is settled)'**
+  String get mgTaskTplErasedTeacherPayroll;
+
+  /// No description provided for @mgTaskTplGroupAdminAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an admin to the group: {group} (the teacher and parents cannot write until then)'**
+  String mgTaskTplGroupAdminAbsent(String group);
+
+  /// No description provided for @mgTaskTplContactShieldHold.
+  ///
+  /// In en, this message translates to:
+  /// **'A held message needs your decision'**
+  String get mgTaskTplContactShieldHold;
+
+  /// No description provided for @mgHomeDecisionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your decision'**
+  String get mgHomeDecisionsTitle;
+
+  /// No description provided for @mgHomeDecisionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is waiting for your decision.'**
+  String get mgHomeDecisionsEmpty;
+
+  /// No description provided for @mgHomePayroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll sent for your approval'**
+  String get mgHomePayroll;
+
+  /// No description provided for @mgHomeHiring.
+  ///
+  /// In en, this message translates to:
+  /// **'New staff at the last step'**
+  String get mgHomeHiring;
+
+  /// No description provided for @mgHomeUnmanaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks only you can move'**
+  String get mgHomeUnmanaged;
+
+  /// No description provided for @mgHomeDecisionTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks waiting for a decision'**
+  String get mgHomeDecisionTasks;
+
+  /// No description provided for @mgHomeFamiliesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Families waiting for a reply'**
+  String get mgHomeFamiliesTitle;
+
+  /// No description provided for @mgHomeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get mgHomeAll;
+
+  /// No description provided for @mgHomeFamiliesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No family is waiting for a reply.'**
+  String get mgHomeFamiliesEmpty;
+
+  /// No description provided for @mgHomeNoSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor'**
+  String get mgHomeNoSupervisor;
+
+  /// No description provided for @mgHomeOldest.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest: {wait}'**
+  String mgHomeOldest(String wait);
+
+  /// No description provided for @mgHomeTodayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get mgHomeTodayTitle;
+
+  /// No description provided for @mgHomeTileLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons today'**
+  String get mgHomeTileLessons;
+
+  /// No description provided for @mgHomeTileNoResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons without a result'**
+  String get mgHomeTileNoResult;
+
+  /// No description provided for @mgHomeTileTeacherAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers absent'**
+  String get mgHomeTileTeacherAbsent;
+
+  /// No description provided for @mgHomeTileOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue instalments'**
+  String get mgHomeTileOverdue;
+
+  /// No description provided for @mgHomeTileReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts waiting'**
+  String get mgHomeTileReceipts;
+
+  /// No description provided for @mgHomeTileUnsupervised.
+  ///
+  /// In en, this message translates to:
+  /// **'Students without a supervisor'**
+  String get mgHomeTileUnsupervised;
+
+  /// No description provided for @mgHomeTileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {count}'**
+  String mgHomeTileCount(String label, String count);
+
+  /// No description provided for @mgHomeLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this part. Try again.'**
+  String get mgHomeLoadFailed;
+
+  /// No description provided for @mgHomeWebBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary page. The app\'s own screen for this is coming.'**
+  String get mgHomeWebBanner;
+
+  /// No description provided for @mgTasksTitleDecisions.
+  ///
+  /// In en, this message translates to:
+  /// **'Decisions'**
+  String get mgTasksTitleDecisions;
+
+  /// No description provided for @mgTasksTitleUnmanaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can move'**
+  String get mgTasksTitleUnmanaged;
+
+  /// No description provided for @mgTasksTitleOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue tasks'**
+  String get mgTasksTitleOverdue;
+
+  /// No description provided for @mgTasksTitleTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Team tasks'**
+  String get mgTasksTitleTeam;
+
+  /// No description provided for @mgTasksTitleAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All tasks'**
+  String get mgTasksTitleAll;
+
+  /// No description provided for @mgTasksDecisionsRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your decision'**
+  String get mgTasksDecisionsRow;
+
+  /// No description provided for @mgTasksOverdueRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get mgTasksOverdueRow;
+
+  /// No description provided for @mgTasksMineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My tasks with due dates'**
+  String get mgTasksMineTitle;
+
+  /// No description provided for @mgTasksMineEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no open tasks.'**
+  String get mgTasksMineEmpty;
+
+  /// No description provided for @mgTasksListEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks here.'**
+  String get mgTasksListEmpty;
+
+  /// No description provided for @mgTasksMore.
+  ///
+  /// In en, this message translates to:
+  /// **'There are more tasks than this list shows.'**
+  String get mgTasksMore;
+
+  /// No description provided for @mgTaskAssignedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned to {name}'**
+  String mgTaskAssignedTo(String name);
+
+  /// No description provided for @mgTaskUnmanagedFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can move this'**
+  String get mgTaskUnmanagedFlag;
+
+  /// No description provided for @mgTaskGoneFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'Its person has left'**
+  String get mgTaskGoneFlag;
+
+  /// No description provided for @mgTaskReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Return with instructions'**
+  String get mgTaskReturn;
+
+  /// No description provided for @mgTaskRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get mgTaskRemove;
+
+  /// No description provided for @mgTaskReassign.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand on to someone else'**
+  String get mgTaskReassign;
+
+  /// No description provided for @mgTaskInstructionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get mgTaskInstructionsLabel;
+
+  /// No description provided for @mgTaskReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get mgTaskReasonLabel;
+
+  /// No description provided for @mgTaskChoosePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who takes it'**
+  String get mgTaskChoosePerson;
+
+  /// No description provided for @mgTaskDepartmentOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Department: {name}'**
+  String mgTaskDepartmentOf(String name);
+
+  /// No description provided for @mgTaskNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can take it right now.'**
+  String get mgTaskNobody;
+
+  /// No description provided for @mgTaskReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned.'**
+  String get mgTaskReturned;
+
+  /// No description provided for @mgTaskRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed.'**
+  String get mgTaskRemoved;
+
+  /// No description provided for @mgTaskHandedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Handed on.'**
+  String get mgTaskHandedOn;
+
+  /// No description provided for @mgTaskNoActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can be done with this task from here.'**
+  String get mgTaskNoActions;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
