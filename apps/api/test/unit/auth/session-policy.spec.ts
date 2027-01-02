@@ -33,18 +33,22 @@ describe('PD-23 session policy table', () => {
   it.each([
     ['parent on the app', contactActor(), 'app', false, 'family_app'],
     ['teacher on the app', teacherActor(), 'app', false, 'family_app'],
-    ['staff on the app', staffActor(), 'app', false, 'staff_app'],
+    ['supervisor on the app (not management)', staffActor({ staffRole: 'admin' }), 'app', false, 'staff_app'],
     ['staff on the web, kept signed in', staffActor(), 'web', true, 'staff_web_remembered'],
     ['staff on the web, this tab', staffActor(), 'web', false, 'staff_web'],
     ['staff naming no platform, asking to be remembered', staffActor(), null, true, 'staff_web'],
     ['super admin on the web, asking to be remembered', staffActor({ staffRole: 'super_admin' }), 'web', true, 'super_admin'],
-    ['super admin on the app', staffActor({ staffRole: 'super_admin' }), 'app', false, 'super_admin'],
     // PD-28: a family account in a browser gets the browser limits, not the phone's 30 days.
     ['parent on the web, asking to be remembered', contactActor(), 'web', true, 'family_web_remembered'],
     ['teacher on the web, kept signed in', teacherActor(), 'web', true, 'family_web_remembered'],
     ['teacher on the web, this tab', teacherActor(), 'web', false, 'family_web'],
     ['teacher naming no platform, asking to be remembered', teacherActor(), null, true, 'family_app'],
     ['teacher on the app, asking to be remembered', teacherActor(), 'app', true, 'family_app'],
+    // PD-104: management on the phone app, behind the device lock.
+    ['super admin on the app', staffActor({ staffRole: 'super_admin' }), 'app', false, 'management_app'],
+    ['manager on the app', staffActor({ staffRole: 'manager' }), 'app', false, 'management_app'],
+    ['finance on the app', staffActor({ staffRole: 'finance' }), 'app', false, 'staff_app'],
+    ['manager naming no platform', staffActor({ staffRole: 'manager' }), null, false, 'staff_web'],
   ] as const)('%s -> %s', (_label, actor, client, remember, expected) => {
     expect(sessionPolicyFor(actor, client, remember).name).toBe(expected);
   });
@@ -57,6 +61,7 @@ describe('PD-23 session policy table', () => {
     expect(SESSION_POLICIES.staff_web_remembered).toMatchObject({ idleSeconds: 7 * 86400, absoluteSeconds: 30 * 86400, remembered: true });
     expect(SESSION_POLICIES.staff_web).toMatchObject({ idleSeconds: 12 * 3600, absoluteSeconds: 7 * 86400 });
     expect(SESSION_POLICIES.super_admin).toMatchObject({ idleSeconds: 12 * 3600, absoluteSeconds: 7 * 86400, remembered: false });
+    expect(SESSION_POLICIES.management_app).toMatchObject({ idleSeconds: 3650 * 86400, absoluteSeconds: null, honoursIdleCap: false });
   });
 
   it('the window is the earlier of idle and absolute, and JWT_REFRESH_TTL only ever shortens it', () => {
@@ -181,7 +186,7 @@ describe('PD-23 policy at login and refresh', () => {
   });
 
   it('a refresh near the absolute limit is capped at it, not given a fresh idle window', async () => {
-    await account('staff-app', staffActor());
+    await account('staff-app', staffActor({ staffRole: 'admin' }));
     const first = await auth.login('staff-app', PASSWORD, { device: { platform: 'android', name: 'Pixel' } });
     // The password was entered 29 days ago: 1 day of the 30 d absolute remains.
     const loggedIn = new Date(Date.now() - 29 * DAY);
@@ -194,11 +199,11 @@ describe('PD-23 policy at login and refresh', () => {
   });
 
   it('past the absolute limit, refresh ends the session as a LIFETIME, never as a rotation', async () => {
-    const actor = staffActor();
+    const actor = staffActor({ staffRole: 'admin' });
     const row = await account('staff-promoted', actor);
-    const first = await auth.login('staff-promoted', PASSWORD, { device: { platform: 'ios' } });
+    const first = await auth.login('staff-promoted', PASSWORD, { device: { platform: 'web' }, remember: true });
     const other = await auth.login('staff-promoted', PASSWORD, { device: { platform: 'web' } });
-    // Signed in 8 days ago on the app (fine for staff_app), then promoted to
+    // Signed in 8 days ago on the web, kept signed in (fine for staff_web_remembered), then promoted to
     // super admin, whose absolute limit is 7 days.
     db.sessions[0].authenticatedAt = new Date(Date.now() - 8 * DAY);
     db.sessions[0].createdAt = db.sessions[0].authenticatedAt;
@@ -211,6 +216,106 @@ describe('PD-23 policy at login and refresh', () => {
     await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
     expect(db.sessions.find((s) => s.id === other.sessionId)!.revokedAt).toBeNull();
     expect(row.id).toBeDefined();
+  });
+});
+
+describe('PD-104 management on the phone app stays signed in ', () => {
+  let db: FakeDb;
+  let identity: FakeIdentity;
+  let auth: AuthService;
+
+  beforeEach(() => {
+    withAuthEnv();
+    db = new FakeDb();
+    identity = new FakeIdentity();
+    auth = buildAuth(db, identity);
+  });
+
+  async function account(subject: string, actor: ReturnType<typeof staffActor>) {
+    const row = await db.addAccount({ subject, kind: actor.kind === 'contact' ? 'family' : actor.kind }, PASSWORD);
+    identity.give(row.id, actor);
+    return row;
+  }
+  const near = (actual: Date, expectedMs: number) => expect(Math.abs(actual.getTime() - expectedMs)).toBeLessThan(5_000);
+
+  it('a super admin on the phone gets no idle end and no absolute limit', async () => {
+    await account('owner-app', staffActor({ staffRole: 'super_admin' }));
+    const pair = await auth.login('owner-app', PASSWORD, { device: { platform: 'ios', name: 'iPhone' } });
+    near(pair.expiresAt, Date.now() + 3650 * DAY);
+    expect(pair.absoluteExpiresAt).toBeNull();
+    expect(db.sessions[0]).toMatchObject({ client: 'app', remembered: false });
+  });
+
+  it('a super admin who names no platform keeps the 12 hour session', async () => {
+    await account('owner-app-2', staffActor({ staffRole: 'super_admin' }));
+    const pair = await auth.login('owner-app-2', PASSWORD, {});
+    near(pair.expiresAt, Date.now() + 12 * HOUR);
+    near(pair.absoluteExpiresAt!, Date.now() + 7 * DAY);
+  });
+
+  it('the web stays at 12 hours for a super admin, flag or not', async () => {
+    await account('owner-web', staffActor({ staffRole: 'super_admin' }));
+    const pair = await auth.login('owner-web', PASSWORD, { device: { platform: 'web' }, remember: true });
+    near(pair.expiresAt, Date.now() + 12 * HOUR);
+    near(pair.absoluteExpiresAt!, Date.now() + 7 * DAY);
+    expect(pair.remembered).toBe(false);
+  });
+
+  it('a teacher and a parent on the phone are unchanged', async () => {
+    await account('t-app', teacherActor());
+    await account('p-app', contactActor());
+    for (const who of ['t-app', 'p-app']) {
+      const pair = await auth.login(who, PASSWORD, { device: { platform: 'ios' } });
+      near(pair.expiresAt, Date.now() + 3650 * DAY);
+      expect(pair.remembered).toBe(false);
+    }
+  });
+
+  it('a supervisor on the phone is unchanged (14 days idle, 30 days absolute)', async () => {
+    await account('sup-app', staffActor({ staffRole: 'admin' }));
+    const pair = await auth.login('sup-app', PASSWORD, { device: { platform: 'ios' } });
+    near(pair.expiresAt, Date.now() + 14 * DAY);
+    near(pair.absoluteExpiresAt!, Date.now() + 30 * DAY);
+    expect(pair.remembered).toBe(false);
+  });
+
+  it('a refresh keeps the long session, even a year later', async () => {
+    await account('owner-refresh', staffActor({ staffRole: 'super_admin' }));
+    const first = await auth.login('owner-refresh', PASSWORD, { device: { platform: 'ios' } });
+    const year = new Date(Date.now() - 365 * DAY);
+    db.sessions[0].authenticatedAt = year;
+    db.sessions[0].createdAt = year;
+    const second = await auth.refresh(first.refreshToken, { userAgent: 'anything' });
+    near(second.expiresAt, Date.now() + 3650 * DAY);
+    expect(second.absoluteExpiresAt).toBeNull();
+    expect(db.sessions.find((s) => s.id === second.sessionId)).toMatchObject({ client: 'app', remembered: false });
+  });
+
+  it('a demotion to a supervisor shortens the session at the next refresh', async () => {
+    const actor = staffActor({ staffRole: 'manager' });
+    await account('mgr-demoted', actor);
+    const first = await auth.login('mgr-demoted', PASSWORD, { device: { platform: 'ios' } });
+    identity.mutate(actor.actorId, { staffRole: 'admin' });
+    const second = await auth.refresh(first.refreshToken);
+    near(second.expiresAt, Date.now() + 14 * DAY);
+    expect(second.absoluteExpiresAt).not.toBeNull();
+  });
+
+  it('revoking the device ends it at once', async () => {
+    const actor = staffActor({ staffRole: 'super_admin' });
+    const row = await account('owner-revoke', actor);
+    const pair = await auth.login('owner-revoke', PASSWORD, { device: { platform: 'ios' } });
+    expect(await auth.revokeSessionOf(row.id, pair.sessionId, 'revoked', { revokedBy: row.id, actorId: actor.actorId })).toBe(true);
+    expect(await auth.authenticate(pair.accessToken)).toBeNull();
+    await expect(auth.refresh(pair.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
+  });
+
+  it('closing the account (revoking every session) ends it at once', async () => {
+    const row = await account('owner-close', staffActor({ staffRole: 'super_admin' }));
+    const pair = await auth.login('owner-close', PASSWORD, { device: { platform: 'ios' } });
+    await auth.revokeAllForAccount(row.id, 'account closed');
+    expect(await auth.authenticate(pair.accessToken)).toBeNull();
+    await expect(auth.refresh(pair.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
   });
 });
 
