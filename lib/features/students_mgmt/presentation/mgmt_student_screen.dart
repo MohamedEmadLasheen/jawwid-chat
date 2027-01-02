@@ -158,7 +158,7 @@ class _Head extends StatelessWidget {
         );
     final s = sub;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Spacing.spacing5, Spacing.spacing5, Spacing.spacing5, Spacing.spacing2),
+      padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing5, Spacing.spacing5, Spacing.spacing2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

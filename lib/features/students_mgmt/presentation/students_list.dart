@@ -95,7 +95,7 @@ class _MgmtStudentsListState extends ConsumerState<MgmtStudentsList> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(Spacing.spacing3, Spacing.spacing3, Spacing.spacing3, Spacing.spacing1),
+          padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing3, Spacing.spacing3, Spacing.spacing3, Spacing.spacing1),
           child: TextField(
             key: const ValueKey('sm-search'),
             controller: _search,
@@ -198,7 +198,7 @@ class _Rows extends StatelessWidget {
       children: [
         for (final g in ordered) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(Spacing.spacing5, Spacing.spacing4, Spacing.spacing5, Spacing.spacing1),
+            padding: const EdgeInsetsDirectional.fromSTEB(Spacing.spacing5, Spacing.spacing4, Spacing.spacing5, Spacing.spacing1),
             child: Row(children: [
               Expanded(
                 child: g.teacherId == null
