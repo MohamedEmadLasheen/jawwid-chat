@@ -13446,6 +13446,324 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'You may not delete this message for everyone.'**
   String get deleteForEveryoneRefused;
+
+  /// No description provided for @lrOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson record'**
+  String get lrOpen;
+
+  /// No description provided for @lrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson record'**
+  String get lrTitle;
+
+  /// No description provided for @lrTitleFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson record — {name}'**
+  String lrTitleFor(String name);
+
+  /// No description provided for @lrUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot open this lesson\'s record.'**
+  String get lrUnavailable;
+
+  /// No description provided for @lrLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson'**
+  String get lrLesson;
+
+  /// No description provided for @lrOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Outcome'**
+  String get lrOutcome;
+
+  /// No description provided for @lrNoOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'No outcome yet'**
+  String get lrNoOutcome;
+
+  /// No description provided for @lrExcuseReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get lrExcuseReason;
+
+  /// No description provided for @lrNoteStaffTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (staff and the teacher only)'**
+  String get lrNoteStaffTeacher;
+
+  /// No description provided for @lrReasonStaffTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (staff and the teacher only)'**
+  String get lrReasonStaffTeacher;
+
+  /// No description provided for @lrReportHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get lrReportHeading;
+
+  /// No description provided for @lrVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {n}'**
+  String lrVersion(String n);
+
+  /// No description provided for @lrDeletedReport.
+  ///
+  /// In en, this message translates to:
+  /// **'This report was deleted.'**
+  String get lrDeletedReport;
+
+  /// No description provided for @lrCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct outcome'**
+  String get lrCorrect;
+
+  /// No description provided for @lrCorrectTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct to'**
+  String get lrCorrectTo;
+
+  /// No description provided for @lrCorrectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous outcome, the new one, your reason and the time are kept. The statistics follow automatically.'**
+  String get lrCorrectHint;
+
+  /// No description provided for @lrChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose…'**
+  String get lrChoose;
+
+  /// No description provided for @lrRequestCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Request correction'**
+  String get lrRequestCorrection;
+
+  /// No description provided for @lrRequestReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for the report'**
+  String get lrRequestReport;
+
+  /// No description provided for @lrRequestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher gets your reason in their supervision chat and edits the report themselves. Every version is kept.'**
+  String get lrRequestHint;
+
+  /// No description provided for @lrRequestReason.
+  ///
+  /// In en, this message translates to:
+  /// **'What needs correcting'**
+  String get lrRequestReason;
+
+  /// No description provided for @lrRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent to the teacher.'**
+  String get lrRequested;
+
+  /// No description provided for @lrDeleteReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete report'**
+  String get lrDeleteReport;
+
+  /// No description provided for @lrDeleteHow.
+  ///
+  /// In en, this message translates to:
+  /// **'After deleting'**
+  String get lrDeleteHow;
+
+  /// No description provided for @lrResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend a corrected version'**
+  String get lrResend;
+
+  /// No description provided for @lrResendHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The old card leaves the chat and the corrected one is posted. The lesson is still counted once.'**
+  String get lrResendHint;
+
+  /// No description provided for @lrLeaveUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it unsent'**
+  String get lrLeaveUnsent;
+
+  /// No description provided for @lrLeaveUnsentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The card leaves the chat and this lesson is removed from every statistic. This cannot be undone.'**
+  String get lrLeaveUnsentHint;
+
+  /// No description provided for @lrHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get lrHistory;
+
+  /// No description provided for @lrNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No changes recorded.'**
+  String get lrNoHistory;
+
+  /// No description provided for @lrHistoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change} other{{count} changes}}'**
+  String lrHistoryCount(int count);
+
+  /// No description provided for @lrReasonInternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (staff only)'**
+  String get lrReasonInternal;
+
+  /// No description provided for @lrRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get lrRequired;
+
+  /// No description provided for @lrSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get lrSave;
+
+  /// No description provided for @lrSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get lrSaving;
+
+  /// No description provided for @lrBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get lrBack;
+
+  /// No description provided for @lrCorrectionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Outcome corrected.'**
+  String get lrCorrectionSaved;
+
+  /// No description provided for @lrReportDeletedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Report deleted.'**
+  String get lrReportDeletedDone;
+
+  /// No description provided for @lrOutcomeHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Student attended'**
+  String get lrOutcomeHeld;
+
+  /// No description provided for @lrOutcomeStudentNoShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Student did not attend'**
+  String get lrOutcomeStudentNoShow;
+
+  /// No description provided for @lrOutcomeStudentApology.
+  ///
+  /// In en, this message translates to:
+  /// **'Student excuse'**
+  String get lrOutcomeStudentApology;
+
+  /// No description provided for @lrOutcomeTeacherApology.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher excuse'**
+  String get lrOutcomeTeacherApology;
+
+  /// No description provided for @lrOutcomeTeacherNoShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher absent'**
+  String get lrOutcomeTeacherNoShow;
+
+  /// No description provided for @lrOutcomeAdminCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get lrOutcomeAdminCancelled;
+
+  /// No description provided for @lrOutcomeRescheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved'**
+  String get lrOutcomeRescheduled;
+
+  /// No description provided for @lrOutcomeSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get lrOutcomeSuspended;
+
+  /// No description provided for @lrOutcomeVoided.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the record'**
+  String get lrOutcomeVoided;
+
+  /// No description provided for @lrTimingBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the lesson started'**
+  String get lrTimingBefore;
+
+  /// No description provided for @lrTimingAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After the lesson started'**
+  String get lrTimingAfter;
+
+  /// No description provided for @lrRevEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Report edited'**
+  String get lrRevEdit;
+
+  /// No description provided for @lrRevDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Report deleted'**
+  String get lrRevDelete;
+
+  /// No description provided for @lrRevResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Report deleted and resent'**
+  String get lrRevResend;
+
+  /// No description provided for @lrRevRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Report restored'**
+  String get lrRevRestore;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

@@ -17,6 +17,8 @@ import '../core/data/http/http_feedback_repository.dart';
 import '../core/data/http/http_group_repository.dart';
 import '../core/data/http/http_legal_repository.dart';
 import '../core/data/http/http_lesson_repository.dart';
+import '../features/lessons/application/lesson_record_providers.dart';
+import '../features/lessons/data/lesson_record_repository.dart';
 import '../core/data/http/http_message_repository.dart';
 import '../core/data/http/http_moderation_repository.dart';
 import '../core/data/http/http_parent_signup_repository.dart';
@@ -292,6 +294,7 @@ List<Override> _httpOverrides() {
     lessonRepositoryProvider.overrideWithValue(
       HttpLessonRepository(client: client),
     ),
+    lessonRecordRepositoryProvider.overrideWithValue(HttpLessonRecordRepository(client: client)),
     groupLessonRepositoryProvider.overrideWithValue(
       HttpGroupLessonRepository(client: client),
     ),
