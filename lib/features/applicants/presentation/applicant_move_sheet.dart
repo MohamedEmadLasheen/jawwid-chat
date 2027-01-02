@@ -5,6 +5,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/searchable_picker.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/clock_time.dart';
 import '../data/applicant_repository.dart';
 import '../domain/applicant_models.dart';
 import 'applicant_first_login.dart';
@@ -82,7 +83,7 @@ class _ApplicantMoveSheetState extends ConsumerState<ApplicantMoveSheet> {
   }
 
   Future<void> _pickTime(bool task) async {
-    final t = await showTimePicker(context: context, initialTime: (task ? _taskTime : _time) ?? const TimeOfDay(hour: 17, minute: 0));
+    final t = await showTime12(context, initialTime: (task ? _taskTime : _time) ?? const TimeOfDay(hour: 17, minute: 0));
     if (t != null) setState(() => task ? _taskTime = t : _time = t);
   }
 
@@ -155,7 +156,7 @@ class _ApplicantMoveSheetState extends ConsumerState<ApplicantMoveSheet> {
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _pickTime(task),
               icon: const Icon(Icons.schedule),
-              label: Text(time == null ? l10n.apPickTime : time.format(context)),
+              label: Text(time == null ? l10n.apPickTime : formatClockTime(context, time)),
             ),
           ],
         ),
@@ -171,7 +172,7 @@ class _ApplicantMoveSheetState extends ConsumerState<ApplicantMoveSheet> {
     final askDisable = m.isRejection && (m.needsDisableChoice || _forceChoice);
     final title = m.isRejection ? l10n.apRejectTitle : l10n.apMoveTitle(stageName(m.to, l10n, fallback: m.label));
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(Spacing.pagePadding, 0, Spacing.pagePadding, Spacing.pagePadding),
+      padding: const EdgeInsetsDirectional.fromSTEB(Spacing.pagePadding, 0, Spacing.pagePadding, Spacing.pagePadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

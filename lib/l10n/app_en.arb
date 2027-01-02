@@ -5448,7 +5448,7 @@
   "apOpinion": "Manager's opinion",
   "apTrainingRating": "Training rating",
   "apRatingOutOf": "{n} of 5",
-  "@apRatingOutOf": {"placeholders": {"n": {"type": "int"}}},
+  "@apRatingOutOf": {"placeholders": {"n": {"type": "String"}}},
   "apTrainingNote": "Training note",
   "apEvaluationHint": "The super admin reads these before the management meeting.",
   "apMeetingHeldBy": "Held by: {name}",

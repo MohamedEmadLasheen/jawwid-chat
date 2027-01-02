@@ -10132,7 +10132,7 @@ class L10nEn extends L10n {
   String get apTrainingRating => 'Training rating';
 
   @override
-  String apRatingOutOf(int n) {
+  String apRatingOutOf(String n) {
     return '$n of 5';
   }
 

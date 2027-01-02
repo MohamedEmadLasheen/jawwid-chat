@@ -10290,7 +10290,10 @@ class L10nAr extends L10n {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'سترسل $count مهام محفوظة.',
+      other: 'سترسل $count مهمة محفوظة.',
+      many: 'سترسل $count مهمة محفوظة.',
+      few: 'سترسل $count مهام محفوظة.',
+      two: 'ستُرسل مهمتان محفوظتان.',
       one: 'ستُرسل مهمة محفوظة واحدة.',
       zero: 'لا توجد مهمة محفوظة لهذه الوظيفة. أضفها من الويب.',
     );
@@ -10351,7 +10354,7 @@ class L10nAr extends L10n {
   String get apTrainingRating => 'تقييم التدريب';
 
   @override
-  String apRatingOutOf(int n) {
+  String apRatingOutOf(String n) {
     return '$n من 5';
   }
 

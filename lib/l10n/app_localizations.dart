@@ -17152,7 +17152,7 @@ abstract class L10n {
   ///
   /// In en, this message translates to:
   /// **'{n} of 5'**
-  String apRatingOutOf(int n);
+  String apRatingOutOf(String n);
 
   /// No description provided for @apTrainingNote.
   ///

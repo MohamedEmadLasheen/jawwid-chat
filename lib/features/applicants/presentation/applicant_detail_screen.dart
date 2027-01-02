@@ -6,6 +6,7 @@ import '../../../design/tokens.dart';
 import '../../../design/widgets/searchable_picker.dart';
 import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/clock_time.dart';
 import '../application/applicant_providers.dart';
 import '../data/applicant_repository.dart';
 import '../domain/applicant_models.dart';
@@ -331,7 +332,7 @@ class _InterviewSheetState extends ConsumerState<_InterviewSheet> {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(Spacing.pagePadding, 0, Spacing.pagePadding, Spacing.pagePadding),
+      padding: const EdgeInsetsDirectional.fromSTEB(Spacing.pagePadding, 0, Spacing.pagePadding, Spacing.pagePadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -362,11 +363,11 @@ class _InterviewSheetState extends ConsumerState<_InterviewSheet> {
                 onPressed: _busy
                     ? null
                     : () async {
-                        final t = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 17, minute: 0));
+                        final t = await showTime12(context, initialTime: _time ?? const TimeOfDay(hour: 17, minute: 0));
                         if (t != null) setState(() => _time = t);
                       },
                 icon: const Icon(Icons.schedule),
-                label: Text(_time == null ? l10n.apPickTime : _time!.format(context)),
+                label: Text(_time == null ? l10n.apPickTime : formatClockTime(context, _time!)),
               ),
             ],
           ),
@@ -595,7 +596,7 @@ class _EvaluationState extends ConsumerState<_Evaluation> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (ev.opinion != null) Text('${l10n.apOpinion}: ${ev.opinion}'),
-            if (ev.trainingRating != null) Text('${l10n.apTrainingRating}: ${l10n.apRatingOutOf(ev.trainingRating!)}'),
+            if (ev.trainingRating != null) Text('${l10n.apTrainingRating}: ${l10n.apRatingOutOf('${ev.trainingRating}')}'),
             if (ev.trainingNote != null) Text('${l10n.apTrainingNote}: ${ev.trainingNote}'),
           ],
         ),
@@ -711,7 +712,7 @@ class _MeetingState extends ConsumerState<_Meeting> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (ev.opinion != null) Text('${l10n.apOpinion}: ${ev.opinion}'),
-          if (ev.trainingRating != null) Text('${l10n.apTrainingRating}: ${l10n.apRatingOutOf(ev.trainingRating!)}'),
+          if (ev.trainingRating != null) Text('${l10n.apTrainingRating}: ${l10n.apRatingOutOf('${ev.trainingRating}')}'),
           Text(l10n.apMeetingHeldBy(m.assigneeName ?? l10n.apMeetingOwner)),
           if (m.canAssign)
             TextButton.icon(
