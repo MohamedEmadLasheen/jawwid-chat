@@ -5367,6 +5367,16 @@
   "mgsBoardLabel": "Day board: teachers by time",
   "mgsBoardTools": "Board tools",
   "mgsBoardCorner": "Teacher",
+  "mgsStudentsBoardLabel": "Students board: students by time",
+  "mgsStudentsBoardCorner": "Student",
+  "mgsNoStudents": "No student matches these filters.",
+  "mgsStudentLessonWith": "{name} with {teacher}",
+  "@mgsStudentLessonWith": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "teacher": {"type": "String"}
+    }
+  },
   "mgsBoardCount": "Lessons",
   "mgsBoardCountAt": "Lessons at {time}: {n}",
   "@mgsBoardCountAt": {

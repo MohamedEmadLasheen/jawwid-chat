@@ -16267,6 +16267,30 @@ abstract class L10n {
   /// **'Teacher'**
   String get mgsBoardCorner;
 
+  /// No description provided for @mgsStudentsBoardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Students board: students by time'**
+  String get mgsStudentsBoardLabel;
+
+  /// No description provided for @mgsStudentsBoardCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get mgsStudentsBoardCorner;
+
+  /// No description provided for @mgsNoStudents.
+  ///
+  /// In en, this message translates to:
+  /// **'No student matches these filters.'**
+  String get mgsNoStudents;
+
+  /// No description provided for @mgsStudentLessonWith.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} with {teacher}'**
+  String mgsStudentLessonWith(String name, String teacher);
+
   /// No description provided for @mgsBoardCount.
   ///
   /// In en, this message translates to:
