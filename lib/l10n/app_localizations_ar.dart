@@ -6749,4 +6749,664 @@ class L10nAr extends L10n {
 
   @override
   String get manageSoonBody => 'هذه الصفحة قيد الإعداد وستصل قريباً.';
+
+  @override
+  String get ciActionFailed => 'تعذّر تنفيذ الإجراء. حاول مرة أخرى.';
+
+  @override
+  String get ciTabFamily => 'العائلة';
+
+  @override
+  String get ciTabConversation => 'المحادثة';
+
+  @override
+  String get ciFamilyMoney => 'المال';
+
+  @override
+  String get ciDueNow => 'المستحق الآن';
+
+  @override
+  String get ciNothingDue => 'لا مستحقات';
+
+  @override
+  String ciOverdue(String amount) {
+    return '$amount متأخر';
+  }
+
+  @override
+  String ciDaysLate(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'متأخر $days يومًا',
+      few: 'متأخر $days أيام',
+      two: 'متأخر يومين',
+      one: 'متأخر يومًا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ciNextDue(String date) {
+    return 'الاستحقاق القادم $date';
+  }
+
+  @override
+  String get ciLastPayment => 'آخر دفعة';
+
+  @override
+  String get ciOpenRequest => 'طلب دفع مفتوح';
+
+  @override
+  String get ciPackage => 'الباقة';
+
+  @override
+  String ciPlanMonths(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: '$months شهرًا',
+      few: '$months أشهر',
+      two: 'شهران',
+      one: 'شهر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ciPlanNone => 'غير محددة';
+
+  @override
+  String get ciPlan => 'مدة الباقة';
+
+  @override
+  String get ciRecordPayment => 'تسجيل دفعة';
+
+  @override
+  String get ciRequestPayment => 'طلب دفعة';
+
+  @override
+  String get ciChildren => 'الأبناء';
+
+  @override
+  String get ciParent => 'ولي الأمر';
+
+  @override
+  String ciNextLesson(String when) {
+    return 'الحصة القادمة $when';
+  }
+
+  @override
+  String get ciMethodBank => 'تحويل بنكي';
+
+  @override
+  String get ciMethodCard => 'بطاقة';
+
+  @override
+  String get ciMethodCash => 'نقدًا';
+
+  @override
+  String get ciMethodInvoice => 'فاتورة';
+
+  @override
+  String get ciRecordTitle => 'تسجيل دفعة';
+
+  @override
+  String get ciRecordHint =>
+      'سجّل تحويلًا بنكيًا قامت به العائلة. يتحقق الخادم منه ويحفظه مرة واحدة حتى لو أُرسل مرتين.';
+
+  @override
+  String get ciTowards => 'عن';
+
+  @override
+  String get ciTowardsNothing => 'لا شيء محدد';
+
+  @override
+  String ciTowardsRequest(String label, String remaining) {
+    return 'طلب: $label (المتبقي $remaining)';
+  }
+
+  @override
+  String ciTowardsInstalment(String label, String remaining) {
+    return 'قسط: $label (المتبقي $remaining)';
+  }
+
+  @override
+  String get ciAmount => 'المبلغ';
+
+  @override
+  String get ciAmountInvalid => 'أدخل مبلغًا بعدد الكسور المسموح لهذه العملة.';
+
+  @override
+  String get ciCurrency => 'العملة';
+
+  @override
+  String get ciPaidOn => 'تاريخ الدفع';
+
+  @override
+  String get ciChild => 'الابن';
+
+  @override
+  String get ciNoChild => 'بلا ابن محدد';
+
+  @override
+  String get ciReference => 'مرجع (اختياري)';
+
+  @override
+  String get ciSaving => 'جارٍ الحفظ…';
+
+  @override
+  String get ciRecordSave => 'تسجيل';
+
+  @override
+  String get ciRequestTitle => 'طلب دفعة';
+
+  @override
+  String get ciRequestHint =>
+      'ينشئ رابط دفع للعائلة. يظهر الرابط بعد إنشائه ويمكن نسخه.';
+
+  @override
+  String get ciPurpose => 'الغرض';
+
+  @override
+  String get ciPurposeSubscription => 'اشتراك';
+
+  @override
+  String get ciPurposeRenewal => 'تجديد';
+
+  @override
+  String get ciPurposeInstalment => 'قسط';
+
+  @override
+  String get ciPurposeBalance => 'رصيد';
+
+  @override
+  String get ciPurposeOther => 'أخرى';
+
+  @override
+  String get ciLabel => 'الوصف';
+
+  @override
+  String get ciLabelHint => 'ما يراه ولي الأمر بجانب المبلغ.';
+
+  @override
+  String get ciRequired => 'مطلوب.';
+
+  @override
+  String get ciLessonsIncluded => 'عدد الحصص (اختياري)';
+
+  @override
+  String get ciPeriodStart => 'الفترة من';
+
+  @override
+  String get ciPeriodEnd => 'الفترة إلى';
+
+  @override
+  String get ciPeriodOrder => 'يجب ألا تسبق النهاية البداية.';
+
+  @override
+  String get ciValidDays => 'مدة صلاحية الرابط (بالأيام)';
+
+  @override
+  String get ciDaysInvalid => 'أدخل من 1 إلى 90 يومًا.';
+
+  @override
+  String get ciRequestCreate => 'إنشاء الرابط';
+
+  @override
+  String get ciRequestCreated => 'تم إنشاء طلب الدفع.';
+
+  @override
+  String get ciCopyLink => 'نسخ الرابط';
+
+  @override
+  String get ciLinkCopied => 'تم نسخ الرابط';
+
+  @override
+  String get ciDone => 'تم';
+
+  @override
+  String get ciMembers => 'الأعضاء';
+
+  @override
+  String get ciRoleParent => 'ولي أمر';
+
+  @override
+  String get ciRoleTeacher => 'معلم';
+
+  @override
+  String get ciRoleStaff => 'إدارة';
+
+  @override
+  String get ciNotifications => 'هذه المحادثة لي';
+
+  @override
+  String get ciListNotLoaded =>
+      'افتح قائمة المحادثات مرة لتغيير الكتم والتثبيت والأرشفة.';
+
+  @override
+  String get ciPin => 'تثبيت';
+
+  @override
+  String get ciUnpin => 'إلغاء التثبيت';
+
+  @override
+  String get ciArchive => 'أرشفة';
+
+  @override
+  String get ciUnarchive => 'إلغاء الأرشفة';
+
+  @override
+  String get ciGroupDetails => 'تفاصيل المجموعة';
+
+  @override
+  String get ciGroupDetailsHint => 'الصورة وإضافة عضو وبطاقة كل ابن';
+
+  @override
+  String get ciLessonsTitle => 'الباقة والحصص';
+
+  @override
+  String get ciNoPackage => 'لا توجد باقة';
+
+  @override
+  String ciPackageLeft(String left, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total حصة',
+      few: '$total حصص',
+      two: 'حصتين',
+      one: 'حصة',
+    );
+    return 'متبقي $left من $_temp0';
+  }
+
+  @override
+  String ciPackageFinished(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total حصة',
+      few: '$total حصص',
+      two: 'حصتان',
+      one: 'حصة',
+    );
+    return 'انتهت الباقة ($_temp0)';
+  }
+
+  @override
+  String ciPackageEnds(String date) {
+    return 'تنتهي $date';
+  }
+
+  @override
+  String ciApologies(String used, String allowance) {
+    return 'الاعتذارات هذا الشهر: $used من $allowance';
+  }
+
+  @override
+  String ciPausedUntil(String date) {
+    return 'متوقفة حتى $date';
+  }
+
+  @override
+  String ciPausedNoReturn(String date) {
+    return 'متوقفة منذ $date';
+  }
+
+  @override
+  String get ciPause => 'إيقاف الباقة مؤقتًا';
+
+  @override
+  String get ciPauseTitle => 'إيقاف الباقة مؤقتًا';
+
+  @override
+  String get ciPauseHint =>
+      'تتوقف الحصص في هذه الفترة ويتأخر آخر يوم في الباقة بعدد الأيام نفسه.';
+
+  @override
+  String get ciPauseReason => 'السبب';
+
+  @override
+  String get ciPauseFrom => 'من';
+
+  @override
+  String get ciPauseUntil => 'العودة في';
+
+  @override
+  String get ciPauseSave => 'إيقاف مؤقت';
+
+  @override
+  String get ciPauseDatesInvalid => 'اختر تاريخ عودة بعد تاريخ البدء.';
+
+  @override
+  String get ciPauseMove => 'تغيير تاريخ العودة';
+
+  @override
+  String get ciPauseEnd => 'إنهاء الإيقاف الآن';
+
+  @override
+  String get ciPauseExams => 'امتحانات';
+
+  @override
+  String get ciPauseTeacherEmergency => 'ظرف طارئ للمعلم';
+
+  @override
+  String get ciPauseTravel => 'سفر';
+
+  @override
+  String get ciPauseHealth => 'صحة';
+
+  @override
+  String get ciPauseHoliday => 'إجازة';
+
+  @override
+  String get ciPauseOther => 'أخرى';
+
+  @override
+  String get ciNote => 'ملاحظة (اختياري)';
+
+  @override
+  String get ciLessonActions => 'إجراءات الحصة';
+
+  @override
+  String get ciLengthChange => 'تغيير مدة الحصة';
+
+  @override
+  String get ciLengthUndo => 'التراجع عن تغيير المدة';
+
+  @override
+  String ciLengthNow(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'مدة الحصة الآن $minutes دقيقة.',
+      few: 'مدة الحصة الآن $minutes دقائق.',
+      two: 'مدة الحصة الآن دقيقتان.',
+      one: 'مدة الحصة الآن دقيقة.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ciLengthMerge => 'دمج مع الحصة التالية';
+
+  @override
+  String get ciLengthExtend => 'زيادة الوقت';
+
+  @override
+  String get ciLengthMinutes => 'المدة الجديدة (بالدقائق)';
+
+  @override
+  String ciMinutesInvalid(String min, String max) {
+    return 'أدخل عددًا صحيحًا من الدقائق بين $min و$max يختلف عن الحالي.';
+  }
+
+  @override
+  String get ciScopeThis => 'هذه الحصة فقط';
+
+  @override
+  String get ciScopeRest => 'كل الحصص المتبقية في الباقة';
+
+  @override
+  String get ciLengthConfirm => 'تغيير المدة';
+
+  @override
+  String get ciCountAction => 'احتساب هذه الحصة';
+
+  @override
+  String get ciNotCountAction => 'عدم احتساب هذه الحصة';
+
+  @override
+  String get ciRewriteAction => 'تغيير طريقة احتساب هذه الحصة';
+
+  @override
+  String get ciReason => 'السبب';
+
+  @override
+  String get ciReasonRequired => 'اختر سببًا (واكتب ملاحظة حيث يلزم).';
+
+  @override
+  String get ciSave => 'حفظ';
+
+  @override
+  String get ciStateUpcoming => 'قادمة';
+
+  @override
+  String get ciStateWaitingReport => 'بانتظار التقرير';
+
+  @override
+  String get ciStateCounted => 'محتسبة';
+
+  @override
+  String get ciStateNotCounted => 'غير محتسبة';
+
+  @override
+  String get ciStateReturned => 'أُعيدت للباقة';
+
+  @override
+  String get ciStateMakeupOwed => 'تعويض مستحق';
+
+  @override
+  String get ciStateMadeUp => 'تم تعويضها';
+
+  @override
+  String get ciStatePaused => 'متوقفة';
+
+  @override
+  String get ciStateMoved => 'نُقلت';
+
+  @override
+  String get ciStateCancelled => 'أُلغيت';
+
+  @override
+  String get ciStateVoided => 'ملغاة';
+
+  @override
+  String get ciTimesSection => 'مواعيد الحصص';
+
+  @override
+  String get ciTimesChange => 'تغيير المواعيد';
+
+  @override
+  String ciTimesTitle(String name) {
+    return 'تغيير المواعيد: $name';
+  }
+
+  @override
+  String get ciTimesHint =>
+      'علّم ما سيتغير. تتغير الحصص القادمة فقط؛ الحصص المنتهية وتقاريرها كما هي. كل ما علّمت عليه يُحفظ معًا أو لا يُحفظ شيء.';
+
+  @override
+  String get ciTimesNothing => 'علّم مادة واحدة على الأقل لتغييرها.';
+
+  @override
+  String ciTimesClash(String a, String timeA, String b, String timeB) {
+    return 'موعد «$a» الساعة $timeA يتعارض مع «$b» الساعة $timeB: لا يمكن للطالب حضور حصتين في وقت واحد.';
+  }
+
+  @override
+  String get ciTimesFrom => 'اعتبارًا من';
+
+  @override
+  String get ciTimesFromNow => 'من الآن';
+
+  @override
+  String get ciMainSubject => 'المادة الأساسية';
+
+  @override
+  String get ciWeekday => 'اليوم';
+
+  @override
+  String get ciTime => 'الوقت';
+
+  @override
+  String get ciAddTime => 'إضافة موعد';
+
+  @override
+  String get ciRemoveTime => 'حذف هذا الموعد';
+
+  @override
+  String get ciDurationMinutes => 'مدة الحصة (بالدقائق)';
+
+  @override
+  String get ciDurationInvalid => 'أدخل من 15 إلى 240 دقيقة.';
+
+  @override
+  String get ciTimesIncomplete => 'كل موعد يحتاج يومًا وساعة.';
+
+  @override
+  String get ciTimesDone =>
+      'تغيّرت المواعيد في كل النظام: الجدول وحساب العائلة والمعلم والتقارير القادمة.';
+
+  @override
+  String get ciTeacherSection => 'المعلم';
+
+  @override
+  String get ciChangeTeacher => 'تغيير المعلم';
+
+  @override
+  String ciTeacherTitle(String name) {
+    return 'تغيير المعلم: $name';
+  }
+
+  @override
+  String get ciTeacherHint =>
+      'ينتقل كل ابن يدرّسه المعلم الحالي معًا في خطوة واحدة. تبقى المجموعة وأعضاؤها ورسائلها وملفاتها.';
+
+  @override
+  String get ciNewTeacher => 'المعلم الجديد';
+
+  @override
+  String get ciTeacherInactive => 'غير نشط';
+
+  @override
+  String ciTeacherSuspended(String date) {
+    return 'موقوف حتى $date';
+  }
+
+  @override
+  String ciTeacherOnLeave(String date) {
+    return 'في إجازة حتى $date';
+  }
+
+  @override
+  String get ciTeacherLocked =>
+      'هؤلاء الأبناء مقفلون بسبب الدفع، فلا يمكن نقل شيء الآن.';
+
+  @override
+  String get ciWhichReplaced => 'أي معلم سيُستبدل';
+
+  @override
+  String get ciWhichReplacedHint => 'في المجموعة أكثر من معلم: اختر واحدًا.';
+
+  @override
+  String get ciNoTeacher => 'بلا معلم';
+
+  @override
+  String ciFutureLessons(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n حصة قادمة',
+      few: '$n حصص قادمة',
+      two: 'حصتان قادمتان',
+      one: 'حصة قادمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ciSlotFree => 'متاح';
+
+  @override
+  String get ciSlotBusy => 'مشغول عند المعلم الجديد';
+
+  @override
+  String get ciChangeTime => 'تغيير';
+
+  @override
+  String get ciPickReplacement => 'اختر موعدًا بديلًا';
+
+  @override
+  String get ciResolveBusy =>
+      'استبدل كل موعد مشغول بموعد متاح عند المعلم الجديد.';
+
+  @override
+  String get ciChooseNewTeacher => 'اختر المعلم الجديد.';
+
+  @override
+  String get ciHandoverNote => 'ملاحظة تسليم (اختياري)';
+
+  @override
+  String get ciConfirmChange => 'تأكيد التغيير';
+
+  @override
+  String get ciTeacherDone => 'تم تغيير معلم المجموعة.';
+
+  @override
+  String get ciReasonFamilyRequest => 'طلب الأسرة';
+
+  @override
+  String get ciReasonTeacherRequest => 'طلب المعلم';
+
+  @override
+  String get ciReasonScheduleFit => 'مواعيد أنسب';
+
+  @override
+  String get ciReasonLevelFit => 'مستوى أنسب';
+
+  @override
+  String get ciReasonQuality => 'الجودة';
+
+  @override
+  String get ciReasonTeacherLeaving => 'مغادرة المعلم';
+
+  @override
+  String get ciReasonOther => 'أخرى';
+
+  @override
+  String get ciSupervisorSection => 'المشرف';
+
+  @override
+  String get ciChangeSupervisor => 'تغيير المشرف';
+
+  @override
+  String ciSupervisorTitle(String name) {
+    return 'تغيير المشرف: $name';
+  }
+
+  @override
+  String get ciSupervisorHint =>
+      'تبقى المحادثة نفسها بكل أعضائها ورسائلها وملفاتها. وينتقل كل ابن في المجموعة إلى المشرف الجديد.';
+
+  @override
+  String ciCurrentSupervisor(String name) {
+    return 'المشرف الحالي: $name';
+  }
+
+  @override
+  String get ciAssignTo => 'تسليم إلى';
+
+  @override
+  String ciLearnerCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n طالبًا',
+      few: '$n طلاب',
+      two: 'طالبان',
+      one: 'طالب واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ciSupervisorMoved(String names, String supervisor) {
+    return 'انتقل $names إلى $supervisor.';
+  }
+
+  @override
+  String get ciSupervisorUnchanged =>
+      'لم يتغير شيء: المجموعة عند هذا المشرف بالفعل.';
 }

@@ -80,6 +80,8 @@ import '../features/rewards/data/rewards_repository.dart';
 import '../features/sales_payments/data/sales_payments_repository.dart';
 import '../features/sessions/data/account_sessions_repository.dart';
 import '../features/settings/application/locale_preference.dart';
+import '../features/chat_info/data/chat_info_repository.dart';
+import '../features/sales_payments/data/family_money_repository.dart';
 import '../features/staff_groups/application/staff_groups_providers.dart';
 import '../features/staff_groups/data/staff_group_repository.dart';
 import '../features/stickers/data/sticker_repository.dart';
@@ -356,6 +358,9 @@ List<Override> _httpOverrides() {
     salesPaymentsRepositoryProvider.overrideWithValue(
       HttpSalesPaymentsRepository(client: client),
     ),
+    // Chat information for management accounts (lesson panel, times, teacher, supervisor, family money).
+    chatInfoRepositoryProvider.overrideWithValue(HttpChatInfoRepository(client: client)),
+    familyMoneyRepositoryProvider.overrideWithValue(HttpFamilyMoneyRepository(client: client)),
     profileRepositoryProvider.overrideWithValue(
       HttpProfileRepository(client: client),
     ),

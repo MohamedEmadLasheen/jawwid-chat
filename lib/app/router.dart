@@ -40,6 +40,7 @@ import '../features/settings/presentation/change_password_screen.dart';
 import '../features/settings/presentation/date_time_screen.dart';
 import '../features/settings/presentation/delete_account_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/chat_info/presentation/conversation_info_entry.dart';
 import '../features/staff_groups/presentation/new_staff_group_screen.dart';
 import '../features/staff_groups/presentation/staff_group_info_screen.dart';
 import '../features/stories/presentation/story_viewer_screen.dart';
@@ -434,7 +435,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // pushed on top, keeps a back button, and never highlights a tab.
       GoRoute(
         path: '${Routes.chats}/:conversationId/info',
-        pageBuilder: (context, state) => _page(state, ConversationProfileScreen(
+        // Management accounts (role tabs on) get the chat information of checklist 3.6; everyone else, the same screen as before.
+        pageBuilder: (context, state) => _page(state, ConversationInfoEntry(
           conversationId: state.pathParameters['conversationId']!,
         )),
       ),
