@@ -9891,4 +9891,332 @@ class L10nEn extends L10n {
 
   @override
   String get mgTaskNoActions => 'Nothing can be done with this task from here.';
+
+  @override
+  String get acPeople => 'People and departments';
+
+  @override
+  String get acPeopleBody => 'Staff, teachers and the departments';
+
+  @override
+  String get acSupervisorMonthBody => 'Money and students for each supervisor';
+
+  @override
+  String get acNewTeachers => 'New teachers';
+
+  @override
+  String get acNewTeachersBody => 'Applicants for teaching';
+
+  @override
+  String get acNewStaff => 'New staff';
+
+  @override
+  String get acNewStaffBody => 'Applicants for staff jobs';
+
+  @override
+  String get acFinance => 'Finance';
+
+  @override
+  String get acMoneyIn => 'Money in';
+
+  @override
+  String get acExpenses => 'Total expenses';
+
+  @override
+  String get acMonthResult => 'Month result';
+
+  @override
+  String acMoneyInCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments',
+      one: '1 payment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String acExpensesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expenses',
+      one: '1 expense',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get acWebOnlyNote =>
+      'Recording expenses and closing the month are done on the web.';
+
+  @override
+  String get acBooksNotStarted =>
+      'The books have not started yet, so this month has no figures.';
+
+  @override
+  String get acBeforeBooks =>
+      'This month is before the books started, so it has no figures.';
+
+  @override
+  String get acLocked => 'Month closed';
+
+  @override
+  String get acProfit => 'Surplus';
+
+  @override
+  String get acLoss => 'Loss';
+
+  @override
+  String get acResult => 'Result (in minus out)';
+
+  @override
+  String get acByDepartment => 'By department';
+
+  @override
+  String get acTotal => 'Total';
+
+  @override
+  String get acSalaries => 'Salaries';
+
+  @override
+  String get acAds => 'Ads';
+
+  @override
+  String get acTools => 'Tools';
+
+  @override
+  String get acOtherExpenses => 'Other expenses';
+
+  @override
+  String get acSales => 'Sales';
+
+  @override
+  String get acOperations => 'Operations';
+
+  @override
+  String get acCostPerStudent => 'Cost of a new student';
+
+  @override
+  String get acNoNewStudents => 'No new students this month';
+
+  @override
+  String get acNoRows => 'Nothing recorded in this month.';
+
+  @override
+  String get acVoided => 'Voided';
+
+  @override
+  String get acReversed => 'Reversed';
+
+  @override
+  String get acMethodCard => 'Card';
+
+  @override
+  String get acMethodBank => 'Bank transfer';
+
+  @override
+  String get acMethodCash => 'Cash';
+
+  @override
+  String get acMethodInvoice => 'Invoice';
+
+  @override
+  String get acKindAds => 'Ads';
+
+  @override
+  String get acKindReversal => 'Reversal';
+
+  @override
+  String get acFinanceFailed => 'Could not load this figure.';
+
+  @override
+  String get svmTitle => 'Supervisor month';
+
+  @override
+  String get svmIntro =>
+      'Money and students per supervisor, for one month. Numbers only: payroll, commission and bonuses are not changed here.';
+
+  @override
+  String get svmUnavailable => 'The supervisor month is not available to you.';
+
+  @override
+  String get svmTotalAll => 'Total of all supervisors';
+
+  @override
+  String get svmTotalEgp => 'Total (EGP)';
+
+  @override
+  String get svmAsPaid => 'As paid';
+
+  @override
+  String get svmRateLabel => 'Dollar rate of the month';
+
+  @override
+  String svmRateValue(String rate) {
+    return '1 USD = $rate EGP';
+  }
+
+  @override
+  String get svmNoRate =>
+      'No dollar rate for this month yet: the total in EGP cannot be shown, so each currency is shown as paid.';
+
+  @override
+  String get svmEmpty => 'No supervisor has money or students in this month.';
+
+  @override
+  String get svmNew => 'New';
+
+  @override
+  String get svmRenewal => 'Renewal';
+
+  @override
+  String get svmReturning => 'Returning';
+
+  @override
+  String get svmAdded => 'Added subject';
+
+  @override
+  String svmOpenSupervisor(String name) {
+    return 'Open $name';
+  }
+
+  @override
+  String svmFamilies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count families',
+      one: '1 family',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String svmStudents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count students',
+      one: '1 student',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get svmStudentLabel => 'Student';
+
+  @override
+  String get svmByType => 'By type';
+
+  @override
+  String get svmType => 'Type';
+
+  @override
+  String get svmMoney => 'Money';
+
+  @override
+  String get svmBySubject => 'By subject and length';
+
+  @override
+  String get svmSubject => 'Subject';
+
+  @override
+  String get svmUnknownSubject => 'Not set';
+
+  @override
+  String get svmLength => 'Length';
+
+  @override
+  String get svmM1 => '1 month';
+
+  @override
+  String get svmM2 => '2 months';
+
+  @override
+  String get svmM3 => '3 months';
+
+  @override
+  String get svmM6 => '6 months';
+
+  @override
+  String get svmM12 => 'A year';
+
+  @override
+  String get svmMOther => 'Other';
+
+  @override
+  String svmLessonsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lessons',
+      one: '1 lesson',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get svmInstalments => 'Instalments';
+
+  @override
+  String get svmCollected => 'Collected this month (part of the total)';
+
+  @override
+  String get svmOverdue => 'Overdue (due and not collected)';
+
+  @override
+  String svmDueOn(String date) {
+    return 'Due on $date';
+  }
+
+  @override
+  String get svmNothingOverdue => 'Nothing is overdue.';
+
+  @override
+  String get svmAddedSection => 'Added subjects';
+
+  @override
+  String get svmCommission => 'With commission';
+
+  @override
+  String get svmNoCommission => 'Without commission';
+
+  @override
+  String get svmCommissionUnknown => 'Length not recorded';
+
+  @override
+  String get svmEveryStudent => 'Every student, by name';
+
+  @override
+  String get svmFromEarlier => 'Instalment of an earlier month';
+
+  @override
+  String get svmInstalmentTag => 'Instalment';
+
+  @override
+  String get svmUndecided => 'Needs a decision';
+
+  @override
+  String get svmUndecidedNote =>
+      'Money nobody can be credited with for certain. It is in the page total, and it is never guessed.';
+
+  @override
+  String get svmReasonNoSupervisor => 'No supervisor was recorded with it';
+
+  @override
+  String get svmReasonNewOrMoved =>
+      'Cannot tell if new or moved from the old system';
+
+  @override
+  String get svmReasonStripe => 'A card charge with no student behind it';
+
+  @override
+  String svmRecordedSupervisor(String name) {
+    return 'Recorded supervisor: $name';
+  }
+
+  @override
+  String get acNotAvailable => 'This is not available to you.';
 }

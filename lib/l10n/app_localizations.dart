@@ -16709,6 +16709,552 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Nothing can be done with this task from here.'**
   String get mgTaskNoActions;
+
+  /// Academy tab / supervisor month (management): acPeople
+  ///
+  /// In en, this message translates to:
+  /// **'People and departments'**
+  String get acPeople;
+
+  /// Academy tab / supervisor month (management): acPeopleBody
+  ///
+  /// In en, this message translates to:
+  /// **'Staff, teachers and the departments'**
+  String get acPeopleBody;
+
+  /// Academy tab / supervisor month (management): acSupervisorMonthBody
+  ///
+  /// In en, this message translates to:
+  /// **'Money and students for each supervisor'**
+  String get acSupervisorMonthBody;
+
+  /// Academy tab / supervisor month (management): acNewTeachers
+  ///
+  /// In en, this message translates to:
+  /// **'New teachers'**
+  String get acNewTeachers;
+
+  /// Academy tab / supervisor month (management): acNewTeachersBody
+  ///
+  /// In en, this message translates to:
+  /// **'Applicants for teaching'**
+  String get acNewTeachersBody;
+
+  /// Academy tab / supervisor month (management): acNewStaff
+  ///
+  /// In en, this message translates to:
+  /// **'New staff'**
+  String get acNewStaff;
+
+  /// Academy tab / supervisor month (management): acNewStaffBody
+  ///
+  /// In en, this message translates to:
+  /// **'Applicants for staff jobs'**
+  String get acNewStaffBody;
+
+  /// Academy tab / supervisor month (management): acFinance
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get acFinance;
+
+  /// Academy tab / supervisor month (management): acMoneyIn
+  ///
+  /// In en, this message translates to:
+  /// **'Money in'**
+  String get acMoneyIn;
+
+  /// Academy tab / supervisor month (management): acExpenses
+  ///
+  /// In en, this message translates to:
+  /// **'Total expenses'**
+  String get acExpenses;
+
+  /// Academy tab / supervisor month (management): acMonthResult
+  ///
+  /// In en, this message translates to:
+  /// **'Month result'**
+  String get acMonthResult;
+
+  /// Academy tab / supervisor month (management): acMoneyInCount
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment} other{{count} payments}}'**
+  String acMoneyInCount(int count);
+
+  /// Academy tab / supervisor month (management): acExpensesCount
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 expense} other{{count} expenses}}'**
+  String acExpensesCount(int count);
+
+  /// Academy tab / supervisor month (management): acWebOnlyNote
+  ///
+  /// In en, this message translates to:
+  /// **'Recording expenses and closing the month are done on the web.'**
+  String get acWebOnlyNote;
+
+  /// Academy tab / supervisor month (management): acBooksNotStarted
+  ///
+  /// In en, this message translates to:
+  /// **'The books have not started yet, so this month has no figures.'**
+  String get acBooksNotStarted;
+
+  /// Academy tab / supervisor month (management): acBeforeBooks
+  ///
+  /// In en, this message translates to:
+  /// **'This month is before the books started, so it has no figures.'**
+  String get acBeforeBooks;
+
+  /// Academy tab / supervisor month (management): acLocked
+  ///
+  /// In en, this message translates to:
+  /// **'Month closed'**
+  String get acLocked;
+
+  /// Academy tab / supervisor month (management): acProfit
+  ///
+  /// In en, this message translates to:
+  /// **'Surplus'**
+  String get acProfit;
+
+  /// Academy tab / supervisor month (management): acLoss
+  ///
+  /// In en, this message translates to:
+  /// **'Loss'**
+  String get acLoss;
+
+  /// Academy tab / supervisor month (management): acResult
+  ///
+  /// In en, this message translates to:
+  /// **'Result (in minus out)'**
+  String get acResult;
+
+  /// Academy tab / supervisor month (management): acByDepartment
+  ///
+  /// In en, this message translates to:
+  /// **'By department'**
+  String get acByDepartment;
+
+  /// Academy tab / supervisor month (management): acTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get acTotal;
+
+  /// Academy tab / supervisor month (management): acSalaries
+  ///
+  /// In en, this message translates to:
+  /// **'Salaries'**
+  String get acSalaries;
+
+  /// Academy tab / supervisor month (management): acAds
+  ///
+  /// In en, this message translates to:
+  /// **'Ads'**
+  String get acAds;
+
+  /// Academy tab / supervisor month (management): acTools
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get acTools;
+
+  /// Academy tab / supervisor month (management): acOtherExpenses
+  ///
+  /// In en, this message translates to:
+  /// **'Other expenses'**
+  String get acOtherExpenses;
+
+  /// Academy tab / supervisor month (management): acSales
+  ///
+  /// In en, this message translates to:
+  /// **'Sales'**
+  String get acSales;
+
+  /// Academy tab / supervisor month (management): acOperations
+  ///
+  /// In en, this message translates to:
+  /// **'Operations'**
+  String get acOperations;
+
+  /// Academy tab / supervisor month (management): acCostPerStudent
+  ///
+  /// In en, this message translates to:
+  /// **'Cost of a new student'**
+  String get acCostPerStudent;
+
+  /// Academy tab / supervisor month (management): acNoNewStudents
+  ///
+  /// In en, this message translates to:
+  /// **'No new students this month'**
+  String get acNoNewStudents;
+
+  /// Academy tab / supervisor month (management): acNoRows
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded in this month.'**
+  String get acNoRows;
+
+  /// Academy tab / supervisor month (management): acVoided
+  ///
+  /// In en, this message translates to:
+  /// **'Voided'**
+  String get acVoided;
+
+  /// Academy tab / supervisor month (management): acReversed
+  ///
+  /// In en, this message translates to:
+  /// **'Reversed'**
+  String get acReversed;
+
+  /// Academy tab / supervisor month (management): acMethodCard
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get acMethodCard;
+
+  /// Academy tab / supervisor month (management): acMethodBank
+  ///
+  /// In en, this message translates to:
+  /// **'Bank transfer'**
+  String get acMethodBank;
+
+  /// Academy tab / supervisor month (management): acMethodCash
+  ///
+  /// In en, this message translates to:
+  /// **'Cash'**
+  String get acMethodCash;
+
+  /// Academy tab / supervisor month (management): acMethodInvoice
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice'**
+  String get acMethodInvoice;
+
+  /// Academy tab / supervisor month (management): acKindAds
+  ///
+  /// In en, this message translates to:
+  /// **'Ads'**
+  String get acKindAds;
+
+  /// Academy tab / supervisor month (management): acKindReversal
+  ///
+  /// In en, this message translates to:
+  /// **'Reversal'**
+  String get acKindReversal;
+
+  /// Academy tab / supervisor month (management): acFinanceFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this figure.'**
+  String get acFinanceFailed;
+
+  /// Academy tab / supervisor month (management): svmTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor month'**
+  String get svmTitle;
+
+  /// Academy tab / supervisor month (management): svmIntro
+  ///
+  /// In en, this message translates to:
+  /// **'Money and students per supervisor, for one month. Numbers only: payroll, commission and bonuses are not changed here.'**
+  String get svmIntro;
+
+  /// Academy tab / supervisor month (management): svmUnavailable
+  ///
+  /// In en, this message translates to:
+  /// **'The supervisor month is not available to you.'**
+  String get svmUnavailable;
+
+  /// Academy tab / supervisor month (management): svmTotalAll
+  ///
+  /// In en, this message translates to:
+  /// **'Total of all supervisors'**
+  String get svmTotalAll;
+
+  /// Academy tab / supervisor month (management): svmTotalEgp
+  ///
+  /// In en, this message translates to:
+  /// **'Total (EGP)'**
+  String get svmTotalEgp;
+
+  /// Academy tab / supervisor month (management): svmAsPaid
+  ///
+  /// In en, this message translates to:
+  /// **'As paid'**
+  String get svmAsPaid;
+
+  /// Academy tab / supervisor month (management): svmRateLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Dollar rate of the month'**
+  String get svmRateLabel;
+
+  /// Academy tab / supervisor month (management): svmRateValue
+  ///
+  /// In en, this message translates to:
+  /// **'1 USD = {rate} EGP'**
+  String svmRateValue(String rate);
+
+  /// Academy tab / supervisor month (management): svmNoRate
+  ///
+  /// In en, this message translates to:
+  /// **'No dollar rate for this month yet: the total in EGP cannot be shown, so each currency is shown as paid.'**
+  String get svmNoRate;
+
+  /// Academy tab / supervisor month (management): svmEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor has money or students in this month.'**
+  String get svmEmpty;
+
+  /// Academy tab / supervisor month (management): svmNew
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get svmNew;
+
+  /// Academy tab / supervisor month (management): svmRenewal
+  ///
+  /// In en, this message translates to:
+  /// **'Renewal'**
+  String get svmRenewal;
+
+  /// Academy tab / supervisor month (management): svmReturning
+  ///
+  /// In en, this message translates to:
+  /// **'Returning'**
+  String get svmReturning;
+
+  /// Academy tab / supervisor month (management): svmAdded
+  ///
+  /// In en, this message translates to:
+  /// **'Added subject'**
+  String get svmAdded;
+
+  /// Academy tab / supervisor month (management): svmOpenSupervisor
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name}'**
+  String svmOpenSupervisor(String name);
+
+  /// Academy tab / supervisor month (management): svmFamilies
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 family} other{{count} families}}'**
+  String svmFamilies(int count);
+
+  /// Academy tab / supervisor month (management): svmStudents
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 student} other{{count} students}}'**
+  String svmStudents(int count);
+
+  /// Academy tab / supervisor month (management): svmStudentLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get svmStudentLabel;
+
+  /// Academy tab / supervisor month (management): svmByType
+  ///
+  /// In en, this message translates to:
+  /// **'By type'**
+  String get svmByType;
+
+  /// Academy tab / supervisor month (management): svmType
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get svmType;
+
+  /// Academy tab / supervisor month (management): svmMoney
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get svmMoney;
+
+  /// Academy tab / supervisor month (management): svmBySubject
+  ///
+  /// In en, this message translates to:
+  /// **'By subject and length'**
+  String get svmBySubject;
+
+  /// Academy tab / supervisor month (management): svmSubject
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get svmSubject;
+
+  /// Academy tab / supervisor month (management): svmUnknownSubject
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get svmUnknownSubject;
+
+  /// Academy tab / supervisor month (management): svmLength
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get svmLength;
+
+  /// Academy tab / supervisor month (management): svmM1
+  ///
+  /// In en, this message translates to:
+  /// **'1 month'**
+  String get svmM1;
+
+  /// Academy tab / supervisor month (management): svmM2
+  ///
+  /// In en, this message translates to:
+  /// **'2 months'**
+  String get svmM2;
+
+  /// Academy tab / supervisor month (management): svmM3
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get svmM3;
+
+  /// Academy tab / supervisor month (management): svmM6
+  ///
+  /// In en, this message translates to:
+  /// **'6 months'**
+  String get svmM6;
+
+  /// Academy tab / supervisor month (management): svmM12
+  ///
+  /// In en, this message translates to:
+  /// **'A year'**
+  String get svmM12;
+
+  /// Academy tab / supervisor month (management): svmMOther
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get svmMOther;
+
+  /// Academy tab / supervisor month (management): svmLessonsCount
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 lesson} other{{count} lessons}}'**
+  String svmLessonsCount(int count);
+
+  /// Academy tab / supervisor month (management): svmInstalments
+  ///
+  /// In en, this message translates to:
+  /// **'Instalments'**
+  String get svmInstalments;
+
+  /// Academy tab / supervisor month (management): svmCollected
+  ///
+  /// In en, this message translates to:
+  /// **'Collected this month (part of the total)'**
+  String get svmCollected;
+
+  /// Academy tab / supervisor month (management): svmOverdue
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue (due and not collected)'**
+  String get svmOverdue;
+
+  /// Academy tab / supervisor month (management): svmDueOn
+  ///
+  /// In en, this message translates to:
+  /// **'Due on {date}'**
+  String svmDueOn(String date);
+
+  /// Academy tab / supervisor month (management): svmNothingOverdue
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is overdue.'**
+  String get svmNothingOverdue;
+
+  /// Academy tab / supervisor month (management): svmAddedSection
+  ///
+  /// In en, this message translates to:
+  /// **'Added subjects'**
+  String get svmAddedSection;
+
+  /// Academy tab / supervisor month (management): svmCommission
+  ///
+  /// In en, this message translates to:
+  /// **'With commission'**
+  String get svmCommission;
+
+  /// Academy tab / supervisor month (management): svmNoCommission
+  ///
+  /// In en, this message translates to:
+  /// **'Without commission'**
+  String get svmNoCommission;
+
+  /// Academy tab / supervisor month (management): svmCommissionUnknown
+  ///
+  /// In en, this message translates to:
+  /// **'Length not recorded'**
+  String get svmCommissionUnknown;
+
+  /// Academy tab / supervisor month (management): svmEveryStudent
+  ///
+  /// In en, this message translates to:
+  /// **'Every student, by name'**
+  String get svmEveryStudent;
+
+  /// Academy tab / supervisor month (management): svmFromEarlier
+  ///
+  /// In en, this message translates to:
+  /// **'Instalment of an earlier month'**
+  String get svmFromEarlier;
+
+  /// Academy tab / supervisor month (management): svmInstalmentTag
+  ///
+  /// In en, this message translates to:
+  /// **'Instalment'**
+  String get svmInstalmentTag;
+
+  /// Academy tab / supervisor month (management): svmUndecided
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a decision'**
+  String get svmUndecided;
+
+  /// Academy tab / supervisor month (management): svmUndecidedNote
+  ///
+  /// In en, this message translates to:
+  /// **'Money nobody can be credited with for certain. It is in the page total, and it is never guessed.'**
+  String get svmUndecidedNote;
+
+  /// Academy tab / supervisor month (management): svmReasonNoSupervisor
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor was recorded with it'**
+  String get svmReasonNoSupervisor;
+
+  /// Academy tab / supervisor month (management): svmReasonNewOrMoved
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot tell if new or moved from the old system'**
+  String get svmReasonNewOrMoved;
+
+  /// Academy tab / supervisor month (management): svmReasonStripe
+  ///
+  /// In en, this message translates to:
+  /// **'A card charge with no student behind it'**
+  String get svmReasonStripe;
+
+  /// Academy tab / supervisor month (management): svmRecordedSupervisor
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded supervisor: {name}'**
+  String svmRecordedSupervisor(String name);
+
+  /// Academy tab / supervisor month (management): acNotAvailable
+  ///
+  /// In en, this message translates to:
+  /// **'This is not available to you.'**
+  String get acNotAvailable;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

@@ -88,6 +88,8 @@ import '../features/occasions/data/occasions_repository.dart';
 import '../features/presence/application/presence.dart';
 import '../features/presence/data/presence_privacy_repository.dart';
 import '../features/presence/data/presence_repository.dart';
+import '../features/academy/data/finance_repository.dart';
+import '../features/academy/data/supervisor_month_repository.dart';
 import '../features/payroll/data/payroll_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
 import '../features/rewards/data/rewards_repository.dart';
@@ -399,6 +401,9 @@ List<Override> _httpOverrides() {
     familyOccasionRepositoryProvider.overrideWithValue(HttpFamilyOccasionRepository(client: client)),
     // المرتبات (payroll engine) for management accounts whose tab set carries it (behind kRoleTabs).
     payrollRepositoryProvider.overrideWithValue(HttpPayrollRepository(client: client)),
+    // الأكاديمية: حصيلة المشرفات and the finance summaries, READ ONLY (behind kRoleTabs for the Academy tab).
+    supervisorMonthRepositoryProvider.overrideWithValue(HttpSupervisorMonthRepository(client: client)),
+    financeRepositoryProvider.overrideWithValue(HttpFinanceRepository(client: client)),
     profileRepositoryProvider.overrideWithValue(
       HttpProfileRepository(client: client),
     ),
