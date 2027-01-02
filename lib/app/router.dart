@@ -17,6 +17,8 @@ import '../features/conversations/presentation/chat_archive_screen.dart';
 import '../features/conversations/presentation/chats_screen.dart';
 import '../features/feedback/presentation/teacher_feedback_screen.dart';
 import '../features/lessons/presentation/child_schedule_screen.dart';
+import '../features/management/application/role_tabs_flag.dart';
+import '../features/schedule/presentation/schedule_screen.dart';
 import '../features/lessons/presentation/teacher_schedule_screen.dart';
 import '../features/materials/presentation/child_materials_screen.dart';
 import '../features/messages/application/chat_activity.dart';
@@ -225,6 +227,12 @@ const shellTabPaths = <String>{
   Routes.myPayments,
 };
 
+/// The management schedule tab: the native screen only while the role tabs flag is on; otherwise the embedded Admin Web
+/// page stays exactly as it was (the old route is kept on purpose).
+Widget managementScheduleScreen({bool roleTabs = kRoleTabs}) => roleTabs
+    ? const ScheduleScreen(key: ValueKey('manage-schedule-native'))
+    : const AdminWebScreen(key: ValueKey('manage-schedule'), area: ManageArea.schedule);
+
 /// The extra tab paths of the per-role management tab sets (the `kRoleTabs` flag, off by default).
 const _roleTabPaths = <String>[
   '/manage/payroll',
@@ -344,7 +352,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/manage/schedule',
             pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-schedule'), area: ManageArea.schedule)),
+                _still(state, managementScheduleScreen()),
           ),
           GoRoute(
             path: '/manage/home',

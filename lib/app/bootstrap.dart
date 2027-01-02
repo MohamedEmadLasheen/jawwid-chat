@@ -64,6 +64,9 @@ import '../features/group_staff/data/group_staff_repository.dart';
 import '../features/hiring_stage/data/hiring_stage_repository.dart';
 import '../features/labels/application/labels_controller.dart';
 import '../features/labels/data/labels_repository.dart';
+import '../features/schedule/application/schedule_providers.dart';
+import '../features/schedule/data/schedule_repository.dart';
+import '../features/schedule_views/data/schedule_views_repository.dart';
 import '../features/legal/application/legal_wire.dart';
 import '../features/materials/data/materials_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
@@ -262,6 +265,12 @@ List<Override> _httpOverrides() {
     ),
     labelsRepositoryProvider.overrideWithValue(
       HttpLabelsRepository(client: client),
+    ),
+    scheduleRepositoryProvider.overrideWithValue(
+      HttpScheduleRepository(client: client),
+    ),
+    scheduleViewsRepositoryProvider.overrideWithValue(
+      HttpScheduleViewsRepository(client: client),
     ),
     managementChatRepositoryProvider.overrideWithValue(
       HttpManagementChatRepository(client: client),
