@@ -8719,4 +8719,248 @@ class L10nEn extends L10n {
 
   @override
   String get pfValid => 'Enter a valid date.';
+
+  @override
+  String get smTitle => 'Student';
+
+  @override
+  String get smStudentsTitle => 'Students';
+
+  @override
+  String get smTabOverview => 'Overview';
+
+  @override
+  String get smTabSubscription => 'Subscription';
+
+  @override
+  String get smTabSchedule => 'Weekly times';
+
+  @override
+  String get smTabFamily => 'Family';
+
+  @override
+  String smLineIn(String family) {
+    return 'Student in the $family family';
+  }
+
+  @override
+  String smTaughtBy(String name) {
+    return 'taught by $name';
+  }
+
+  @override
+  String get smNoTeacherYet => 'No teacher yet';
+
+  @override
+  String get smNoSchedule => 'No regular times yet';
+
+  @override
+  String get smNextLesson => 'Next lesson';
+
+  @override
+  String get smLessonsLeft => 'Lessons left';
+
+  @override
+  String get smLessonsBought => 'Lessons bought';
+
+  @override
+  String get smLessonsUsed => 'Lessons used';
+
+  @override
+  String get smCalloutLocked => 'Subscription locked';
+
+  @override
+  String get smCalloutGrace => 'Lessons on grace';
+
+  @override
+  String get smSeeSubscription => 'See the subscription';
+
+  @override
+  String get smSeeSchedule => 'See the weekly times';
+
+  @override
+  String get smAttention => 'Needs attention';
+
+  @override
+  String get smCalm => 'Nothing waits on this student.';
+
+  @override
+  String get smInfo => 'About the student';
+
+  @override
+  String get smBirthDate => 'Date of birth';
+
+  @override
+  String get smJoinedOn => 'Joined Jawwid';
+
+  @override
+  String get smJoinedNote => 'Nobody has entered the joining day.';
+
+  @override
+  String get smParents => 'Parents';
+
+  @override
+  String get smParentsHint =>
+      'Each opens the family file, which decides by its own rule.';
+
+  @override
+  String get smReasonBalance => 'The lessons bought are used up';
+
+  @override
+  String get smReasonOverdue => 'An instalment is overdue';
+
+  @override
+  String smOverdueRow(String label, String day) {
+    return '$label, due $day';
+  }
+
+  @override
+  String smGraceLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count grace lessons left',
+      one: '1 grace lesson left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smLedger => 'Subscriptions';
+
+  @override
+  String get smExceptions => 'Exceptions';
+
+  @override
+  String get smVoided => 'Voided';
+
+  @override
+  String get smActiveNow => 'In force';
+
+  @override
+  String smSubLessons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lessons',
+      one: '1 lesson',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String smStartsOn(String day) {
+    return 'from $day';
+  }
+
+  @override
+  String smUntil(String day) {
+    return 'until $day';
+  }
+
+  @override
+  String get smNotEnforced =>
+      'The lock is not enforced yet; the state is shown for information.';
+
+  @override
+  String get smOnHold => 'Lessons are on hold.';
+
+  @override
+  String get smNoSubscription =>
+      'The server sends no subscription for this student to you.';
+
+  @override
+  String get smTimesWaiting =>
+      'Times asked for at registration, not yet regular';
+
+  @override
+  String smFamilyClock(String time) {
+    return 'Family: $time';
+  }
+
+  @override
+  String smNextOn(String when) {
+    return 'next: $when';
+  }
+
+  @override
+  String get smSearch => 'Search by student or family name';
+
+  @override
+  String get smAll => 'All';
+
+  @override
+  String get smActive => 'Active';
+
+  @override
+  String get smPaused => 'Paused';
+
+  @override
+  String get smStopped => 'Stopped for good';
+
+  @override
+  String get smStatus => 'Status';
+
+  @override
+  String get smTeacherFilter => 'Teacher';
+
+  @override
+  String get smAllTeachers => 'All teachers';
+
+  @override
+  String get smNoTeacherFilter => 'No teacher yet';
+
+  @override
+  String get smSupervisorFilter => 'Supervisor';
+
+  @override
+  String get smAllSupervisors => 'All supervisors';
+
+  @override
+  String get smNoSupervisor => 'No supervisor';
+
+  @override
+  String get smNoTeacher => 'No teacher';
+
+  @override
+  String smBackOn(String day) {
+    return 'back $day';
+  }
+
+  @override
+  String get smNone => 'No students match.';
+
+  @override
+  String get smNoneHint => 'Clear the search or a filter to widen the list.';
+
+  @override
+  String smTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count students',
+      one: '1 student',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String smWeekly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weekly times',
+      one: '1 weekly time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smNoWeekly => 'No weekly times yet';
+
+  @override
+  String get smLoadMore => 'Show more';
+
+  @override
+  String get smFilters => 'Filters';
 }

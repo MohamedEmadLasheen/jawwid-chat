@@ -8895,4 +8895,257 @@ class L10nAr extends L10n {
 
   @override
   String get pfValid => 'أدخل تاريخًا صحيحًا.';
+
+  @override
+  String get smTitle => 'الطالب';
+
+  @override
+  String get smStudentsTitle => 'الطلاب';
+
+  @override
+  String get smTabOverview => 'نظرة عامة';
+
+  @override
+  String get smTabSubscription => 'الاشتراك';
+
+  @override
+  String get smTabSchedule => 'المواعيد الأسبوعية';
+
+  @override
+  String get smTabFamily => 'العائلة';
+
+  @override
+  String smLineIn(String family) {
+    return 'طالب في عائلة $family';
+  }
+
+  @override
+  String smTaughtBy(String name) {
+    return 'يدرّس له $name';
+  }
+
+  @override
+  String get smNoTeacherYet => 'بلا معلم بعد';
+
+  @override
+  String get smNoSchedule => 'لا مواعيد منتظمة بعد';
+
+  @override
+  String get smNextLesson => 'الحصة القادمة';
+
+  @override
+  String get smLessonsLeft => 'الحصص المتبقية';
+
+  @override
+  String get smLessonsBought => 'الحصص المشتراة';
+
+  @override
+  String get smLessonsUsed => 'الحصص المستخدمة';
+
+  @override
+  String get smCalloutLocked => 'الاشتراك مقفل';
+
+  @override
+  String get smCalloutGrace => 'حصص في مهلة السماح';
+
+  @override
+  String get smSeeSubscription => 'عرض الاشتراك';
+
+  @override
+  String get smSeeSchedule => 'عرض المواعيد';
+
+  @override
+  String get smAttention => 'يحتاج متابعة';
+
+  @override
+  String get smCalm => 'لا شيء ينتظر هذا الطالب.';
+
+  @override
+  String get smInfo => 'عن الطالب';
+
+  @override
+  String get smBirthDate => 'تاريخ الميلاد';
+
+  @override
+  String get smJoinedOn => 'انضم إلى جَوِّد';
+
+  @override
+  String get smJoinedNote => 'لم يُدخل أحد يوم الانضمام.';
+
+  @override
+  String get smParents => 'أولياء الأمور';
+
+  @override
+  String get smParentsHint =>
+      'كلٌّ منهم يفتح ملف الأسرة، وهو يقرر بقاعدته الخاصة.';
+
+  @override
+  String get smReasonBalance => 'انتهى رصيد الحصص';
+
+  @override
+  String get smReasonOverdue => 'قسط متأخر';
+
+  @override
+  String smOverdueRow(String label, String day) {
+    return '$label، مستحق $day';
+  }
+
+  @override
+  String smGraceLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بقيت $count حصة سماح',
+      many: 'بقيت $count حصة سماح',
+      few: 'بقيت $count حصص سماح',
+      two: 'بقيت حصتا سماح',
+      one: 'بقيت حصة سماح واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smLedger => 'الاشتراكات';
+
+  @override
+  String get smExceptions => 'الاستثناءات';
+
+  @override
+  String get smVoided => 'ملغى';
+
+  @override
+  String get smActiveNow => 'ساري';
+
+  @override
+  String smSubLessons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حصة',
+      many: '$count حصة',
+      few: '$count حصص',
+      two: 'حصتان',
+      one: 'حصة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String smStartsOn(String day) {
+    return 'من $day';
+  }
+
+  @override
+  String smUntil(String day) {
+    return 'حتى $day';
+  }
+
+  @override
+  String get smNotEnforced => 'القفل غير مفعّل بعد؛ الحالة للعرض فقط.';
+
+  @override
+  String get smOnHold => 'الحصص موقوفة مؤقتًا.';
+
+  @override
+  String get smNoSubscription => 'لا يرسل الخادم اشتراكًا لهذا الطالب إليك.';
+
+  @override
+  String get smTimesWaiting => 'مواعيد طُلبت عند التسجيل ولم تصبح منتظمة بعد';
+
+  @override
+  String smFamilyClock(String time) {
+    return 'عند الأسرة: $time';
+  }
+
+  @override
+  String smNextOn(String when) {
+    return 'القادمة: $when';
+  }
+
+  @override
+  String get smSearch => 'ابحث باسم الطالب أو العائلة';
+
+  @override
+  String get smAll => 'الكل';
+
+  @override
+  String get smActive => 'نشط';
+
+  @override
+  String get smPaused => 'متوقف مؤقتًا';
+
+  @override
+  String get smStopped => 'متوقف نهائيًا';
+
+  @override
+  String get smStatus => 'الحالة';
+
+  @override
+  String get smTeacherFilter => 'المعلم';
+
+  @override
+  String get smAllTeachers => 'كل المعلمين';
+
+  @override
+  String get smNoTeacherFilter => 'بلا معلم بعد';
+
+  @override
+  String get smSupervisorFilter => 'المشرف';
+
+  @override
+  String get smAllSupervisors => 'كل المشرفين';
+
+  @override
+  String get smNoSupervisor => 'بلا مشرف';
+
+  @override
+  String get smNoTeacher => 'بلا معلم';
+
+  @override
+  String smBackOn(String day) {
+    return 'يعود $day';
+  }
+
+  @override
+  String get smNone => 'لا يوجد طلاب مطابقون.';
+
+  @override
+  String get smNoneHint => 'امسح البحث أو أحد عوامل التصفية لتوسيع القائمة.';
+
+  @override
+  String smTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طالب',
+      many: '$count طالبًا',
+      few: '$count طلاب',
+      two: 'طالبان',
+      one: 'طالب واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String smWeekly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count موعد أسبوعي',
+      many: '$count موعدًا أسبوعيًا',
+      few: '$count مواعيد أسبوعية',
+      two: 'موعدان أسبوعيان',
+      one: 'موعد أسبوعي واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get smNoWeekly => 'لا مواعيد بعد';
+
+  @override
+  String get smLoadMore => 'عرض المزيد';
+
+  @override
+  String get smFilters => 'التصفية';
 }

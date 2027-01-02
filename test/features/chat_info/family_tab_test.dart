@@ -5,6 +5,7 @@ import 'package:jawwid_chat/features/chat_info/presentation/chat_info_screen.dar
 import 'package:jawwid_chat/features/sales_payments/data/family_money_repository.dart';
 import 'package:jawwid_chat/shared/models/lesson.dart';
 
+import 'package:jawwid_chat/features/students_mgmt/application/students_mgmt_providers.dart';
 import 'chat_info_kit.dart';
 
 const _owing = FamilyMoney(
@@ -55,6 +56,26 @@ Widget _screen({FakeMoneyRepo? money, FakeInfoRepo? info, List<GroupChild>? chil
     );
 
 void main() {
+  testWidgets('a child row is not a link while the management student page is off', (tester) async {
+    await _open(tester, _screen());
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey('ci-child-c1'))).onTap, isNull);
+  });
+
+  testWidgets('a child row opens the management student page while it is on', (tester) async {
+    await _open(
+      tester,
+      infoHarness(
+        user: operationsManagerUser,
+        info: FakeInfoRepo(),
+        money: FakeMoneyRepo(_owing),
+        children: [_child],
+        extra: [studentPageEnabledProvider.overrideWithValue(true)],
+        child: const ChatInfoScreen(conversationId: 'g1'),
+      ),
+    );
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey('ci-child-c1'))).onTap, isNotNull);
+  });
+
   testWidgets('3.6 family tab: due now, overdue, last payment, package, children with teacher and next lesson', (tester) async {
     await _open(tester, _screen());
     expect(find.byKey(const ValueKey('ci-family-tab')), findsOneWidget);

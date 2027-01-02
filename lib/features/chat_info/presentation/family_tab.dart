@@ -10,6 +10,7 @@ import '../../../shared/models/lesson.dart';
 import '../../billing/domain/money_format.dart';
 import '../../lessons/presentation/group_children_section.dart';
 import '../../sales_payments/data/family_money_repository.dart';
+import '../../students_mgmt/application/students_mgmt_providers.dart';
 import '../application/chat_info_providers.dart';
 import '../domain/chat_info_models.dart';
 import 'info_common.dart';
@@ -148,6 +149,7 @@ class FamilyTab extends ConsumerWidget {
                   key: ValueKey('ci-child-${child.id}'),
                   contentPadding: EdgeInsets.zero,
                   title: Text(child.name),
+                  onTap: ref.watch(studentPageEnabledProvider) ? () => context.push(Routes.studentProfile(child.id), extra: child.name) : null,
                   subtitle: Text([
                     if (child.teacherName != null) child.teacherName!,
                     if (_nextLesson(child) case final next?) l10n.ciNextLesson(DateFormat.MMMEd(locale).add_jm().format(next.toLocal())),

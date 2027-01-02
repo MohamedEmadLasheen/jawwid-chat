@@ -16,6 +16,7 @@ import 'package:jawwid_chat/features/calls/application/call_capability.dart';
 import 'package:jawwid_chat/features/conversations/application/conversations_controller.dart';
 import 'package:jawwid_chat/features/conversations/domain/conversation_list.dart';
 import 'package:jawwid_chat/features/sales_payments/data/family_ledger_repository.dart';
+import 'package:jawwid_chat/features/students_mgmt/application/students_mgmt_providers.dart';
 import 'package:jawwid_chat/features/sales_payments/data/family_occasion_repository.dart';
 import 'package:jawwid_chat/features/sales_payments/data/family_ownership_repository.dart';
 import 'package:jawwid_chat/features/whiteboards/application/board_export.dart' show ExportOutcome, exportSaverProvider;
@@ -771,6 +772,12 @@ void main() {
       expect(find.byKey(const ValueKey('pf-child-lessons-k1')), findsOneWidget);
       expect(find.byKey(const ValueKey('pf-child-state-k1')), findsOneWidget);
       expect(find.text('Locked subscription'), findsWidgets);
+    });
+
+    testWidgets('with the management student page on, a child row opens it (the row is a link); the server still decides what it shows', (tester) async {
+      await _open(tester, _screen(supervisorUser, FakeFileRepo(_record), locale: const Locale('en'), more: [studentPageEnabledProvider.overrideWithValue(true)]));
+      await _tapTab(tester, 'Children');
+      expect(tester.widget<ListTile>(find.byKey(const ValueKey('pf-child-k1'))).onTap, isNotNull);
     });
 
     testWidgets('a child with no standing answer shows no lessons or state; the row is not a link to a student page', (tester) async {
