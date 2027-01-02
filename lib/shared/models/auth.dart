@@ -147,6 +147,8 @@ class StaffAccess {
     this.operations = false,
     this.lessonManager = false,
     this.calendar = false,
+    this.teacherFiles = false,
+    this.supervisionPage = false,
   });
 
   static const none = StaffAccess();
@@ -156,6 +158,8 @@ class StaffAccess {
     operations: body?['operations'] == true,
     lessonManager: body?['lessonManager'] == true,
     calendar: body?['calendar'] == true,
+    teacherFiles: body?['teacherFiles'] == true,
+    supervisionPage: body?['supervisionPage'] == true,
   );
 
   /// The Sales department (trials, new subscribers, payments).
@@ -167,4 +171,10 @@ class StaffAccess {
 
   /// The scheduling calendar (PD-38).
   final bool calendar;
+
+  /// The Teacher files list: the Teachers department, the super admin, and (without pay) Operations and Sales.
+  final bool teacherFiles;
+
+  /// The Teacher Supervision page: the Teachers department, the super admin and an Operations supervisor.
+  final bool supervisionPage;
 }

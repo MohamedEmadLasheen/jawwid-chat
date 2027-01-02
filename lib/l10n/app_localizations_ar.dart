@@ -10112,4 +10112,446 @@ class L10nAr extends L10n {
 
   @override
   String get mgTaskNoActions => 'لا يمكن فعل شيء بهذه المهمة من هنا.';
+
+  @override
+  String get deptTempMark => 'مؤقتة';
+
+  @override
+  String get deptGroupPeople => 'الناس';
+
+  @override
+  String get deptGroupWork => 'العمل';
+
+  @override
+  String get deptGroupMoney => 'المال';
+
+  @override
+  String get deptEntryTeam => 'الفريق والبدلاء';
+
+  @override
+  String get deptEntryTeamSub => 'المشرفون وطلابهم وبدلاؤهم';
+
+  @override
+  String get deptEntryNewStudents => 'الطلاب الجدد';
+
+  @override
+  String get deptEntryNewStudentsSub =>
+      'الأسر التي اشتركت عند المبيعات ومن يستلمها';
+
+  @override
+  String get deptEntryFamilyPayments => 'مدفوعات الأسر';
+
+  @override
+  String get deptEntryFamilyPaymentsSub => 'ابحث عن أسرة وأقساطها وسجّل دفعة';
+
+  @override
+  String get deptEntrySupervisorMonth => 'حصيلة المشرفات';
+
+  @override
+  String get deptEntrySupervisorMonthSub => 'هذا الشهر، لمشرفاتك';
+
+  @override
+  String get deptEntryStaffApplicants => 'المتقدمون للوظائف';
+
+  @override
+  String get deptEntryStaffApplicantsSub => 'المتقدمون لقسمك';
+
+  @override
+  String get deptEntryLeads => 'العملاء المحتملون';
+
+  @override
+  String get deptEntryLeadsSub => 'كل عميل حسب مرحلته ومن يُتابَع اليوم';
+
+  @override
+  String get deptEntryTrials => 'الحصص التجريبية';
+
+  @override
+  String get deptEntryTrialsSub => 'المحجوزة والتي تنتظر نتيجة والمنتهية';
+
+  @override
+  String get deptEntryTeacherFiles => 'ملفات المعلمين';
+
+  @override
+  String get deptEntryTeacherFilesSub => 'كل معلم وطلابه وما عليه من شكاوى';
+
+  @override
+  String get deptEntryTeacherRecords => 'سجلات المعلمين';
+
+  @override
+  String get deptEntryTeacherRecordsSub => 'الحضور والشكاوى والإجازات';
+
+  @override
+  String get deptEntryTeacherSupervision => 'متابعة المعلمين';
+
+  @override
+  String get deptEntryTeacherSupervisionSub => 'قوائم معلميك';
+
+  @override
+  String get deptEntryNewTeachers => 'المعلمون الجدد';
+
+  @override
+  String get deptEntryNewTeachersSub => 'المتقدمون والمقابلات والتدريب';
+
+  @override
+  String get deptEntryTeachersPay => 'مرتبات المعلمين';
+
+  @override
+  String get deptEntryTeachersPaySub => 'تفتح في المرتبات';
+
+  @override
+  String get deptTeamTitle => 'الفريق والبدلاء';
+
+  @override
+  String get deptTeamEmpty => 'لا يوجد فريق لعرضه.';
+
+  @override
+  String deptTeamManager(String name) {
+    return 'المدير: $name';
+  }
+
+  @override
+  String get deptTeamNoManager => 'لم يُعيَّن مدير';
+
+  @override
+  String get deptTeamSupervisors => 'المشرفون';
+
+  @override
+  String get deptTeamBackups => 'البدلاء';
+
+  @override
+  String get deptTeamBackupPosition => 'مشرف بديل';
+
+  @override
+  String get deptTeamInactive => 'غير نشط';
+
+  @override
+  String get deptTeamNoBackups => 'لا توجد روابط بدلاء.';
+
+  @override
+  String deptTeamCovers(String backup, String primary) {
+    return '$backup يغطي $primary';
+  }
+
+  @override
+  String deptTeamUntil(String date) {
+    return 'حتى $date';
+  }
+
+  @override
+  String get deptBackupDormant => 'غير مفعّل';
+
+  @override
+  String get deptBackupActive => 'مفعّل';
+
+  @override
+  String get deptBackupExpired => 'منتهي المدة';
+
+  @override
+  String get deptBackupDeactivated => 'موقوف';
+
+  @override
+  String get deptBackupEnded => 'منتهٍ';
+
+  @override
+  String deptStudentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طالب',
+      many: '$count طالبًا',
+      few: '$count طلاب',
+      two: 'طالبان',
+      one: 'طالب واحد',
+      zero: 'لا طلاب',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deptNsTitle => 'الطلاب الجدد';
+
+  @override
+  String get deptNsEmpty => 'لا طلاب جدد الآن.';
+
+  @override
+  String get deptNsUnassigned => 'بلا مشرف بعد';
+
+  @override
+  String deptNsSupervisor(String name) {
+    return 'المشرف: $name';
+  }
+
+  @override
+  String deptNsChildren(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طفل',
+      many: '$count طفلًا',
+      few: '$count أطفال',
+      two: 'طفلان',
+      one: 'طفل واحد',
+      zero: 'لا أطفال',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptNsRecordedBy(String name) {
+    return 'سجّلها $name';
+  }
+
+  @override
+  String get deptNsParent => 'ولي الأمر';
+
+  @override
+  String get deptNsCall => 'اتصال';
+
+  @override
+  String deptNsTeacher(String name) {
+    return 'المعلم: $name';
+  }
+
+  @override
+  String deptNsSubjects(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مادة',
+      many: '$count مادة',
+      few: '$count مواد',
+      two: 'مادتان',
+      one: 'مادة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deptNsSignupNotStarted => 'لم يبدأ ولي الأمر التسجيل';
+
+  @override
+  String get deptNsSignupCode => 'كود التسجيل ينتظر ولي الأمر';
+
+  @override
+  String get deptNsSignupDone => 'سجّل ولي الأمر';
+
+  @override
+  String get deptNsOpenGroup => 'فتح مجموعة الأسرة';
+
+  @override
+  String get deptNsAssign => 'تعيين المشرف (على السيستم، مؤقتًا)';
+
+  @override
+  String get deptLeadsTitle => 'العملاء المحتملون';
+
+  @override
+  String get deptLeadsSearch => 'ابحث في العملاء';
+
+  @override
+  String get deptLeadsAll => 'الكل';
+
+  @override
+  String get deptLeadsDue => 'متابعة مستحقة';
+
+  @override
+  String get deptLeadsEmpty => 'لا عملاء هنا.';
+
+  @override
+  String get deptLeadsTruncated => 'تُعرض أول ٥٠ فقط. استخدم البحث للتضييق.';
+
+  @override
+  String get deptStageNew_lead => 'عميل جديد';
+
+  @override
+  String get deptStageContacted => 'تم التواصل';
+
+  @override
+  String get deptStageTrial_booked => 'تم حجز تجربة';
+
+  @override
+  String get deptStageTrial_completed => 'اكتملت التجربة';
+
+  @override
+  String get deptStageConverted => 'تم التحويل';
+
+  @override
+  String get deptStageLost => 'خسارة';
+
+  @override
+  String deptLeadOwner(String name) {
+    return 'المسؤول: $name';
+  }
+
+  @override
+  String deptLeadFollowUp(String date) {
+    return 'المتابعة: $date';
+  }
+
+  @override
+  String deptLeadLastContact(String date) {
+    return 'آخر تواصل: $date';
+  }
+
+  @override
+  String get deptLeadNote => 'ملاحظة';
+
+  @override
+  String deptLeadTrial(String when) {
+    return 'التجربة: $when';
+  }
+
+  @override
+  String get deptLeadPhone => 'الهاتف';
+
+  @override
+  String get deptLeadWhatsapp => 'واتساب';
+
+  @override
+  String get deptLeadEmail => 'البريد';
+
+  @override
+  String get deptLeadMarkContacted => 'تواصلت معهم';
+
+  @override
+  String get deptLeadContactedDone => 'تم الحفظ.';
+
+  @override
+  String get deptLeadConvert => 'تحويل إلى أسرة';
+
+  @override
+  String get deptLeadConvertIntake => 'يلزم أن تُدخل العمليات الأسرة أولًا.';
+
+  @override
+  String get deptLeadConvertAwaiting =>
+      'اشترك بعد التجربة؛ بانتظار تسجيل العمليات للأسرة.';
+
+  @override
+  String get deptLeadOpenFamily => 'فتح الأسرة';
+
+  @override
+  String get deptLeadNoContact => 'لا بيانات تواصل محفوظة.';
+
+  @override
+  String get deptTrialsTitle => 'الحصص التجريبية';
+
+  @override
+  String get deptTrialsEmpty => 'لا حصص تجريبية في هذه الفترة.';
+
+  @override
+  String get deptTrialUpcoming => 'قادمة';
+
+  @override
+  String get deptTrialAwaiting => 'بانتظار النتيجة';
+
+  @override
+  String get deptTrialNoShow => 'لم يحضر';
+
+  @override
+  String get deptTrialSubscribed => 'اشترك';
+
+  @override
+  String get deptTrialNotSubscribed => 'لم يشترك';
+
+  @override
+  String get deptTrialCancelled => 'لم تُعقد';
+
+  @override
+  String deptTrialWith(String teacher) {
+    return 'مع $teacher';
+  }
+
+  @override
+  String deptTrialDuration(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دقيقة',
+      many: '$count دقيقة',
+      few: '$count دقائق',
+      two: 'دقيقتان',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptTrialCovered(String text) {
+    return 'ما تم: $text';
+  }
+
+  @override
+  String get deptTrialOpenSchedule => 'فتح الجدول';
+
+  @override
+  String get deptTrialOpenWeb =>
+      'تسجيل النتيجة أو تغييرها (على السيستم، مؤقتًا)';
+
+  @override
+  String get deptTfTitle => 'ملفات المعلمين';
+
+  @override
+  String get deptTfEmpty => 'لا معلمين لعرضهم.';
+
+  @override
+  String get deptTfInactive => 'غير نشط';
+
+  @override
+  String deptTfComplaints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شكوى مفتوحة',
+      many: '$count شكوى مفتوحة',
+      few: '$count شكاوى مفتوحة',
+      two: 'شكويان مفتوحتان',
+      one: 'شكوى مفتوحة واحدة',
+      zero: 'لا شكاوى مفتوحة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptTfSetup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count خطوة إعداد ناقصة',
+      many: '$count خطوة إعداد ناقصة',
+      few: '$count خطوات إعداد ناقصة',
+      two: 'خطوتا إعداد ناقصتان',
+      one: 'خطوة إعداد ناقصة',
+      zero: 'الإعداد مكتمل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptTfAwayLeave(String date) {
+    return 'في إجازة حتى $date';
+  }
+
+  @override
+  String deptTfAwaySuspended(String date) {
+    return 'موقوف حتى $date';
+  }
+
+  @override
+  String deptTfAwayDayOff(String date) {
+    return 'يوم راحة حتى $date';
+  }
+
+  @override
+  String get deptTfOpenFile => 'فتح الملف كاملًا (على السيستم، مؤقتًا)';
+
+  @override
+  String get deptTfOpenRecords => 'الحضور والشكاوى (على السيستم، مؤقتًا)';
+
+  @override
+  String get deptTfOpenPay => 'المرتب في المرتبات';
+
+  @override
+  String get deptTfOpenSchedule => 'فتح الجدول';
+
+  @override
+  String get deptWebTitle => 'صفحة مؤقتة';
 }

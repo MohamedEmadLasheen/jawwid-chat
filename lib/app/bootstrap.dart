@@ -60,6 +60,8 @@ import '../features/conversations/application/management_chat_providers.dart';
 import '../features/conversations/data/management_chat_repository.dart';
 import '../features/management/application/management_home_providers.dart';
 import '../features/management/data/management_home_repository.dart';
+import '../features/management/departments/application/department_providers.dart';
+import '../features/management/departments/data/department_repository.dart';
 import '../features/conversations/data/people_search_repository.dart';
 import '../features/group_staff/application/group_staff_providers.dart';
 import '../features/group_staff/data/group_staff_repository.dart';
@@ -271,6 +273,9 @@ List<Override> _httpOverrides() {
     ),
     managementHomeRepositoryProvider.overrideWithValue(
       HttpManagementHomeRepository(client: client),
+    ),
+    departmentRepositoryProvider.overrideWithValue(
+      HttpDepartmentRepository(client: client),
     ),
     conversationArchiveRepositoryProvider.overrideWithValue(
       HttpConversationArchiveRepository(

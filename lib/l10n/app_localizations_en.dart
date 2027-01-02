@@ -9891,4 +9891,433 @@ class L10nEn extends L10n {
 
   @override
   String get mgTaskNoActions => 'Nothing can be done with this task from here.';
+
+  @override
+  String get deptTempMark => 'Temporary';
+
+  @override
+  String get deptGroupPeople => 'People';
+
+  @override
+  String get deptGroupWork => 'Work';
+
+  @override
+  String get deptGroupMoney => 'Money';
+
+  @override
+  String get deptEntryTeam => 'Team and backups';
+
+  @override
+  String get deptEntryTeamSub =>
+      'Supervisors, their students and their backups';
+
+  @override
+  String get deptEntryNewStudents => 'New students';
+
+  @override
+  String get deptEntryNewStudentsSub =>
+      'Families Sales signed up, and who takes them';
+
+  @override
+  String get deptEntryFamilyPayments => 'Family payments';
+
+  @override
+  String get deptEntryFamilyPaymentsSub =>
+      'Find a family, its instalments, record a payment';
+
+  @override
+  String get deptEntrySupervisorMonth => 'Supervisors\' results';
+
+  @override
+  String get deptEntrySupervisorMonthSub => 'This month, for your supervisors';
+
+  @override
+  String get deptEntryStaffApplicants => 'Staff applicants';
+
+  @override
+  String get deptEntryStaffApplicantsSub => 'Applicants for your department';
+
+  @override
+  String get deptEntryLeads => 'Leads';
+
+  @override
+  String get deptEntryLeadsSub =>
+      'Every lead by stage, and who to follow up today';
+
+  @override
+  String get deptEntryTrials => 'Trials';
+
+  @override
+  String get deptEntryTrialsSub => 'Booked, waiting for a result, and done';
+
+  @override
+  String get deptEntryTeacherFiles => 'Teacher files';
+
+  @override
+  String get deptEntryTeacherFilesSub =>
+      'Every teacher, their students and open complaints';
+
+  @override
+  String get deptEntryTeacherRecords => 'Teacher records';
+
+  @override
+  String get deptEntryTeacherRecordsSub => 'Attendance, complaints and leave';
+
+  @override
+  String get deptEntryTeacherSupervision => 'Teacher follow-up';
+
+  @override
+  String get deptEntryTeacherSupervisionSub => 'Your teachers\' queues';
+
+  @override
+  String get deptEntryNewTeachers => 'New teachers';
+
+  @override
+  String get deptEntryNewTeachersSub => 'Applicants, interviews and training';
+
+  @override
+  String get deptEntryTeachersPay => 'Teachers\' pay';
+
+  @override
+  String get deptEntryTeachersPaySub => 'Opens in Payroll';
+
+  @override
+  String get deptTeamTitle => 'Team and backups';
+
+  @override
+  String get deptTeamEmpty => 'No team to show.';
+
+  @override
+  String deptTeamManager(String name) {
+    return 'Manager: $name';
+  }
+
+  @override
+  String get deptTeamNoManager => 'No manager assigned';
+
+  @override
+  String get deptTeamSupervisors => 'Supervisors';
+
+  @override
+  String get deptTeamBackups => 'Backups';
+
+  @override
+  String get deptTeamBackupPosition => 'Backup supervisor';
+
+  @override
+  String get deptTeamInactive => 'Not active';
+
+  @override
+  String get deptTeamNoBackups => 'No backup links.';
+
+  @override
+  String deptTeamCovers(String backup, String primary) {
+    return '$backup covers $primary';
+  }
+
+  @override
+  String deptTeamUntil(String date) {
+    return 'until $date';
+  }
+
+  @override
+  String get deptBackupDormant => 'Dormant';
+
+  @override
+  String get deptBackupActive => 'Active';
+
+  @override
+  String get deptBackupExpired => 'Expired';
+
+  @override
+  String get deptBackupDeactivated => 'Deactivated';
+
+  @override
+  String get deptBackupEnded => 'Ended';
+
+  @override
+  String deptStudentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count students',
+      one: '1 student',
+      zero: 'No students',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deptNsTitle => 'New students';
+
+  @override
+  String get deptNsEmpty => 'No new students right now.';
+
+  @override
+  String get deptNsUnassigned => 'No supervisor yet';
+
+  @override
+  String deptNsSupervisor(String name) {
+    return 'Supervisor: $name';
+  }
+
+  @override
+  String deptNsChildren(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count children',
+      one: '1 child',
+      zero: 'No children',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptNsRecordedBy(String name) {
+    return 'Signed up by $name';
+  }
+
+  @override
+  String get deptNsParent => 'Parent';
+
+  @override
+  String get deptNsCall => 'Call';
+
+  @override
+  String deptNsTeacher(String name) {
+    return 'Teacher: $name';
+  }
+
+  @override
+  String deptNsSubjects(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subjects',
+      one: '1 subject',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deptNsSignupNotStarted => 'Parent has not started signing up';
+
+  @override
+  String get deptNsSignupCode => 'A sign-up code is waiting for the parent';
+
+  @override
+  String get deptNsSignupDone => 'Parent has signed up';
+
+  @override
+  String get deptNsOpenGroup => 'Open the family group';
+
+  @override
+  String get deptNsAssign => 'Assign a supervisor (Admin Web, temporary)';
+
+  @override
+  String get deptLeadsTitle => 'Leads';
+
+  @override
+  String get deptLeadsSearch => 'Search leads';
+
+  @override
+  String get deptLeadsAll => 'All';
+
+  @override
+  String get deptLeadsDue => 'Follow-up due';
+
+  @override
+  String get deptLeadsEmpty => 'No leads here.';
+
+  @override
+  String get deptLeadsTruncated =>
+      'Showing the first 50. Search to narrow them.';
+
+  @override
+  String get deptStageNew_lead => 'New lead';
+
+  @override
+  String get deptStageContacted => 'Contacted';
+
+  @override
+  String get deptStageTrial_booked => 'Trial booked';
+
+  @override
+  String get deptStageTrial_completed => 'Trial completed';
+
+  @override
+  String get deptStageConverted => 'Converted';
+
+  @override
+  String get deptStageLost => 'Lost';
+
+  @override
+  String deptLeadOwner(String name) {
+    return 'Owner: $name';
+  }
+
+  @override
+  String deptLeadFollowUp(String date) {
+    return 'Follow-up: $date';
+  }
+
+  @override
+  String deptLeadLastContact(String date) {
+    return 'Last contact: $date';
+  }
+
+  @override
+  String get deptLeadNote => 'Note';
+
+  @override
+  String deptLeadTrial(String when) {
+    return 'Trial: $when';
+  }
+
+  @override
+  String get deptLeadPhone => 'Phone';
+
+  @override
+  String get deptLeadWhatsapp => 'WhatsApp';
+
+  @override
+  String get deptLeadEmail => 'Email';
+
+  @override
+  String get deptLeadMarkContacted => 'I contacted them';
+
+  @override
+  String get deptLeadContactedDone => 'Saved.';
+
+  @override
+  String get deptLeadConvert => 'Turn into a family';
+
+  @override
+  String get deptLeadConvertIntake => 'Operations must enter the family first.';
+
+  @override
+  String get deptLeadConvertAwaiting =>
+      'Subscribed after the trial; waiting for Operations to enrol the family.';
+
+  @override
+  String get deptLeadOpenFamily => 'Open the family';
+
+  @override
+  String get deptLeadNoContact => 'No contact details saved.';
+
+  @override
+  String get deptTrialsTitle => 'Trials';
+
+  @override
+  String get deptTrialsEmpty => 'No trials in this period.';
+
+  @override
+  String get deptTrialUpcoming => 'Upcoming';
+
+  @override
+  String get deptTrialAwaiting => 'Needs an outcome';
+
+  @override
+  String get deptTrialNoShow => 'Did not attend';
+
+  @override
+  String get deptTrialSubscribed => 'Subscribed';
+
+  @override
+  String get deptTrialNotSubscribed => 'Did not subscribe';
+
+  @override
+  String get deptTrialCancelled => 'Did not take place';
+
+  @override
+  String deptTrialWith(String teacher) {
+    return 'With $teacher';
+  }
+
+  @override
+  String deptTrialDuration(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptTrialCovered(String text) {
+    return 'Covered: $text';
+  }
+
+  @override
+  String get deptTrialOpenSchedule => 'Open the schedule';
+
+  @override
+  String get deptTrialOpenWeb => 'Record or change it (Admin Web, temporary)';
+
+  @override
+  String get deptTfTitle => 'Teacher files';
+
+  @override
+  String get deptTfEmpty => 'No teachers to show.';
+
+  @override
+  String get deptTfInactive => 'Not active';
+
+  @override
+  String deptTfComplaints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open complaints',
+      one: '1 open complaint',
+      zero: 'No open complaints',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptTfSetup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count set-up steps missing',
+      one: '1 set-up step missing',
+      zero: 'Set-up complete',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deptTfAwayLeave(String date) {
+    return 'On leave until $date';
+  }
+
+  @override
+  String deptTfAwaySuspended(String date) {
+    return 'Suspended until $date';
+  }
+
+  @override
+  String deptTfAwayDayOff(String date) {
+    return 'Day off until $date';
+  }
+
+  @override
+  String get deptTfOpenFile => 'Open the full file (Admin Web, temporary)';
+
+  @override
+  String get deptTfOpenRecords =>
+      'Attendance and complaints (Admin Web, temporary)';
+
+  @override
+  String get deptTfOpenPay => 'Pay is in Payroll';
+
+  @override
+  String get deptTfOpenSchedule => 'Open the schedule';
+
+  @override
+  String get deptWebTitle => 'Temporary page';
 }

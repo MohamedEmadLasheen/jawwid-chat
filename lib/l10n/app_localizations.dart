@@ -16709,6 +16709,684 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Nothing can be done with this task from here.'**
   String get mgTaskNoActions;
+
+  /// No description provided for @deptTempMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary'**
+  String get deptTempMark;
+
+  /// No description provided for @deptGroupPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get deptGroupPeople;
+
+  /// No description provided for @deptGroupWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get deptGroupWork;
+
+  /// No description provided for @deptGroupMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get deptGroupMoney;
+
+  /// No description provided for @deptEntryTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Team and backups'**
+  String get deptEntryTeam;
+
+  /// No description provided for @deptEntryTeamSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisors, their students and their backups'**
+  String get deptEntryTeamSub;
+
+  /// No description provided for @deptEntryNewStudents.
+  ///
+  /// In en, this message translates to:
+  /// **'New students'**
+  String get deptEntryNewStudents;
+
+  /// No description provided for @deptEntryNewStudentsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Families Sales signed up, and who takes them'**
+  String get deptEntryNewStudentsSub;
+
+  /// No description provided for @deptEntryFamilyPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Family payments'**
+  String get deptEntryFamilyPayments;
+
+  /// No description provided for @deptEntryFamilyPaymentsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a family, its instalments, record a payment'**
+  String get deptEntryFamilyPaymentsSub;
+
+  /// No description provided for @deptEntrySupervisorMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisors\' results'**
+  String get deptEntrySupervisorMonth;
+
+  /// No description provided for @deptEntrySupervisorMonthSub.
+  ///
+  /// In en, this message translates to:
+  /// **'This month, for your supervisors'**
+  String get deptEntrySupervisorMonthSub;
+
+  /// No description provided for @deptEntryStaffApplicants.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff applicants'**
+  String get deptEntryStaffApplicants;
+
+  /// No description provided for @deptEntryStaffApplicantsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Applicants for your department'**
+  String get deptEntryStaffApplicantsSub;
+
+  /// No description provided for @deptEntryLeads.
+  ///
+  /// In en, this message translates to:
+  /// **'Leads'**
+  String get deptEntryLeads;
+
+  /// No description provided for @deptEntryLeadsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Every lead by stage, and who to follow up today'**
+  String get deptEntryLeadsSub;
+
+  /// No description provided for @deptEntryTrials.
+  ///
+  /// In en, this message translates to:
+  /// **'Trials'**
+  String get deptEntryTrials;
+
+  /// No description provided for @deptEntryTrialsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked, waiting for a result, and done'**
+  String get deptEntryTrialsSub;
+
+  /// No description provided for @deptEntryTeacherFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher files'**
+  String get deptEntryTeacherFiles;
+
+  /// No description provided for @deptEntryTeacherFilesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Every teacher, their students and open complaints'**
+  String get deptEntryTeacherFilesSub;
+
+  /// No description provided for @deptEntryTeacherRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher records'**
+  String get deptEntryTeacherRecords;
+
+  /// No description provided for @deptEntryTeacherRecordsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance, complaints and leave'**
+  String get deptEntryTeacherRecordsSub;
+
+  /// No description provided for @deptEntryTeacherSupervision.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher follow-up'**
+  String get deptEntryTeacherSupervision;
+
+  /// No description provided for @deptEntryTeacherSupervisionSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Your teachers\' queues'**
+  String get deptEntryTeacherSupervisionSub;
+
+  /// No description provided for @deptEntryNewTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'New teachers'**
+  String get deptEntryNewTeachers;
+
+  /// No description provided for @deptEntryNewTeachersSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Applicants, interviews and training'**
+  String get deptEntryNewTeachersSub;
+
+  /// No description provided for @deptEntryTeachersPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers\' pay'**
+  String get deptEntryTeachersPay;
+
+  /// No description provided for @deptEntryTeachersPaySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens in Payroll'**
+  String get deptEntryTeachersPaySub;
+
+  /// No description provided for @deptTeamTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Team and backups'**
+  String get deptTeamTitle;
+
+  /// No description provided for @deptTeamEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No team to show.'**
+  String get deptTeamEmpty;
+
+  /// No description provided for @deptTeamManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager: {name}'**
+  String deptTeamManager(String name);
+
+  /// No description provided for @deptTeamNoManager.
+  ///
+  /// In en, this message translates to:
+  /// **'No manager assigned'**
+  String get deptTeamNoManager;
+
+  /// No description provided for @deptTeamSupervisors.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisors'**
+  String get deptTeamSupervisors;
+
+  /// No description provided for @deptTeamBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups'**
+  String get deptTeamBackups;
+
+  /// No description provided for @deptTeamBackupPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup supervisor'**
+  String get deptTeamBackupPosition;
+
+  /// No description provided for @deptTeamInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Not active'**
+  String get deptTeamInactive;
+
+  /// No description provided for @deptTeamNoBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup links.'**
+  String get deptTeamNoBackups;
+
+  /// No description provided for @deptTeamCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'{backup} covers {primary}'**
+  String deptTeamCovers(String backup, String primary);
+
+  /// No description provided for @deptTeamUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'until {date}'**
+  String deptTeamUntil(String date);
+
+  /// No description provided for @deptBackupDormant.
+  ///
+  /// In en, this message translates to:
+  /// **'Dormant'**
+  String get deptBackupDormant;
+
+  /// No description provided for @deptBackupActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get deptBackupActive;
+
+  /// No description provided for @deptBackupExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get deptBackupExpired;
+
+  /// No description provided for @deptBackupDeactivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivated'**
+  String get deptBackupDeactivated;
+
+  /// No description provided for @deptBackupEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get deptBackupEnded;
+
+  /// No description provided for @deptStudentsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No students} =1{1 student} other{{count} students}}'**
+  String deptStudentsCount(int count);
+
+  /// No description provided for @deptNsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New students'**
+  String get deptNsTitle;
+
+  /// No description provided for @deptNsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No new students right now.'**
+  String get deptNsEmpty;
+
+  /// No description provided for @deptNsUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor yet'**
+  String get deptNsUnassigned;
+
+  /// No description provided for @deptNsSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor: {name}'**
+  String deptNsSupervisor(String name);
+
+  /// No description provided for @deptNsChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No children} =1{1 child} other{{count} children}}'**
+  String deptNsChildren(int count);
+
+  /// No description provided for @deptNsRecordedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed up by {name}'**
+  String deptNsRecordedBy(String name);
+
+  /// No description provided for @deptNsParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get deptNsParent;
+
+  /// No description provided for @deptNsCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get deptNsCall;
+
+  /// No description provided for @deptNsTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher: {name}'**
+  String deptNsTeacher(String name);
+
+  /// No description provided for @deptNsSubjects.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 subject} other{{count} subjects}}'**
+  String deptNsSubjects(int count);
+
+  /// No description provided for @deptNsSignupNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent has not started signing up'**
+  String get deptNsSignupNotStarted;
+
+  /// No description provided for @deptNsSignupCode.
+  ///
+  /// In en, this message translates to:
+  /// **'A sign-up code is waiting for the parent'**
+  String get deptNsSignupCode;
+
+  /// No description provided for @deptNsSignupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent has signed up'**
+  String get deptNsSignupDone;
+
+  /// No description provided for @deptNsOpenGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the family group'**
+  String get deptNsOpenGroup;
+
+  /// No description provided for @deptNsAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign a supervisor (Admin Web, temporary)'**
+  String get deptNsAssign;
+
+  /// No description provided for @deptLeadsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leads'**
+  String get deptLeadsTitle;
+
+  /// No description provided for @deptLeadsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search leads'**
+  String get deptLeadsSearch;
+
+  /// No description provided for @deptLeadsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get deptLeadsAll;
+
+  /// No description provided for @deptLeadsDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-up due'**
+  String get deptLeadsDue;
+
+  /// No description provided for @deptLeadsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No leads here.'**
+  String get deptLeadsEmpty;
+
+  /// No description provided for @deptLeadsTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first 50. Search to narrow them.'**
+  String get deptLeadsTruncated;
+
+  /// No description provided for @deptStageNew_lead.
+  ///
+  /// In en, this message translates to:
+  /// **'New lead'**
+  String get deptStageNew_lead;
+
+  /// No description provided for @deptStageContacted.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacted'**
+  String get deptStageContacted;
+
+  /// No description provided for @deptStageTrial_booked.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial booked'**
+  String get deptStageTrial_booked;
+
+  /// No description provided for @deptStageTrial_completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial completed'**
+  String get deptStageTrial_completed;
+
+  /// No description provided for @deptStageConverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Converted'**
+  String get deptStageConverted;
+
+  /// No description provided for @deptStageLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost'**
+  String get deptStageLost;
+
+  /// No description provided for @deptLeadOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner: {name}'**
+  String deptLeadOwner(String name);
+
+  /// No description provided for @deptLeadFollowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-up: {date}'**
+  String deptLeadFollowUp(String date);
+
+  /// No description provided for @deptLeadLastContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Last contact: {date}'**
+  String deptLeadLastContact(String date);
+
+  /// No description provided for @deptLeadNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get deptLeadNote;
+
+  /// No description provided for @deptLeadTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial: {when}'**
+  String deptLeadTrial(String when);
+
+  /// No description provided for @deptLeadPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get deptLeadPhone;
+
+  /// No description provided for @deptLeadWhatsapp.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp'**
+  String get deptLeadWhatsapp;
+
+  /// No description provided for @deptLeadEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get deptLeadEmail;
+
+  /// No description provided for @deptLeadMarkContacted.
+  ///
+  /// In en, this message translates to:
+  /// **'I contacted them'**
+  String get deptLeadMarkContacted;
+
+  /// No description provided for @deptLeadContactedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get deptLeadContactedDone;
+
+  /// No description provided for @deptLeadConvert.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn into a family'**
+  String get deptLeadConvert;
+
+  /// No description provided for @deptLeadConvertIntake.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations must enter the family first.'**
+  String get deptLeadConvertIntake;
+
+  /// No description provided for @deptLeadConvertAwaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribed after the trial; waiting for Operations to enrol the family.'**
+  String get deptLeadConvertAwaiting;
+
+  /// No description provided for @deptLeadOpenFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the family'**
+  String get deptLeadOpenFamily;
+
+  /// No description provided for @deptLeadNoContact.
+  ///
+  /// In en, this message translates to:
+  /// **'No contact details saved.'**
+  String get deptLeadNoContact;
+
+  /// No description provided for @deptTrialsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trials'**
+  String get deptTrialsTitle;
+
+  /// No description provided for @deptTrialsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No trials in this period.'**
+  String get deptTrialsEmpty;
+
+  /// No description provided for @deptTrialUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get deptTrialUpcoming;
+
+  /// No description provided for @deptTrialAwaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs an outcome'**
+  String get deptTrialAwaiting;
+
+  /// No description provided for @deptTrialNoShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Did not attend'**
+  String get deptTrialNoShow;
+
+  /// No description provided for @deptTrialSubscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribed'**
+  String get deptTrialSubscribed;
+
+  /// No description provided for @deptTrialNotSubscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Did not subscribe'**
+  String get deptTrialNotSubscribed;
+
+  /// No description provided for @deptTrialCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Did not take place'**
+  String get deptTrialCancelled;
+
+  /// No description provided for @deptTrialWith.
+  ///
+  /// In en, this message translates to:
+  /// **'With {teacher}'**
+  String deptTrialWith(String teacher);
+
+  /// No description provided for @deptTrialDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String deptTrialDuration(int count);
+
+  /// No description provided for @deptTrialCovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Covered: {text}'**
+  String deptTrialCovered(String text);
+
+  /// No description provided for @deptTrialOpenSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the schedule'**
+  String get deptTrialOpenSchedule;
+
+  /// No description provided for @deptTrialOpenWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Record or change it (Admin Web, temporary)'**
+  String get deptTrialOpenWeb;
+
+  /// No description provided for @deptTfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher files'**
+  String get deptTfTitle;
+
+  /// No description provided for @deptTfEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No teachers to show.'**
+  String get deptTfEmpty;
+
+  /// No description provided for @deptTfInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Not active'**
+  String get deptTfInactive;
+
+  /// No description provided for @deptTfComplaints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No open complaints} =1{1 open complaint} other{{count} open complaints}}'**
+  String deptTfComplaints(int count);
+
+  /// No description provided for @deptTfSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Set-up complete} =1{1 set-up step missing} other{{count} set-up steps missing}}'**
+  String deptTfSetup(int count);
+
+  /// No description provided for @deptTfAwayLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'On leave until {date}'**
+  String deptTfAwayLeave(String date);
+
+  /// No description provided for @deptTfAwaySuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended until {date}'**
+  String deptTfAwaySuspended(String date);
+
+  /// No description provided for @deptTfAwayDayOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Day off until {date}'**
+  String deptTfAwayDayOff(String date);
+
+  /// No description provided for @deptTfOpenFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the full file (Admin Web, temporary)'**
+  String get deptTfOpenFile;
+
+  /// No description provided for @deptTfOpenRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance and complaints (Admin Web, temporary)'**
+  String get deptTfOpenRecords;
+
+  /// No description provided for @deptTfOpenPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay is in Payroll'**
+  String get deptTfOpenPay;
+
+  /// No description provided for @deptTfOpenSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the schedule'**
+  String get deptTfOpenSchedule;
+
+  /// No description provided for @deptWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary page'**
+  String get deptWebTitle;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

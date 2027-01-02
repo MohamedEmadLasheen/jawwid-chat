@@ -30,6 +30,14 @@ import '../features/management/application/admin_web_config.dart';
 import '../features/management/presentation/admin_web_screen.dart';
 import '../features/management/domain/managed_task.dart';
 import '../features/management/domain/management_home.dart';
+import '../features/management/departments/domain/department_hub.dart';
+import '../features/management/departments/presentation/dept_web_screen.dart';
+import '../features/management/departments/presentation/department_tab_entry.dart';
+import '../features/management/departments/presentation/leads_screen.dart';
+import '../features/management/departments/presentation/new_students_screen.dart';
+import '../features/management/departments/presentation/teacher_files_screen.dart';
+import '../features/management/departments/presentation/team_screen.dart';
+import '../features/management/departments/presentation/trials_screen.dart';
 import '../features/management/presentation/manage_home_entry.dart';
 import '../features/management/presentation/manage_placeholder_screen.dart';
 import '../features/management/presentation/manage_web_page_screen.dart';
@@ -387,12 +395,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/manage/sales',
             pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-sales'), area: ManageArea.sales)),
+                _still(state, const DepartmentTabEntry(key: ValueKey('manage-sales'), tab: DeptTab.sales)),
           ),
           GoRoute(
             path: '/manage/teachers',
             pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-teachers'), area: ManageArea.teachers)),
+                _still(state, const DepartmentTabEntry(key: ValueKey('manage-teachers'), tab: DeptTab.teachers)),
           ),
           GoRoute(
             path: '/manage/students',
@@ -422,7 +430,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/manage/operations',
             pageBuilder: (context, state) =>
-                _still(state, const ManagePlaceholderScreen(key: ValueKey('manage-operations'))),
+                _still(state, const DepartmentTabEntry(key: ValueKey('manage-operations'), tab: DeptTab.operations)),
           ),
           GoRoute(
             path: '/manage/tasks',
@@ -467,6 +475,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/manage/tasks/list',
         pageBuilder: (context, state) =>
             _page(state, ManagedTaskListScreen(query: TaskQuery.fromParameters(state.uri.queryParameters))),
+      ),
+      // The department tabs' own places (the role tabs flag decides whether a tab leads here at all).
+      GoRoute(path: DeptRoutes.opsTeam, pageBuilder: (context, state) => _page(state, const TeamScreen())),
+      GoRoute(path: DeptRoutes.newStudents, pageBuilder: (context, state) => _page(state, const NewStudentsScreen())),
+      GoRoute(path: DeptRoutes.leads, pageBuilder: (context, state) => _page(state, const LeadsScreen())),
+      GoRoute(
+        path: '${DeptRoutes.leads}/:id',
+        pageBuilder: (context, state) => _page(state, LeadScreen(leadId: state.pathParameters['id']!)),
+      ),
+      GoRoute(path: DeptRoutes.trials, pageBuilder: (context, state) => _page(state, const TrialsScreen())),
+      GoRoute(path: DeptRoutes.teacherFiles, pageBuilder: (context, state) => _page(state, const TeacherFilesScreen())),
+      // TEMPORARY stand-ins for places another part builds (حصيلة المشرفات) or that have no native screen yet.
+      GoRoute(
+        path: DeptRoutes.supervisorMonth,
+        pageBuilder: (context, state) => _page(state, const DeptWebScreen(path: '/supervisor-month')),
+      ),
+      GoRoute(
+        path: DeptRoutes.webStandIn,
+        redirect: (context, state) => DeptWeb.permits(state.uri.queryParameters['path']) ? null : Routes.chats,
+        pageBuilder: (context, state) {
+          final q = {...state.uri.queryParameters}..remove('path');
+          return _page(state, DeptWebScreen(path: state.uri.queryParameters['path']!, query: q));
+        },
       ),
       GoRoute(
         path: '/manage/web/:page',

@@ -56,6 +56,13 @@ class AdminWebSession {
         () => _create(_config!.page(page.path, query: page.query)),
       );
 
+  /// A temporary stand-in page of a department tab. The caller has already checked [path] against its fixed list.
+  WebViewController controllerForPath(String path, Map<String, String> query) =>
+      _controllers.putIfAbsent(
+        '$path?${Uri(queryParameters: query.isEmpty ? null : query).query}',
+        () => _create(_config!.page(path, query: query)),
+      );
+
   WebViewController _create(Uri start) {
     final config = _config!;
     return WebViewController()
