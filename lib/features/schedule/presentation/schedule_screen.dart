@@ -6,11 +6,13 @@ import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/app_clock.dart';
 import '../../chat_info/presentation/info_common.dart';
+import '../application/schedule_actions_providers.dart';
 import '../application/schedule_providers.dart';
 import '../domain/calendar_models.dart';
 import '../domain/schedule_issues.dart';
 import '../domain/schedule_view_state.dart';
 import 'day_board.dart';
+import 'lesson_action_sheets.dart' show showBookTrialSheet;
 import 'lesson_details_sheet.dart';
 import 'month_agenda.dart';
 import 'phone_week.dart';
@@ -121,7 +123,21 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
     final n = _s.activeFilterCount;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.mgsTitle)),
+      appBar: AppBar(
+        title: Text(l10n.mgsTitle),
+        actions: [
+          // Book a trial: drawn from the account's own `/lessons/access`; the server decides each booking.
+          if (ref.watch(scheduleActionAccessProvider).trialDesk)
+            IconButton(
+              key: const ValueKey('mga-book-trial'),
+              tooltip: l10n.mgaBookTrial,
+              icon: const Icon(Icons.event_available_outlined),
+              onPressed: () async {
+                if (await showBookTrialSheet(context)) ref.invalidate(calendarWindowProvider(q));
+              },
+            ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(

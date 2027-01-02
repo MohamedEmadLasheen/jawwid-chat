@@ -6246,5 +6246,138 @@
         "type": "int"
       }
     }
-  }
+  },
+  "mgaMove": "Move this lesson only",
+  "mgaMoveTitle": "Move: {name}",
+  "@mgaMoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaMoveHint": "Only this lesson moves; weekly times stay. It is not an apology and counts against nobody.",
+  "mgaMoveSave": "Move the lesson",
+  "mgaMoveSummary": "{from} → {to}",
+  "@mgaMoveSummary": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaChooseTime": "Choose a free time.",
+  "mgaJustTaken": "That time was just taken. The free times were refreshed: pick another.",
+  "mgaLeaveDayNote": "The teacher is on leave this day.",
+  "mgaRefusalStarted": "This lesson has started; it can no longer be moved.",
+  "mgaRefusalNotMovable": "This lesson cannot be moved (it is closed, cancelled or already moved).",
+  "mgaRefusalFamilyMoved": "The family has already moved this lesson once.",
+  "mgaRefusalFamilyLimit": "The family has used this month's moves.",
+  "mgaRefusalTooLate": "Too close to the start to move.",
+  "mgaCancelLesson": "Cancel lesson",
+  "mgaCancelTitle": "Cancel the lesson: {name}",
+  "@mgaCancelTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaCancelSubmit": "Cancel the lesson",
+  "mgaReason": "Reason",
+  "mgaReasonRequired": "Write the reason.",
+  "mgaTeacherAbsent": "Teacher absent",
+  "mgaTeacherAbsentTitle": "Teacher absent: {name}",
+  "@mgaTeacherAbsentTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaTeacherAbsentSubmit": "Record the teacher's absence",
+  "mgaNote": "Note",
+  "mgaNoteRequired": "Write a note.",
+  "mgaMakeup": "Book the make-up lesson",
+  "mgaDaysOff": "Teacher's leave",
+  "mgaDaysOffTitle": "Leave: {name}",
+  "@mgaDaysOffTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaDaysOffNone": "No days off are recorded.",
+  "mgaAddDayOff": "Add a day off",
+  "mgaDayOffDay": "Day",
+  "mgaDayOffReason": "Reason (optional)",
+  "mgaDayOffReturn": "Return to work",
+  "mgaPauseStudent": "Pause student",
+  "mgaReturnNow": "Return now",
+  "mgaReturnNowTitle": "Return now: {name}",
+  "@mgaReturnNowTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaReturnNowHint": "The pause ends today and the paused lessons from today on are put back. This is recorded in the audit log.",
+  "mgaMoveTrial": "Move trial",
+  "mgaCancelTrial": "Cancel trial",
+  "mgaCancelTrialTitle": "Cancel the trial: {name}",
+  "@mgaCancelTrialTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaCancelTrialSubmit": "Cancel the trial",
+  "mgaEditTrialTitle": "Move the trial: {name}",
+  "@mgaEditTrialTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaNowBooked": "Now booked for {when}",
+  "@mgaNowBooked": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "mgaBookTrial": "Book a trial",
+  "mgaStudentName": "Student name",
+  "mgaStudentLevel": "Level (optional)",
+  "mgaAddStudent": "Add another student",
+  "mgaRemoveStudent": "Remove",
+  "mgaTeacher": "Teacher",
+  "mgaLength": "Length (minutes)",
+  "mgaLengthHint": "From 15 to 120 minutes.",
+  "mgaMissingStudent": "Write the student's name.",
+  "mgaMissingTeacher": "Choose the teacher.",
+  "mgaMissingLength": "Enter a length from 15 to 120 minutes.",
+  "mgaBook": "Book",
+  "mgaOtherTime": "Another time",
+  "mgaGroupStudents": "Students in this lesson",
+  "mgaPresent": "Present",
+  "mgaAbsent": "Absent",
+  "mgaStudentsHidden": "The list of students is not available to you.",
+  "mgaPostpone": "Postpone for the whole group",
+  "mgaPostponeHint": "Nobody loses a lesson.",
+  "mgaSubstitute": "Substitute teacher",
+  "mgaSubstitutePick": "Substitute teacher for this lesson",
+  "mgaSubstituteConfirm": "Set the substitute",
+  "mgaSubstituteSuggested": "Suggested: the subject's fixed substitute.",
+  "mgaSaving": "Saving…",
+  "mgaClose": "Close",
+  "mgaNoTeachersToPick": "No teachers to choose from."
 }

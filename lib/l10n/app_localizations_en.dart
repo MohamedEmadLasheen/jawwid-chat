@@ -11397,4 +11397,232 @@ class L10nEn extends L10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get mgaMove => 'Move this lesson only';
+
+  @override
+  String mgaMoveTitle(String name) {
+    return 'Move: $name';
+  }
+
+  @override
+  String get mgaMoveHint =>
+      'Only this lesson moves; weekly times stay. It is not an apology and counts against nobody.';
+
+  @override
+  String get mgaMoveSave => 'Move the lesson';
+
+  @override
+  String mgaMoveSummary(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get mgaChooseTime => 'Choose a free time.';
+
+  @override
+  String get mgaJustTaken =>
+      'That time was just taken. The free times were refreshed: pick another.';
+
+  @override
+  String get mgaLeaveDayNote => 'The teacher is on leave this day.';
+
+  @override
+  String get mgaRefusalStarted =>
+      'This lesson has started; it can no longer be moved.';
+
+  @override
+  String get mgaRefusalNotMovable =>
+      'This lesson cannot be moved (it is closed, cancelled or already moved).';
+
+  @override
+  String get mgaRefusalFamilyMoved =>
+      'The family has already moved this lesson once.';
+
+  @override
+  String get mgaRefusalFamilyLimit =>
+      'The family has used this month\'s moves.';
+
+  @override
+  String get mgaRefusalTooLate => 'Too close to the start to move.';
+
+  @override
+  String get mgaCancelLesson => 'Cancel lesson';
+
+  @override
+  String mgaCancelTitle(String name) {
+    return 'Cancel the lesson: $name';
+  }
+
+  @override
+  String get mgaCancelSubmit => 'Cancel the lesson';
+
+  @override
+  String get mgaReason => 'Reason';
+
+  @override
+  String get mgaReasonRequired => 'Write the reason.';
+
+  @override
+  String get mgaTeacherAbsent => 'Teacher absent';
+
+  @override
+  String mgaTeacherAbsentTitle(String name) {
+    return 'Teacher absent: $name';
+  }
+
+  @override
+  String get mgaTeacherAbsentSubmit => 'Record the teacher\'s absence';
+
+  @override
+  String get mgaNote => 'Note';
+
+  @override
+  String get mgaNoteRequired => 'Write a note.';
+
+  @override
+  String get mgaMakeup => 'Book the make-up lesson';
+
+  @override
+  String get mgaDaysOff => 'Teacher\'s leave';
+
+  @override
+  String mgaDaysOffTitle(String name) {
+    return 'Leave: $name';
+  }
+
+  @override
+  String get mgaDaysOffNone => 'No days off are recorded.';
+
+  @override
+  String get mgaAddDayOff => 'Add a day off';
+
+  @override
+  String get mgaDayOffDay => 'Day';
+
+  @override
+  String get mgaDayOffReason => 'Reason (optional)';
+
+  @override
+  String get mgaDayOffReturn => 'Return to work';
+
+  @override
+  String get mgaPauseStudent => 'Pause student';
+
+  @override
+  String get mgaReturnNow => 'Return now';
+
+  @override
+  String mgaReturnNowTitle(String name) {
+    return 'Return now: $name';
+  }
+
+  @override
+  String get mgaReturnNowHint =>
+      'The pause ends today and the paused lessons from today on are put back. This is recorded in the audit log.';
+
+  @override
+  String get mgaMoveTrial => 'Move trial';
+
+  @override
+  String get mgaCancelTrial => 'Cancel trial';
+
+  @override
+  String mgaCancelTrialTitle(String name) {
+    return 'Cancel the trial: $name';
+  }
+
+  @override
+  String get mgaCancelTrialSubmit => 'Cancel the trial';
+
+  @override
+  String mgaEditTrialTitle(String name) {
+    return 'Move the trial: $name';
+  }
+
+  @override
+  String mgaNowBooked(String when) {
+    return 'Now booked for $when';
+  }
+
+  @override
+  String get mgaBookTrial => 'Book a trial';
+
+  @override
+  String get mgaStudentName => 'Student name';
+
+  @override
+  String get mgaStudentLevel => 'Level (optional)';
+
+  @override
+  String get mgaAddStudent => 'Add another student';
+
+  @override
+  String get mgaRemoveStudent => 'Remove';
+
+  @override
+  String get mgaTeacher => 'Teacher';
+
+  @override
+  String get mgaLength => 'Length (minutes)';
+
+  @override
+  String get mgaLengthHint => 'From 15 to 120 minutes.';
+
+  @override
+  String get mgaMissingStudent => 'Write the student\'s name.';
+
+  @override
+  String get mgaMissingTeacher => 'Choose the teacher.';
+
+  @override
+  String get mgaMissingLength => 'Enter a length from 15 to 120 minutes.';
+
+  @override
+  String get mgaBook => 'Book';
+
+  @override
+  String get mgaOtherTime => 'Another time';
+
+  @override
+  String get mgaGroupStudents => 'Students in this lesson';
+
+  @override
+  String get mgaPresent => 'Present';
+
+  @override
+  String get mgaAbsent => 'Absent';
+
+  @override
+  String get mgaStudentsHidden =>
+      'The list of students is not available to you.';
+
+  @override
+  String get mgaPostpone => 'Postpone for the whole group';
+
+  @override
+  String get mgaPostponeHint => 'Nobody loses a lesson.';
+
+  @override
+  String get mgaSubstitute => 'Substitute teacher';
+
+  @override
+  String get mgaSubstitutePick => 'Substitute teacher for this lesson';
+
+  @override
+  String get mgaSubstituteConfirm => 'Set the substitute';
+
+  @override
+  String get mgaSubstituteSuggested =>
+      'Suggested: the subject\'s fixed substitute.';
+
+  @override
+  String get mgaSaving => 'Saving…';
+
+  @override
+  String get mgaClose => 'Close';
+
+  @override
+  String get mgaNoTeachersToPick => 'No teachers to choose from.';
 }

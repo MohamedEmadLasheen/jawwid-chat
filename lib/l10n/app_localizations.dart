@@ -19289,6 +19289,408 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 student} other{{count} students}}'**
   String mgsStudentsCount(int count);
+
+  /// No description provided for @mgaMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move this lesson only'**
+  String get mgaMove;
+
+  /// No description provided for @mgaMoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move: {name}'**
+  String mgaMoveTitle(String name);
+
+  /// No description provided for @mgaMoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this lesson moves; weekly times stay. It is not an apology and counts against nobody.'**
+  String get mgaMoveHint;
+
+  /// No description provided for @mgaMoveSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the lesson'**
+  String get mgaMoveSave;
+
+  /// No description provided for @mgaMoveSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} → {to}'**
+  String mgaMoveSummary(String from, String to);
+
+  /// No description provided for @mgaChooseTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a free time.'**
+  String get mgaChooseTime;
+
+  /// No description provided for @mgaJustTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'That time was just taken. The free times were refreshed: pick another.'**
+  String get mgaJustTaken;
+
+  /// No description provided for @mgaLeaveDayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher is on leave this day.'**
+  String get mgaLeaveDayNote;
+
+  /// No description provided for @mgaRefusalStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson has started; it can no longer be moved.'**
+  String get mgaRefusalStarted;
+
+  /// No description provided for @mgaRefusalNotMovable.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson cannot be moved (it is closed, cancelled or already moved).'**
+  String get mgaRefusalNotMovable;
+
+  /// No description provided for @mgaRefusalFamilyMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The family has already moved this lesson once.'**
+  String get mgaRefusalFamilyMoved;
+
+  /// No description provided for @mgaRefusalFamilyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The family has used this month\'s moves.'**
+  String get mgaRefusalFamilyLimit;
+
+  /// No description provided for @mgaRefusalTooLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Too close to the start to move.'**
+  String get mgaRefusalTooLate;
+
+  /// No description provided for @mgaCancelLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel lesson'**
+  String get mgaCancelLesson;
+
+  /// No description provided for @mgaCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the lesson: {name}'**
+  String mgaCancelTitle(String name);
+
+  /// No description provided for @mgaCancelSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the lesson'**
+  String get mgaCancelSubmit;
+
+  /// No description provided for @mgaReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get mgaReason;
+
+  /// No description provided for @mgaReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason.'**
+  String get mgaReasonRequired;
+
+  /// No description provided for @mgaTeacherAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher absent'**
+  String get mgaTeacherAbsent;
+
+  /// No description provided for @mgaTeacherAbsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher absent: {name}'**
+  String mgaTeacherAbsentTitle(String name);
+
+  /// No description provided for @mgaTeacherAbsentSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the teacher\'s absence'**
+  String get mgaTeacherAbsentSubmit;
+
+  /// No description provided for @mgaNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get mgaNote;
+
+  /// No description provided for @mgaNoteRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note.'**
+  String get mgaNoteRequired;
+
+  /// No description provided for @mgaMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'Book the make-up lesson'**
+  String get mgaMakeup;
+
+  /// No description provided for @mgaDaysOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher\'s leave'**
+  String get mgaDaysOff;
+
+  /// No description provided for @mgaDaysOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave: {name}'**
+  String mgaDaysOffTitle(String name);
+
+  /// No description provided for @mgaDaysOffNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No days off are recorded.'**
+  String get mgaDaysOffNone;
+
+  /// No description provided for @mgaAddDayOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a day off'**
+  String get mgaAddDayOff;
+
+  /// No description provided for @mgaDayOffDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get mgaDayOffDay;
+
+  /// No description provided for @mgaDayOffReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get mgaDayOffReason;
+
+  /// No description provided for @mgaDayOffReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to work'**
+  String get mgaDayOffReturn;
+
+  /// No description provided for @mgaPauseStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause student'**
+  String get mgaPauseStudent;
+
+  /// No description provided for @mgaReturnNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Return now'**
+  String get mgaReturnNow;
+
+  /// No description provided for @mgaReturnNowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Return now: {name}'**
+  String mgaReturnNowTitle(String name);
+
+  /// No description provided for @mgaReturnNowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The pause ends today and the paused lessons from today on are put back. This is recorded in the audit log.'**
+  String get mgaReturnNowHint;
+
+  /// No description provided for @mgaMoveTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Move trial'**
+  String get mgaMoveTrial;
+
+  /// No description provided for @mgaCancelTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel trial'**
+  String get mgaCancelTrial;
+
+  /// No description provided for @mgaCancelTrialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the trial: {name}'**
+  String mgaCancelTrialTitle(String name);
+
+  /// No description provided for @mgaCancelTrialSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the trial'**
+  String get mgaCancelTrialSubmit;
+
+  /// No description provided for @mgaEditTrialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the trial: {name}'**
+  String mgaEditTrialTitle(String name);
+
+  /// No description provided for @mgaNowBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Now booked for {when}'**
+  String mgaNowBooked(String when);
+
+  /// No description provided for @mgaBookTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Book a trial'**
+  String get mgaBookTrial;
+
+  /// No description provided for @mgaStudentName.
+  ///
+  /// In en, this message translates to:
+  /// **'Student name'**
+  String get mgaStudentName;
+
+  /// No description provided for @mgaStudentLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level (optional)'**
+  String get mgaStudentLevel;
+
+  /// No description provided for @mgaAddStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another student'**
+  String get mgaAddStudent;
+
+  /// No description provided for @mgaRemoveStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get mgaRemoveStudent;
+
+  /// No description provided for @mgaTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get mgaTeacher;
+
+  /// No description provided for @mgaLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length (minutes)'**
+  String get mgaLength;
+
+  /// No description provided for @mgaLengthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From 15 to 120 minutes.'**
+  String get mgaLengthHint;
+
+  /// No description provided for @mgaMissingStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the student\'s name.'**
+  String get mgaMissingStudent;
+
+  /// No description provided for @mgaMissingTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the teacher.'**
+  String get mgaMissingTeacher;
+
+  /// No description provided for @mgaMissingLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a length from 15 to 120 minutes.'**
+  String get mgaMissingLength;
+
+  /// No description provided for @mgaBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get mgaBook;
+
+  /// No description provided for @mgaOtherTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Another time'**
+  String get mgaOtherTime;
+
+  /// No description provided for @mgaGroupStudents.
+  ///
+  /// In en, this message translates to:
+  /// **'Students in this lesson'**
+  String get mgaGroupStudents;
+
+  /// No description provided for @mgaPresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get mgaPresent;
+
+  /// No description provided for @mgaAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent'**
+  String get mgaAbsent;
+
+  /// No description provided for @mgaStudentsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'The list of students is not available to you.'**
+  String get mgaStudentsHidden;
+
+  /// No description provided for @mgaPostpone.
+  ///
+  /// In en, this message translates to:
+  /// **'Postpone for the whole group'**
+  String get mgaPostpone;
+
+  /// No description provided for @mgaPostponeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody loses a lesson.'**
+  String get mgaPostponeHint;
+
+  /// No description provided for @mgaSubstitute.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitute teacher'**
+  String get mgaSubstitute;
+
+  /// No description provided for @mgaSubstitutePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitute teacher for this lesson'**
+  String get mgaSubstitutePick;
+
+  /// No description provided for @mgaSubstituteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the substitute'**
+  String get mgaSubstituteConfirm;
+
+  /// No description provided for @mgaSubstituteSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested: the subject\'s fixed substitute.'**
+  String get mgaSubstituteSuggested;
+
+  /// No description provided for @mgaSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get mgaSaving;
+
+  /// No description provided for @mgaClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get mgaClose;
+
+  /// No description provided for @mgaNoTeachersToPick.
+  ///
+  /// In en, this message translates to:
+  /// **'No teachers to choose from.'**
+  String get mgaNoTeachersToPick;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
