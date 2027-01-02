@@ -87,12 +87,14 @@ abstract final class HomeTarget {
   ).toString();
 
   static String web(ManageWebPage page) => '/manage/web/${page.name}';
+
+  /// The native list of new staff, opened at the last step (the management meeting, where the final acceptance waits).
+  static const hiringLastStep = '/manage/hiring?stage=management_meeting';
 }
 
 /// The Admin Web pages a home row may open while its native screen belongs to a later part. A fixed list: a route
 /// parameter never becomes a path. Every page here is a TEMPORARY stand-in, listed in the PR.
 enum ManageWebPage {
-  hiring('/hiring', {'stage': 'management_meeting'}),
   needsAction('/teachers/needs-action', {}),
   instalments(instalmentsAdminWebPage, {}),
   receipts('/payments', {}),

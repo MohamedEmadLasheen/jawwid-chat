@@ -9891,4 +9891,354 @@ class L10nEn extends L10n {
 
   @override
   String get mgTaskNoActions => 'Nothing can be done with this task from here.';
+
+  @override
+  String get apNewTeachersTitle => 'New teachers';
+
+  @override
+  String get apNewStaffTitle => 'New staff';
+
+  @override
+  String get apSearchHint => 'Search by name, e-mail or phone';
+
+  @override
+  String get apFilterAll => 'All';
+
+  @override
+  String get apEmpty => 'No applicants here.';
+
+  @override
+  String get apNotAvailableTitle => 'Not available';
+
+  @override
+  String get apNotAvailableBody => 'This account does not see applicants.';
+
+  @override
+  String get apStageReceived => 'Waiting for review';
+
+  @override
+  String get apStagePracticalTask => 'Practical task';
+
+  @override
+  String get apStageFirstInterview => 'First interview';
+
+  @override
+  String get apStageSecondInterview => 'Second interview';
+
+  @override
+  String get apStageTraining => 'In training';
+
+  @override
+  String get apStageManagementMeeting => 'Management meeting';
+
+  @override
+  String get apStageProbation => 'On probation';
+
+  @override
+  String get apStageContract => 'Contract';
+
+  @override
+  String get apStageRejected => 'Not accepted';
+
+  @override
+  String apAppliedOn(String date) {
+    return 'Applied $date';
+  }
+
+  @override
+  String apInterviewOn(String when) {
+    return 'Interview: $when';
+  }
+
+  @override
+  String get apSectionActions => 'Next step';
+
+  @override
+  String get apSectionContact => 'Contact';
+
+  @override
+  String get apSectionForm => 'Application form';
+
+  @override
+  String get apSectionVideo => 'Video and recordings';
+
+  @override
+  String get apSectionTask => 'Practical task';
+
+  @override
+  String get apSectionEvaluation => 'Opinion and training evaluation';
+
+  @override
+  String get apSectionMeeting => 'Management meeting';
+
+  @override
+  String get apSectionNotes => 'Internal notes';
+
+  @override
+  String get apSectionHistory => 'History';
+
+  @override
+  String get apNoActions => 'Nothing for you to do at this stage.';
+
+  @override
+  String apMoveTitle(String stage) {
+    return 'Move to: $stage';
+  }
+
+  @override
+  String get apRejectTitle => 'Reject application';
+
+  @override
+  String get apConfirmMove => 'Move';
+
+  @override
+  String get apConfirmReject => 'Reject';
+
+  @override
+  String get apInterviewDate => 'Interview date and time';
+
+  @override
+  String get apPickDate => 'Choose the day';
+
+  @override
+  String get apPickTime => 'Choose the time';
+
+  @override
+  String get apTimeZone => 'Time zone';
+
+  @override
+  String get apZoneCairo => 'Cairo';
+
+  @override
+  String get apZoneRiyadh => 'Riyadh';
+
+  @override
+  String get apZoneDubai => 'Dubai';
+
+  @override
+  String get apZoneKuwait => 'Kuwait';
+
+  @override
+  String get apZoneDoha => 'Doha';
+
+  @override
+  String get apZoneLondon => 'London';
+
+  @override
+  String get apMeetingLink => 'Meeting link (optional)';
+
+  @override
+  String get apNeedDate => 'Choose the interview day and time first.';
+
+  @override
+  String get apVisibleReason => 'Reason shown to the applicant (optional)';
+
+  @override
+  String get apInternalReason => 'Internal reason, management only (optional)';
+
+  @override
+  String get apDisableQuestion =>
+      'Also disable the account this applicant already has?';
+
+  @override
+  String get apDisableYes => 'Yes, disable it';
+
+  @override
+  String get apDisableNo => 'No, keep it';
+
+  @override
+  String get apNeedDisableChoice => 'Choose whether to disable the account.';
+
+  @override
+  String get apSendByEmail => 'Send the stage message by e-mail';
+
+  @override
+  String get apMailOff =>
+      'E-mail sending is not set up. Send the message by WhatsApp.';
+
+  @override
+  String get apWillCreateAccount =>
+      'An account is made for this applicant in this step.';
+
+  @override
+  String get apTaskDue => 'Deadline for the practical task';
+
+  @override
+  String get apNeedTaskDue => 'Choose the deadline for the practical task.';
+
+  @override
+  String apTasksWillSend(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count saved tasks will be sent.',
+      one: '1 saved task will be sent.',
+      zero: 'No task is saved for this job. Add it on the web.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String apMoved(String stage) {
+    return 'Moved to: $stage';
+  }
+
+  @override
+  String get apEmailSent => 'The e-mail was sent.';
+
+  @override
+  String get apEmailNotSent => 'The e-mail was not sent. Use WhatsApp.';
+
+  @override
+  String get apChangeInterview => 'Change the interview time';
+
+  @override
+  String get apInterviewSaved => 'The interview time was saved.';
+
+  @override
+  String get apFileOpen => 'Open';
+
+  @override
+  String get apFileFailed => 'Could not open the file.';
+
+  @override
+  String get apLinkOpen => 'Open link';
+
+  @override
+  String get apYes => 'Yes';
+
+  @override
+  String get apNo => 'No';
+
+  @override
+  String get apNoAnswer => 'No answer';
+
+  @override
+  String get apNothingHere => 'Nothing here.';
+
+  @override
+  String get apNoteHint => 'Internal note (the applicant never sees it)';
+
+  @override
+  String get apAddNote => 'Add note';
+
+  @override
+  String get apNoNotes => 'No notes yet.';
+
+  @override
+  String get apOpinion => 'Manager\'s opinion';
+
+  @override
+  String get apTrainingRating => 'Training rating';
+
+  @override
+  String apRatingOutOf(int n) {
+    return '$n of 5';
+  }
+
+  @override
+  String get apTrainingNote => 'Training note';
+
+  @override
+  String get apEvaluationHint =>
+      'The super admin reads these before the management meeting.';
+
+  @override
+  String apMeetingHeldBy(String name) {
+    return 'Held by: $name';
+  }
+
+  @override
+  String get apMeetingOwner => 'the super admin';
+
+  @override
+  String get apMeetingAssign => 'Hand the meeting to someone else';
+
+  @override
+  String get apMeetingNote => 'Meeting note';
+
+  @override
+  String apTaskDueAt(String when) {
+    return 'Deadline: $when';
+  }
+
+  @override
+  String get apTaskNotYet => 'Not submitted yet.';
+
+  @override
+  String apTaskSubmitted(String when) {
+    return 'Submitted $when';
+  }
+
+  @override
+  String get apTaskLate => 'after the deadline';
+
+  @override
+  String get apTaskEdited => 'Edited for this applicant';
+
+  @override
+  String get apRejectedVisible => 'Reason shown to the applicant';
+
+  @override
+  String get apRejectedInternal => 'Internal reason (management only)';
+
+  @override
+  String apHistoryMoved(String from, String to) {
+    return 'From $from to $to';
+  }
+
+  @override
+  String apBy(String name) {
+    return 'by $name';
+  }
+
+  @override
+  String get apWhatsapp => 'WhatsApp';
+
+  @override
+  String get apEmail => 'E-mail';
+
+  @override
+  String get apCountry => 'Country';
+
+  @override
+  String get apMeetingLinkOpen => 'Open the meeting link';
+
+  @override
+  String get apLoadFailed => 'Could not load. Try again.';
+
+  @override
+  String get apFirstLoginTitle => 'New teacher\'s sign-in details';
+
+  @override
+  String get apFirstLoginHint =>
+      'Give these to the teacher now. The code is shown only once.';
+
+  @override
+  String get apSignInLabel => 'Username';
+
+  @override
+  String get apCodeLabel => 'First-login code';
+
+  @override
+  String apCodeValidUntil(String when) {
+    return 'Valid until $when';
+  }
+
+  @override
+  String get apCodeEmailed => 'It was also sent by e-mail.';
+
+  @override
+  String get apCodeNotEmailed => 'It was not sent by e-mail.';
+
+  @override
+  String get apCodeAlreadyIssued =>
+      'A code was already issued. Ask the Teachers manager if it is lost.';
+
+  @override
+  String get apCodeAskManager =>
+      'The code is not shown to you. Ask the Teachers manager if it did not arrive by e-mail.';
+
+  @override
+  String get apDone => 'Done';
 }

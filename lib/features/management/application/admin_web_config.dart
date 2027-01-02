@@ -69,10 +69,7 @@ enum ManageArea {
   sales('/trials'),
   teachers('/teachers'),
   students('/students'),
-  payments('/payments'),
-  // Notification deep links (2027-01-02): the web's own applicant pages stand in until native screens exist.
-  applicants('/teachers/applicants'),
-  hiring('/hiring');
+  payments('/payments');
 
   const ManageArea(this.webPath);
   final String webPath;

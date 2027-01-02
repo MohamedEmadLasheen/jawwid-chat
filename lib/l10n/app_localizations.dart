@@ -16709,6 +16709,630 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Nothing can be done with this task from here.'**
   String get mgTaskNoActions;
+
+  /// No description provided for @apNewTeachersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New teachers'**
+  String get apNewTeachersTitle;
+
+  /// No description provided for @apNewStaffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New staff'**
+  String get apNewStaffTitle;
+
+  /// No description provided for @apSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, e-mail or phone'**
+  String get apSearchHint;
+
+  /// No description provided for @apFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get apFilterAll;
+
+  /// No description provided for @apEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No applicants here.'**
+  String get apEmpty;
+
+  /// No description provided for @apNotAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get apNotAvailableTitle;
+
+  /// No description provided for @apNotAvailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This account does not see applicants.'**
+  String get apNotAvailableBody;
+
+  /// No description provided for @apStageReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for review'**
+  String get apStageReceived;
+
+  /// No description provided for @apStagePracticalTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Practical task'**
+  String get apStagePracticalTask;
+
+  /// No description provided for @apStageFirstInterview.
+  ///
+  /// In en, this message translates to:
+  /// **'First interview'**
+  String get apStageFirstInterview;
+
+  /// No description provided for @apStageSecondInterview.
+  ///
+  /// In en, this message translates to:
+  /// **'Second interview'**
+  String get apStageSecondInterview;
+
+  /// No description provided for @apStageTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'In training'**
+  String get apStageTraining;
+
+  /// No description provided for @apStageManagementMeeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Management meeting'**
+  String get apStageManagementMeeting;
+
+  /// No description provided for @apStageProbation.
+  ///
+  /// In en, this message translates to:
+  /// **'On probation'**
+  String get apStageProbation;
+
+  /// No description provided for @apStageContract.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract'**
+  String get apStageContract;
+
+  /// No description provided for @apStageRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accepted'**
+  String get apStageRejected;
+
+  /// No description provided for @apAppliedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {date}'**
+  String apAppliedOn(String date);
+
+  /// No description provided for @apInterviewOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Interview: {when}'**
+  String apInterviewOn(String when);
+
+  /// No description provided for @apSectionActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get apSectionActions;
+
+  /// No description provided for @apSectionContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get apSectionContact;
+
+  /// No description provided for @apSectionForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Application form'**
+  String get apSectionForm;
+
+  /// No description provided for @apSectionVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video and recordings'**
+  String get apSectionVideo;
+
+  /// No description provided for @apSectionTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Practical task'**
+  String get apSectionTask;
+
+  /// No description provided for @apSectionEvaluation.
+  ///
+  /// In en, this message translates to:
+  /// **'Opinion and training evaluation'**
+  String get apSectionEvaluation;
+
+  /// No description provided for @apSectionMeeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Management meeting'**
+  String get apSectionMeeting;
+
+  /// No description provided for @apSectionNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal notes'**
+  String get apSectionNotes;
+
+  /// No description provided for @apSectionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get apSectionHistory;
+
+  /// No description provided for @apNoActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing for you to do at this stage.'**
+  String get apNoActions;
+
+  /// No description provided for @apMoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to: {stage}'**
+  String apMoveTitle(String stage);
+
+  /// No description provided for @apRejectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject application'**
+  String get apRejectTitle;
+
+  /// No description provided for @apConfirmMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get apConfirmMove;
+
+  /// No description provided for @apConfirmReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get apConfirmReject;
+
+  /// No description provided for @apInterviewDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Interview date and time'**
+  String get apInterviewDate;
+
+  /// No description provided for @apPickDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the day'**
+  String get apPickDate;
+
+  /// No description provided for @apPickTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the time'**
+  String get apPickTime;
+
+  /// No description provided for @apTimeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get apTimeZone;
+
+  /// No description provided for @apZoneCairo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cairo'**
+  String get apZoneCairo;
+
+  /// No description provided for @apZoneRiyadh.
+  ///
+  /// In en, this message translates to:
+  /// **'Riyadh'**
+  String get apZoneRiyadh;
+
+  /// No description provided for @apZoneDubai.
+  ///
+  /// In en, this message translates to:
+  /// **'Dubai'**
+  String get apZoneDubai;
+
+  /// No description provided for @apZoneKuwait.
+  ///
+  /// In en, this message translates to:
+  /// **'Kuwait'**
+  String get apZoneKuwait;
+
+  /// No description provided for @apZoneDoha.
+  ///
+  /// In en, this message translates to:
+  /// **'Doha'**
+  String get apZoneDoha;
+
+  /// No description provided for @apZoneLondon.
+  ///
+  /// In en, this message translates to:
+  /// **'London'**
+  String get apZoneLondon;
+
+  /// No description provided for @apMeetingLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting link (optional)'**
+  String get apMeetingLink;
+
+  /// No description provided for @apNeedDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the interview day and time first.'**
+  String get apNeedDate;
+
+  /// No description provided for @apVisibleReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason shown to the applicant (optional)'**
+  String get apVisibleReason;
+
+  /// No description provided for @apInternalReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal reason, management only (optional)'**
+  String get apInternalReason;
+
+  /// No description provided for @apDisableQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Also disable the account this applicant already has?'**
+  String get apDisableQuestion;
+
+  /// No description provided for @apDisableYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, disable it'**
+  String get apDisableYes;
+
+  /// No description provided for @apDisableNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No, keep it'**
+  String get apDisableNo;
+
+  /// No description provided for @apNeedDisableChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose whether to disable the account.'**
+  String get apNeedDisableChoice;
+
+  /// No description provided for @apSendByEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the stage message by e-mail'**
+  String get apSendByEmail;
+
+  /// No description provided for @apMailOff.
+  ///
+  /// In en, this message translates to:
+  /// **'E-mail sending is not set up. Send the message by WhatsApp.'**
+  String get apMailOff;
+
+  /// No description provided for @apWillCreateAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'An account is made for this applicant in this step.'**
+  String get apWillCreateAccount;
+
+  /// No description provided for @apTaskDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Deadline for the practical task'**
+  String get apTaskDue;
+
+  /// No description provided for @apNeedTaskDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the deadline for the practical task.'**
+  String get apNeedTaskDue;
+
+  /// No description provided for @apTasksWillSend.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No task is saved for this job. Add it on the web.} =1{1 saved task will be sent.} other{{count} saved tasks will be sent.}}'**
+  String apTasksWillSend(int count);
+
+  /// No description provided for @apMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to: {stage}'**
+  String apMoved(String stage);
+
+  /// No description provided for @apEmailSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The e-mail was sent.'**
+  String get apEmailSent;
+
+  /// No description provided for @apEmailNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The e-mail was not sent. Use WhatsApp.'**
+  String get apEmailNotSent;
+
+  /// No description provided for @apChangeInterview.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the interview time'**
+  String get apChangeInterview;
+
+  /// No description provided for @apInterviewSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The interview time was saved.'**
+  String get apInterviewSaved;
+
+  /// No description provided for @apFileOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get apFileOpen;
+
+  /// No description provided for @apFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the file.'**
+  String get apFileFailed;
+
+  /// No description provided for @apLinkOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get apLinkOpen;
+
+  /// No description provided for @apYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get apYes;
+
+  /// No description provided for @apNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get apNo;
+
+  /// No description provided for @apNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer'**
+  String get apNoAnswer;
+
+  /// No description provided for @apNothingHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here.'**
+  String get apNothingHere;
+
+  /// No description provided for @apNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal note (the applicant never sees it)'**
+  String get apNoteHint;
+
+  /// No description provided for @apAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get apAddNote;
+
+  /// No description provided for @apNoNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet.'**
+  String get apNoNotes;
+
+  /// No description provided for @apOpinion.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager\'s opinion'**
+  String get apOpinion;
+
+  /// No description provided for @apTrainingRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Training rating'**
+  String get apTrainingRating;
+
+  /// No description provided for @apRatingOutOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of 5'**
+  String apRatingOutOf(int n);
+
+  /// No description provided for @apTrainingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Training note'**
+  String get apTrainingNote;
+
+  /// No description provided for @apEvaluationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The super admin reads these before the management meeting.'**
+  String get apEvaluationHint;
+
+  /// No description provided for @apMeetingHeldBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Held by: {name}'**
+  String apMeetingHeldBy(String name);
+
+  /// No description provided for @apMeetingOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'the super admin'**
+  String get apMeetingOwner;
+
+  /// No description provided for @apMeetingAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand the meeting to someone else'**
+  String get apMeetingAssign;
+
+  /// No description provided for @apMeetingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting note'**
+  String get apMeetingNote;
+
+  /// No description provided for @apTaskDueAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Deadline: {when}'**
+  String apTaskDueAt(String when);
+
+  /// No description provided for @apTaskNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not submitted yet.'**
+  String get apTaskNotYet;
+
+  /// No description provided for @apTaskSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted {when}'**
+  String apTaskSubmitted(String when);
+
+  /// No description provided for @apTaskLate.
+  ///
+  /// In en, this message translates to:
+  /// **'after the deadline'**
+  String get apTaskLate;
+
+  /// No description provided for @apTaskEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited for this applicant'**
+  String get apTaskEdited;
+
+  /// No description provided for @apRejectedVisible.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason shown to the applicant'**
+  String get apRejectedVisible;
+
+  /// No description provided for @apRejectedInternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal reason (management only)'**
+  String get apRejectedInternal;
+
+  /// No description provided for @apHistoryMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'From {from} to {to}'**
+  String apHistoryMoved(String from, String to);
+
+  /// No description provided for @apBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {name}'**
+  String apBy(String name);
+
+  /// No description provided for @apWhatsapp.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp'**
+  String get apWhatsapp;
+
+  /// No description provided for @apEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'E-mail'**
+  String get apEmail;
+
+  /// No description provided for @apCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get apCountry;
+
+  /// No description provided for @apMeetingLinkOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the meeting link'**
+  String get apMeetingLinkOpen;
+
+  /// No description provided for @apLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load. Try again.'**
+  String get apLoadFailed;
+
+  /// No description provided for @apFirstLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New teacher\'s sign-in details'**
+  String get apFirstLoginTitle;
+
+  /// No description provided for @apFirstLoginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Give these to the teacher now. The code is shown only once.'**
+  String get apFirstLoginHint;
+
+  /// No description provided for @apSignInLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get apSignInLabel;
+
+  /// No description provided for @apCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'First-login code'**
+  String get apCodeLabel;
+
+  /// No description provided for @apCodeValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {when}'**
+  String apCodeValidUntil(String when);
+
+  /// No description provided for @apCodeEmailed.
+  ///
+  /// In en, this message translates to:
+  /// **'It was also sent by e-mail.'**
+  String get apCodeEmailed;
+
+  /// No description provided for @apCodeNotEmailed.
+  ///
+  /// In en, this message translates to:
+  /// **'It was not sent by e-mail.'**
+  String get apCodeNotEmailed;
+
+  /// No description provided for @apCodeAlreadyIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'A code was already issued. Ask the Teachers manager if it is lost.'**
+  String get apCodeAlreadyIssued;
+
+  /// No description provided for @apCodeAskManager.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is not shown to you. Ask the Teachers manager if it did not arrive by e-mail.'**
+  String get apCodeAskManager;
+
+  /// No description provided for @apDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get apDone;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

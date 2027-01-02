@@ -32,10 +32,10 @@ void main() {
       HomeTarget.chatsWaiting(supervisorId: 's1'),
       '/chats?view=waiting&supervisor=s1',
     );
-    expect(HomeTarget.web(ManageWebPage.hiring), '/manage/web/hiring');
-    expect(ManageWebPage.tryParse('hiring'), ManageWebPage.hiring);
+    // New staff has its own native list now; it is no longer an Admin Web stand-in.
+    expect(HomeTarget.hiringLastStep, '/manage/hiring?stage=management_meeting');
+    expect(ManageWebPage.tryParse('hiring'), isNull);
     expect(ManageWebPage.tryParse('../secret'), isNull);
-    expect(ManageWebPage.hiring.query, {'stage': 'management_meeting'});
   });
 
   test('waiting families are grouped by supervisor, longest wait first; a chat that is not waiting is left out', () {
