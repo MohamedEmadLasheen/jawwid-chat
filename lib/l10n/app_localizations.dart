@@ -11394,6 +11394,1092 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'This page is being prepared and will arrive soon.'**
   String get manageSoonBody;
+
+  /// No description provided for @ciActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The action could not be completed. Try again.'**
+  String get ciActionFailed;
+
+  /// No description provided for @ciTabFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get ciTabFamily;
+
+  /// No description provided for @ciTabConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get ciTabConversation;
+
+  /// No description provided for @ciFamilyMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get ciFamilyMoney;
+
+  /// No description provided for @ciDueNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Due now'**
+  String get ciDueNow;
+
+  /// No description provided for @ciNothingDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due'**
+  String get ciNothingDue;
+
+  /// No description provided for @ciOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} overdue'**
+  String ciOverdue(String amount);
+
+  /// No description provided for @ciDaysLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day late} other{{days} days late}}'**
+  String ciDaysLate(int days);
+
+  /// No description provided for @ciNextDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Next due {date}'**
+  String ciNextDue(String date);
+
+  /// No description provided for @ciLastPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Last payment'**
+  String get ciLastPayment;
+
+  /// No description provided for @ciOpenRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Open request'**
+  String get ciOpenRequest;
+
+  /// No description provided for @ciPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get ciPackage;
+
+  /// No description provided for @ciPlanMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{months, plural, =1{1 month} other{{months} months}}'**
+  String ciPlanMonths(int months);
+
+  /// No description provided for @ciPlanNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get ciPlanNone;
+
+  /// No description provided for @ciPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get ciPlan;
+
+  /// No description provided for @ciRecordPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a payment'**
+  String get ciRecordPayment;
+
+  /// No description provided for @ciRequestPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a payment'**
+  String get ciRequestPayment;
+
+  /// No description provided for @ciChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Children'**
+  String get ciChildren;
+
+  /// No description provided for @ciParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get ciParent;
+
+  /// No description provided for @ciNextLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Next lesson {when}'**
+  String ciNextLesson(String when);
+
+  /// No description provided for @ciMethodBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank transfer'**
+  String get ciMethodBank;
+
+  /// No description provided for @ciMethodCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get ciMethodCard;
+
+  /// No description provided for @ciMethodCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash'**
+  String get ciMethodCash;
+
+  /// No description provided for @ciMethodInvoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice'**
+  String get ciMethodInvoice;
+
+  /// No description provided for @ciRecordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a payment'**
+  String get ciRecordTitle;
+
+  /// No description provided for @ciRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a bank transfer the family made. The server checks it and keeps it once, even if you send it twice.'**
+  String get ciRecordHint;
+
+  /// No description provided for @ciTowards.
+  ///
+  /// In en, this message translates to:
+  /// **'Towards'**
+  String get ciTowards;
+
+  /// No description provided for @ciTowardsNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in particular'**
+  String get ciTowardsNothing;
+
+  /// No description provided for @ciTowardsRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Request: {label} ({remaining} left)'**
+  String ciTowardsRequest(String label, String remaining);
+
+  /// No description provided for @ciTowardsInstalment.
+  ///
+  /// In en, this message translates to:
+  /// **'Instalment: {label} ({remaining} left)'**
+  String ciTowardsInstalment(String label, String remaining);
+
+  /// No description provided for @ciAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get ciAmount;
+
+  /// No description provided for @ciAmountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount with at most the currency\'s decimals.'**
+  String get ciAmountInvalid;
+
+  /// No description provided for @ciCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get ciCurrency;
+
+  /// No description provided for @ciPaidOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid on'**
+  String get ciPaidOn;
+
+  /// No description provided for @ciChild.
+  ///
+  /// In en, this message translates to:
+  /// **'Child'**
+  String get ciChild;
+
+  /// No description provided for @ciNoChild.
+  ///
+  /// In en, this message translates to:
+  /// **'No particular child'**
+  String get ciNoChild;
+
+  /// No description provided for @ciReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference (optional)'**
+  String get ciReference;
+
+  /// No description provided for @ciSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get ciSaving;
+
+  /// No description provided for @ciRecordSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get ciRecordSave;
+
+  /// No description provided for @ciRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a payment'**
+  String get ciRequestTitle;
+
+  /// No description provided for @ciRequestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Creates a payment link for the family. The link shows once it is made, and can be copied.'**
+  String get ciRequestHint;
+
+  /// No description provided for @ciPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Purpose'**
+  String get ciPurpose;
+
+  /// No description provided for @ciPurposeSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription'**
+  String get ciPurposeSubscription;
+
+  /// No description provided for @ciPurposeRenewal.
+  ///
+  /// In en, this message translates to:
+  /// **'Renewal'**
+  String get ciPurposeRenewal;
+
+  /// No description provided for @ciPurposeInstalment.
+  ///
+  /// In en, this message translates to:
+  /// **'Instalment'**
+  String get ciPurposeInstalment;
+
+  /// No description provided for @ciPurposeBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get ciPurposeBalance;
+
+  /// No description provided for @ciPurposeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get ciPurposeOther;
+
+  /// No description provided for @ciLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get ciLabel;
+
+  /// No description provided for @ciLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What the family sees next to the amount.'**
+  String get ciLabelHint;
+
+  /// No description provided for @ciRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required.'**
+  String get ciRequired;
+
+  /// No description provided for @ciLessonsIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons included (optional)'**
+  String get ciLessonsIncluded;
+
+  /// No description provided for @ciPeriodStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Period from'**
+  String get ciPeriodStart;
+
+  /// No description provided for @ciPeriodEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Period to'**
+  String get ciPeriodEnd;
+
+  /// No description provided for @ciPeriodOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'The end must not be before the start.'**
+  String get ciPeriodOrder;
+
+  /// No description provided for @ciValidDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Link valid for (days)'**
+  String get ciValidDays;
+
+  /// No description provided for @ciDaysInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 1 to 90 days.'**
+  String get ciDaysInvalid;
+
+  /// No description provided for @ciRequestCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the link'**
+  String get ciRequestCreate;
+
+  /// No description provided for @ciRequestCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment request was created.'**
+  String get ciRequestCreated;
+
+  /// No description provided for @ciCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the link'**
+  String get ciCopyLink;
+
+  /// No description provided for @ciLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get ciLinkCopied;
+
+  /// No description provided for @ciDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get ciDone;
+
+  /// No description provided for @ciMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get ciMembers;
+
+  /// No description provided for @ciRoleParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get ciRoleParent;
+
+  /// No description provided for @ciRoleTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get ciRoleTeacher;
+
+  /// No description provided for @ciRoleStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff'**
+  String get ciRoleStaff;
+
+  /// No description provided for @ciNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'This chat for me'**
+  String get ciNotifications;
+
+  /// No description provided for @ciListNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the chat list once to change mute, pin and archive.'**
+  String get ciListNotLoaded;
+
+  /// No description provided for @ciPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get ciPin;
+
+  /// No description provided for @ciUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get ciUnpin;
+
+  /// No description provided for @ciArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get ciArchive;
+
+  /// No description provided for @ciUnarchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Unarchive'**
+  String get ciUnarchive;
+
+  /// No description provided for @ciGroupDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Group details'**
+  String get ciGroupDetails;
+
+  /// No description provided for @ciGroupDetailsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo, adding a member, each child\'s card'**
+  String get ciGroupDetailsHint;
+
+  /// No description provided for @ciLessonsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Package and lessons'**
+  String get ciLessonsTitle;
+
+  /// No description provided for @ciNoPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'No package'**
+  String get ciNoPackage;
+
+  /// No description provided for @ciPackageLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{left} of {total, plural, =1{1 lesson} other{{total} lessons}} left'**
+  String ciPackageLeft(String left, int total);
+
+  /// No description provided for @ciPackageFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'The package is finished ({total, plural, =1{1 lesson} other{{total} lessons}})'**
+  String ciPackageFinished(int total);
+
+  /// No description provided for @ciPackageEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends {date}'**
+  String ciPackageEnds(String date);
+
+  /// No description provided for @ciApologies.
+  ///
+  /// In en, this message translates to:
+  /// **'Apologies this month: {used} of {allowance}'**
+  String ciApologies(String used, String allowance);
+
+  /// No description provided for @ciPausedUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused until {date}'**
+  String ciPausedUntil(String date);
+
+  /// No description provided for @ciPausedNoReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused since {date}'**
+  String ciPausedNoReturn(String date);
+
+  /// No description provided for @ciPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause the package'**
+  String get ciPause;
+
+  /// No description provided for @ciPauseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause the package'**
+  String get ciPauseTitle;
+
+  /// No description provided for @ciPauseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The lessons in this range are paused and the package\'s last day moves by the same days.'**
+  String get ciPauseHint;
+
+  /// No description provided for @ciPauseReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get ciPauseReason;
+
+  /// No description provided for @ciPauseFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get ciPauseFrom;
+
+  /// No description provided for @ciPauseUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Back on'**
+  String get ciPauseUntil;
+
+  /// No description provided for @ciPauseSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get ciPauseSave;
+
+  /// No description provided for @ciPauseDatesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a return date after the start date.'**
+  String get ciPauseDatesInvalid;
+
+  /// No description provided for @ciPauseMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the return date'**
+  String get ciPauseMove;
+
+  /// No description provided for @ciPauseEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End the pause now'**
+  String get ciPauseEnd;
+
+  /// No description provided for @ciPauseExams.
+  ///
+  /// In en, this message translates to:
+  /// **'Exams'**
+  String get ciPauseExams;
+
+  /// No description provided for @ciPauseTeacherEmergency.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher emergency'**
+  String get ciPauseTeacherEmergency;
+
+  /// No description provided for @ciPauseTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel'**
+  String get ciPauseTravel;
+
+  /// No description provided for @ciPauseHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get ciPauseHealth;
+
+  /// No description provided for @ciPauseHoliday.
+  ///
+  /// In en, this message translates to:
+  /// **'Holiday'**
+  String get ciPauseHoliday;
+
+  /// No description provided for @ciPauseOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get ciPauseOther;
+
+  /// No description provided for @ciNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get ciNote;
+
+  /// No description provided for @ciLessonActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson actions'**
+  String get ciLessonActions;
+
+  /// No description provided for @ciLengthChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the lesson length'**
+  String get ciLengthChange;
+
+  /// No description provided for @ciLengthUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the length change'**
+  String get ciLengthUndo;
+
+  /// No description provided for @ciLengthNow.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{The lesson is 1 minute now.} other{The lesson is {minutes} minutes now.}}'**
+  String ciLengthNow(int minutes);
+
+  /// No description provided for @ciLengthMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge with the next lesson'**
+  String get ciLengthMerge;
+
+  /// No description provided for @ciLengthExtend.
+  ///
+  /// In en, this message translates to:
+  /// **'Extend the time'**
+  String get ciLengthExtend;
+
+  /// No description provided for @ciLengthMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'New length (minutes)'**
+  String get ciLengthMinutes;
+
+  /// No description provided for @ciMinutesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number of minutes from {min} to {max}, different from now.'**
+  String ciMinutesInvalid(String min, String max);
+
+  /// No description provided for @ciScopeThis.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson only'**
+  String get ciScopeThis;
+
+  /// No description provided for @ciScopeRest.
+  ///
+  /// In en, this message translates to:
+  /// **'All the remaining lessons in the package'**
+  String get ciScopeRest;
+
+  /// No description provided for @ciLengthConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the length'**
+  String get ciLengthConfirm;
+
+  /// No description provided for @ciCountAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Count this lesson'**
+  String get ciCountAction;
+
+  /// No description provided for @ciNotCountAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not count this lesson'**
+  String get ciNotCountAction;
+
+  /// No description provided for @ciRewriteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change how this lesson counts'**
+  String get ciRewriteAction;
+
+  /// No description provided for @ciReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get ciReason;
+
+  /// No description provided for @ciReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a reason (and write a note where it is needed).'**
+  String get ciReasonRequired;
+
+  /// No description provided for @ciSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get ciSave;
+
+  /// No description provided for @ciStateUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get ciStateUpcoming;
+
+  /// No description provided for @ciStateWaitingReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the report'**
+  String get ciStateWaitingReport;
+
+  /// No description provided for @ciStateCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted'**
+  String get ciStateCounted;
+
+  /// No description provided for @ciStateNotCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted'**
+  String get ciStateNotCounted;
+
+  /// No description provided for @ciStateReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned to the package'**
+  String get ciStateReturned;
+
+  /// No description provided for @ciStateMakeupOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up owed'**
+  String get ciStateMakeupOwed;
+
+  /// No description provided for @ciStateMadeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Made up'**
+  String get ciStateMadeUp;
+
+  /// No description provided for @ciStatePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get ciStatePaused;
+
+  /// No description provided for @ciStateMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved'**
+  String get ciStateMoved;
+
+  /// No description provided for @ciStateCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get ciStateCancelled;
+
+  /// No description provided for @ciStateVoided.
+  ///
+  /// In en, this message translates to:
+  /// **'Voided'**
+  String get ciStateVoided;
+
+  /// No description provided for @ciTimesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson times'**
+  String get ciTimesSection;
+
+  /// No description provided for @ciTimesChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change lesson times'**
+  String get ciTimesChange;
+
+  /// No description provided for @ciTimesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change lesson times: {name}'**
+  String ciTimesTitle(String name);
+
+  /// No description provided for @ciTimesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick what changes. Only lessons still to come move; finished lessons and reports stay as they are. Everything ticked is saved together, or nothing is.'**
+  String get ciTimesHint;
+
+  /// No description provided for @ciTimesNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick at least one subject to change.'**
+  String get ciTimesNothing;
+
+  /// No description provided for @ciTimesClash.
+  ///
+  /// In en, this message translates to:
+  /// **'{a} at {timeA} clashes with {b} at {timeB}: a student cannot have two lessons at once.'**
+  String ciTimesClash(String a, String timeA, String b, String timeB);
+
+  /// No description provided for @ciTimesFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get ciTimesFrom;
+
+  /// No description provided for @ciTimesFromNow.
+  ///
+  /// In en, this message translates to:
+  /// **'From now'**
+  String get ciTimesFromNow;
+
+  /// No description provided for @ciMainSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Main subject'**
+  String get ciMainSubject;
+
+  /// No description provided for @ciWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get ciWeekday;
+
+  /// No description provided for @ciTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get ciTime;
+
+  /// No description provided for @ciAddTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a time'**
+  String get ciAddTime;
+
+  /// No description provided for @ciRemoveTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this time'**
+  String get ciRemoveTime;
+
+  /// No description provided for @ciDurationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson length (minutes)'**
+  String get ciDurationMinutes;
+
+  /// No description provided for @ciDurationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 15 to 240 minutes.'**
+  String get ciDurationInvalid;
+
+  /// No description provided for @ciTimesIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Every time needs a day and an hour.'**
+  String get ciTimesIncomplete;
+
+  /// No description provided for @ciTimesDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The times were changed everywhere: the schedule, the family, the teacher and the next reports.'**
+  String get ciTimesDone;
+
+  /// No description provided for @ciTeacherSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get ciTeacherSection;
+
+  /// No description provided for @ciChangeTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the teacher'**
+  String get ciChangeTeacher;
+
+  /// No description provided for @ciTeacherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the teacher: {name}'**
+  String ciTeacherTitle(String name);
+
+  /// No description provided for @ciTeacherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Every child taught by the outgoing teacher moves together, in one step. The group, its members, messages and files stay.'**
+  String get ciTeacherHint;
+
+  /// No description provided for @ciNewTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'New teacher'**
+  String get ciNewTeacher;
+
+  /// No description provided for @ciTeacherInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Not active'**
+  String get ciTeacherInactive;
+
+  /// No description provided for @ciTeacherSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended until {date}'**
+  String ciTeacherSuspended(String date);
+
+  /// No description provided for @ciTeacherOnLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'On leave until {date}'**
+  String ciTeacherOnLeave(String date);
+
+  /// No description provided for @ciTeacherLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'These children are locked for payment, so nothing can be moved now.'**
+  String get ciTeacherLocked;
+
+  /// No description provided for @ciWhichReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Which teacher is replaced'**
+  String get ciWhichReplaced;
+
+  /// No description provided for @ciWhichReplacedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The group has more than one teacher: choose one.'**
+  String get ciWhichReplacedHint;
+
+  /// No description provided for @ciNoTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher'**
+  String get ciNoTeacher;
+
+  /// No description provided for @ciFutureLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 lesson to come} other{{n} lessons to come}}'**
+  String ciFutureLessons(int n);
+
+  /// No description provided for @ciSlotFree.
+  ///
+  /// In en, this message translates to:
+  /// **'free'**
+  String get ciSlotFree;
+
+  /// No description provided for @ciSlotBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'busy with the new teacher'**
+  String get ciSlotBusy;
+
+  /// No description provided for @ciChangeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get ciChangeTime;
+
+  /// No description provided for @ciPickReplacement.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a replacement time'**
+  String get ciPickReplacement;
+
+  /// No description provided for @ciResolveBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace every busy time with one of the new teacher\'s free times.'**
+  String get ciResolveBusy;
+
+  /// No description provided for @ciChooseNewTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the new teacher.'**
+  String get ciChooseNewTeacher;
+
+  /// No description provided for @ciHandoverNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Handover note (optional)'**
+  String get ciHandoverNote;
+
+  /// No description provided for @ciConfirmChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the change'**
+  String get ciConfirmChange;
+
+  /// No description provided for @ciTeacherDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher was changed for the group.'**
+  String get ciTeacherDone;
+
+  /// No description provided for @ciReasonFamilyRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'The family asked'**
+  String get ciReasonFamilyRequest;
+
+  /// No description provided for @ciReasonTeacherRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher asked'**
+  String get ciReasonTeacherRequest;
+
+  /// No description provided for @ciReasonScheduleFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Better times'**
+  String get ciReasonScheduleFit;
+
+  /// No description provided for @ciReasonLevelFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Better level fit'**
+  String get ciReasonLevelFit;
+
+  /// No description provided for @ciReasonQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get ciReasonQuality;
+
+  /// No description provided for @ciReasonTeacherLeaving.
+  ///
+  /// In en, this message translates to:
+  /// **'The teacher is leaving'**
+  String get ciReasonTeacherLeaving;
+
+  /// No description provided for @ciReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get ciReasonOther;
+
+  /// No description provided for @ciSupervisorSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor'**
+  String get ciSupervisorSection;
+
+  /// No description provided for @ciChangeSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the supervisor'**
+  String get ciChangeSupervisor;
+
+  /// No description provided for @ciSupervisorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the supervisor: {name}'**
+  String ciSupervisorTitle(String name);
+
+  /// No description provided for @ciSupervisorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The same chat stays, with every member, message and file. Every child of the group moves to the new supervisor.'**
+  String get ciSupervisorHint;
+
+  /// No description provided for @ciCurrentSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Current supervisor: {name}'**
+  String ciCurrentSupervisor(String name);
+
+  /// No description provided for @ciAssignTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over to'**
+  String get ciAssignTo;
+
+  /// No description provided for @ciLearnerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 student} other{{n} students}}'**
+  String ciLearnerCount(int n);
+
+  /// No description provided for @ciSupervisorMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} moved to {supervisor}.'**
+  String ciSupervisorMoved(String names, String supervisor);
+
+  /// No description provided for @ciSupervisorUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changed: the group already has this supervisor.'**
+  String get ciSupervisorUnchanged;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
