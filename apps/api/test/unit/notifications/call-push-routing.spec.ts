@@ -12,6 +12,7 @@
  *
  * No database, no provider, no device: this is the rule itself.
  */
+import { recipientGetsCardBrand } from '@communication/notifications/lock-screen-names';
 import {
   buildPushData,
   callIdFromDedupeKey,
@@ -365,5 +366,23 @@ describe('PD-104: the card brand for management recipients', () => {
     expect(buildPushData({ ...base, cardBrand: true }).cardBrand).toBe('جَوِّد');
     expect(buildPushData(base)).not.toHaveProperty('cardBrand');
     expect(buildPushData({ ...base, eventType: 'message.new', cardBrand: true })).not.toHaveProperty('cardBrand');
+  });
+
+  it.each([
+    ['super_admin', true],
+    ['manager', true],
+    ['admin', true],
+    ['coverage', true],
+    ['finance', false],
+    ['technical', false],
+    ['academic', false],
+  ])('staff role %s gets the brand: %s', async (role, expected) => {
+    const prisma = { staff: { findUnique: jest.fn().mockResolvedValue({ role, isActive: true }) } } as never;
+    expect(await recipientGetsCardBrand(prisma, 'x')).toBe(expected);
+  });
+
+  it('a parent or teacher (no staff row) does not', async () => {
+    const prisma = { staff: { findUnique: jest.fn().mockResolvedValue(null) } } as never;
+    expect(await recipientGetsCardBrand(prisma, 'x')).toBe(false);
   });
 });

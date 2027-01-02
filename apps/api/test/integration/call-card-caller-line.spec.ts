@@ -210,13 +210,13 @@ describe('PD-104: a parent calling a super admin, manager or supervisor', () => 
     }
   });
 
-  it('the card brand جَوِّد goes to a manager and the super admin only; a supervisor, a parent and a teacher never get it', async () => {
+  it('the card brand جَوِّد goes to the super admin, managers and supervisors; a parent never gets it', async () => {
     const mgr = await parentCalls(s.managerId);
     expect(mgr[0].data.cardBrand).toBe('جَوِّد');
     const owner = await seedSuperAdmin(g.prisma);
     expect((await parentCalls(owner))[0].data.cardBrand).toBe('جَوِّد');
     const sup = await parentCalls(s.ownerId);
-    expect(sup[0].data).not.toHaveProperty('cardBrand');
+    expect(sup[0].data.cardBrand).toBe('جَوِّد');
   });
 
   it('a call to a parent (the parent app) carries no cardBrand', async () => {

@@ -58,8 +58,8 @@ export function parentCallerLine(name: string | null | undefined): string | null
   return clean ? `ولي أمر ${clean}` : null;
 }
 
-/** PD-104: the accounts whose call card reads «جَوِّد» on its academy line: the owner and the department managers. */
-export const CARD_BRAND_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER]);
+/** PD-104: the accounts whose call card reads «جَوِّد» on its academy line: the owner, the department managers and the supervisors (main and backup). */
+export const CARD_BRAND_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER, StaffRole.ADMIN, StaffRole.COVERAGE]);
 
 export async function recipientGetsCardBrand(prisma: Pick<PrismaService, 'staff'>, recipientId: string): Promise<boolean> {
   const staff = await prisma.staff.findUnique({ where: { id: recipientId }, select: { role: true, isActive: true } });
