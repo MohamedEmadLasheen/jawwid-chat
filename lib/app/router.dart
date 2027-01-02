@@ -66,7 +66,10 @@ import '../features/chat_info/presentation/conversation_info_entry.dart';
 import '../features/staff_groups/presentation/new_staff_group_screen.dart';
 import '../features/staff_groups/presentation/staff_group_info_screen.dart';
 import '../features/stories/presentation/story_viewer_screen.dart';
-import '../features/student_profile/presentation/student_profile_screen.dart';
+import '../features/students_mgmt/application/students_mgmt_providers.dart';
+import '../features/students_mgmt/application/students_route_rule.dart';
+import '../features/students_mgmt/presentation/student_page_entry.dart';
+import '../features/students_mgmt/presentation/students_list_screen.dart';
 import '../features/supervision/presentation/my_leave_screen.dart';
 import '../features/teacher_profile/presentation/teacher_profile_screen.dart';
 import '../features/whiteboards/presentation/board_editor_screen.dart';
@@ -668,9 +671,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '${Routes.studentsPrefix}/:learnerId',
-        pageBuilder: (context, state) => _page(state, StudentProfileScreen(
+        // A teacher gets the teacher's Student Profile, unchanged; a management account the native student page.
+        pageBuilder: (context, state) => _page(state, StudentPageEntry(
           learnerId: state.pathParameters['learnerId']!,
+          name: state.extra is String ? state.extra! as String : null,
         )),
+      ),
+      // The students list: management accounts only, and only while the native student page is on.
+      GoRoute(
+        path: Routes.studentsPrefix,
+        pageBuilder: (context, state) => _page(state, const MgmtStudentsListScreen()),
       ),
       // Full-screen, above the tab bar: a story is the whole viewport for as long as it is
       // open, and a tab bar underneath it would be something to tap by accident.
@@ -783,9 +793,17 @@ String? _redirect(Ref ref, String location) {
 
   // A Student Profile is a teacher's (PD-17). A parent never reaches one: their own
   // children are in their own screens, and nothing of another family is theirs to open.
-  if (location.startsWith('${Routes.studentsPrefix}/') && ref.read(currentRoleProvider) != UserRole.teacher) {
-    return Routes.chats;
-  }
+  // A management account (the server's facts: staffRole and lessons access) gets the native student page and list
+  // while it is on ([studentPageEnabledProvider]); a teacher keeps hers and never the list.
+  final studentsMoved = studentsRedirect(
+    location: location,
+    role: ref.read(currentRoleProvider),
+    kind: ref.read(authControllerProvider).user?.managementKind,
+    enabled: ref.read(studentPageEnabledProvider),
+    studentsPrefix: Routes.studentsPrefix,
+    chats: Routes.chats,
+  );
+  if (studentsMoved != null) return studentsMoved;
 
   // Payments are a parent's (PD-17), and so is Subscriptions (PD-30), where they now
   // live. A teacher never sees a family's money.

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../app/router.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../design/tokens.dart';
 import '../../../design/widgets/searchable_picker.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/clock_time.dart';
 import '../../chat_info/presentation/info_common.dart';
+import '../../students_mgmt/application/students_mgmt_providers.dart';
 import '../data/family_ownership_repository.dart';
 import '../data/parent_file_repository.dart';
 import 'parent_file_ownership.dart';
@@ -17,8 +20,8 @@ import 'parent_file_panels.dart';
 /// subscription; nothing is drawn where the server does not answer), and "Add child" where the server says this
 /// viewer enters families AND may add to THIS one (`options.ready` and the family's `can.addChild`).
 ///
-/// A child row opens nothing: the app's student page is the teacher's own (its route sends every other account
-/// away), so there is no management-allowed student page to open.
+/// A child row opens the management student page (`/students/:id`, the Admin Web's Student Profile) while that page is
+/// on ([studentPageEnabledProvider]); the server decides again what the page shows this viewer.
 class ParentFileChildren extends ConsumerWidget {
   const ParentFileChildren({super.key, required this.file});
 
@@ -53,6 +56,7 @@ class ParentFileChildren extends ConsumerWidget {
             final s = ref.watch(childStandingProvider(c.id)).value;
             return ListTile(
               key: ValueKey('pf-child-${c.id}'),
+              onTap: ref.watch(studentPageEnabledProvider) ? () => context.push(Routes.studentProfile(c.id), extra: c.name) : null,
               leading: const Icon(Icons.child_care_outlined),
               title: Text(c.name),
               subtitle: s == null

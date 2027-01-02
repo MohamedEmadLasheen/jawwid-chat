@@ -98,6 +98,7 @@ import '../features/presence/data/presence_repository.dart';
 import '../features/payroll/data/payroll_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
 import '../features/rewards/data/rewards_repository.dart';
+import '../features/students_mgmt/data/students_mgmt_repository.dart';
 import '../features/sales_payments/data/sales_payments_repository.dart';
 import '../features/sessions/data/account_sessions_repository.dart';
 import '../features/settings/application/locale_preference.dart';
@@ -414,6 +415,7 @@ List<Override> _httpOverrides() {
     familyMoneyRepositoryProvider.overrideWithValue(HttpFamilyMoneyRepository(client: client)),
     parentFileRepositoryProvider.overrideWithValue(HttpParentFileRepository(client: client)),
     familyLedgerRepositoryProvider.overrideWithValue(HttpFamilyLedgerRepository(client: client)),
+    studentsMgmtRepositoryProvider.overrideWithValue(HttpStudentsMgmtRepository(client: client)),
     familyOwnershipRepositoryProvider.overrideWithValue(HttpFamilyOwnershipRepository(client: client)),
     familyOccasionRepositoryProvider.overrideWithValue(HttpFamilyOccasionRepository(client: client)),
     // المرتبات (payroll engine) for management accounts whose tab set carries it (behind kRoleTabs).

@@ -19691,6 +19691,804 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'No teachers to choose from.'**
   String get mgaNoTeachersToPick;
+
+  /// No description provided for @smTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get smTitle;
+
+  /// No description provided for @smStudentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Students'**
+  String get smStudentsTitle;
+
+  /// No description provided for @smTabOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get smTabOverview;
+
+  /// No description provided for @smTabSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription'**
+  String get smTabSubscription;
+
+  /// No description provided for @smTabSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly times'**
+  String get smTabSchedule;
+
+  /// No description provided for @smTabFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get smTabFamily;
+
+  /// No description provided for @smLineIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Student in the {family} family'**
+  String smLineIn(String family);
+
+  /// No description provided for @smTaughtBy.
+  ///
+  /// In en, this message translates to:
+  /// **'taught by {name}'**
+  String smTaughtBy(String name);
+
+  /// No description provided for @smNoTeacherYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher yet'**
+  String get smNoTeacherYet;
+
+  /// No description provided for @smNoSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'No regular times yet'**
+  String get smNoSchedule;
+
+  /// No description provided for @smNextLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Next lesson'**
+  String get smNextLesson;
+
+  /// No description provided for @smLessonsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons left'**
+  String get smLessonsLeft;
+
+  /// No description provided for @smLessonsBought.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons bought'**
+  String get smLessonsBought;
+
+  /// No description provided for @smLessonsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons used'**
+  String get smLessonsUsed;
+
+  /// No description provided for @smCalloutLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription locked'**
+  String get smCalloutLocked;
+
+  /// No description provided for @smCalloutGrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons on grace'**
+  String get smCalloutGrace;
+
+  /// No description provided for @smSeeSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'See the subscription'**
+  String get smSeeSubscription;
+
+  /// No description provided for @smSeeSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'See the weekly times'**
+  String get smSeeSchedule;
+
+  /// No description provided for @smAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get smAttention;
+
+  /// No description provided for @smCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing waits on this student.'**
+  String get smCalm;
+
+  /// No description provided for @smInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'About the student'**
+  String get smInfo;
+
+  /// No description provided for @smBirthDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of birth'**
+  String get smBirthDate;
+
+  /// No description provided for @smJoinedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined Jawwid'**
+  String get smJoinedOn;
+
+  /// No description provided for @smJoinedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody has entered the joining day.'**
+  String get smJoinedNote;
+
+  /// No description provided for @smParents.
+  ///
+  /// In en, this message translates to:
+  /// **'Parents'**
+  String get smParents;
+
+  /// No description provided for @smParentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each opens the family file, which decides by its own rule.'**
+  String get smParentsHint;
+
+  /// No description provided for @smReasonBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'The lessons bought are used up'**
+  String get smReasonBalance;
+
+  /// No description provided for @smReasonOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'An instalment is overdue'**
+  String get smReasonOverdue;
+
+  /// No description provided for @smOverdueRow.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, due {day}'**
+  String smOverdueRow(String label, String day);
+
+  /// No description provided for @smGraceLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 grace lesson left} other{{count} grace lessons left}}'**
+  String smGraceLeft(int count);
+
+  /// No description provided for @smLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscriptions'**
+  String get smLedger;
+
+  /// No description provided for @smExceptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Exceptions'**
+  String get smExceptions;
+
+  /// No description provided for @smVoided.
+  ///
+  /// In en, this message translates to:
+  /// **'Voided'**
+  String get smVoided;
+
+  /// No description provided for @smActiveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'In force'**
+  String get smActiveNow;
+
+  /// No description provided for @smSubLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 lesson} other{{count} lessons}}'**
+  String smSubLessons(int count);
+
+  /// No description provided for @smStartsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'from {day}'**
+  String smStartsOn(String day);
+
+  /// No description provided for @smUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'until {day}'**
+  String smUntil(String day);
+
+  /// No description provided for @smNotEnforced.
+  ///
+  /// In en, this message translates to:
+  /// **'The lock is not enforced yet; the state is shown for information.'**
+  String get smNotEnforced;
+
+  /// No description provided for @smOnHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons are on hold.'**
+  String get smOnHold;
+
+  /// No description provided for @smNoSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sends no subscription for this student to you.'**
+  String get smNoSubscription;
+
+  /// No description provided for @smTimesWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Times asked for at registration, not yet regular'**
+  String get smTimesWaiting;
+
+  /// No description provided for @smFamilyClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Family: {time}'**
+  String smFamilyClock(String time);
+
+  /// No description provided for @smNextOn.
+  ///
+  /// In en, this message translates to:
+  /// **'next: {when}'**
+  String smNextOn(String when);
+
+  /// No description provided for @smSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by student or family name'**
+  String get smSearch;
+
+  /// No description provided for @smAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get smAll;
+
+  /// No description provided for @smActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get smActive;
+
+  /// No description provided for @smPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get smPaused;
+
+  /// No description provided for @smStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped for good'**
+  String get smStopped;
+
+  /// No description provided for @smStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get smStatus;
+
+  /// No description provided for @smTeacherFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get smTeacherFilter;
+
+  /// No description provided for @smAllTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'All teachers'**
+  String get smAllTeachers;
+
+  /// No description provided for @smNoTeacherFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher yet'**
+  String get smNoTeacherFilter;
+
+  /// No description provided for @smSupervisorFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor'**
+  String get smSupervisorFilter;
+
+  /// No description provided for @smAllSupervisors.
+  ///
+  /// In en, this message translates to:
+  /// **'All supervisors'**
+  String get smAllSupervisors;
+
+  /// No description provided for @smNoSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor'**
+  String get smNoSupervisor;
+
+  /// No description provided for @smNoTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher'**
+  String get smNoTeacher;
+
+  /// No description provided for @smBackOn.
+  ///
+  /// In en, this message translates to:
+  /// **'back {day}'**
+  String smBackOn(String day);
+
+  /// No description provided for @smNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No students match.'**
+  String get smNone;
+
+  /// No description provided for @smNoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the search or a filter to widen the list.'**
+  String get smNoneHint;
+
+  /// No description provided for @smTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 student} other{{count} students}}'**
+  String smTotal(int count);
+
+  /// No description provided for @smWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 weekly time} other{{count} weekly times}}'**
+  String smWeekly(int count);
+
+  /// No description provided for @smNoWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'No weekly times yet'**
+  String get smNoWeekly;
+
+  /// No description provided for @smLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get smLoadMore;
+
+  /// No description provided for @smFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get smFilters;
+
+  /// No description provided for @smChangeTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Change teacher'**
+  String get smChangeTeacher;
+
+  /// No description provided for @smPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause student'**
+  String get smPause;
+
+  /// No description provided for @smReturnNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Return now'**
+  String get smReturnNow;
+
+  /// No description provided for @smPausedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused until {date}'**
+  String smPausedNow(String date);
+
+  /// No description provided for @smReturnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Return now: {name}'**
+  String smReturnTitle(String name);
+
+  /// No description provided for @smReturnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The pause ends today and the lessons resume.'**
+  String get smReturnHint;
+
+  /// No description provided for @smEditDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit dates'**
+  String get smEditDates;
+
+  /// No description provided for @smClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get smClear;
+
+  /// No description provided for @smJoinedFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'The joining day cannot be in the future.'**
+  String get smJoinedFuture;
+
+  /// No description provided for @smBirthFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'The date of birth cannot be in the future.'**
+  String get smBirthFuture;
+
+  /// No description provided for @smSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get smSave;
+
+  /// No description provided for @smSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get smSaving;
+
+  /// No description provided for @smConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get smConfirm;
+
+  /// No description provided for @smRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required.'**
+  String get smRequired;
+
+  /// No description provided for @smReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get smReason;
+
+  /// No description provided for @smLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get smLessons;
+
+  /// No description provided for @smInvalidLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'A whole number from 1 to 1000.'**
+  String get smInvalidLessons;
+
+  /// No description provided for @smPlanMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan (months)'**
+  String get smPlanMonths;
+
+  /// No description provided for @smStartsOnField.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts on'**
+  String get smStartsOnField;
+
+  /// No description provided for @smAddSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Add subscription'**
+  String get smAddSubscription;
+
+  /// No description provided for @smAddSubscriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For lessons with no payment behind them. The server checks the date window.'**
+  String get smAddSubscriptionHint;
+
+  /// No description provided for @smVoid.
+  ///
+  /// In en, this message translates to:
+  /// **'Void'**
+  String get smVoid;
+
+  /// No description provided for @smVoidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Void this subscription'**
+  String get smVoidTitle;
+
+  /// No description provided for @smGrantException.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant exception'**
+  String get smGrantException;
+
+  /// No description provided for @smRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get smRevoke;
+
+  /// No description provided for @smRevokeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke this exception'**
+  String get smRevokeTitle;
+
+  /// No description provided for @smKindLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets the student go on past'**
+  String get smKindLabel;
+
+  /// No description provided for @smKindBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons used up'**
+  String get smKindBalance;
+
+  /// No description provided for @smKindOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'An overdue instalment'**
+  String get smKindOverdue;
+
+  /// No description provided for @smKindBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get smKindBoth;
+
+  /// No description provided for @smValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until'**
+  String get smValidUntil;
+
+  /// No description provided for @smExtraLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant exceptional lessons'**
+  String get smExtraLessons;
+
+  /// No description provided for @smExtraLessonsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'A whole number from 1 to 100.'**
+  String get smExtraLessonsInvalid;
+
+  /// No description provided for @smNoLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription recorded yet.'**
+  String get smNoLedger;
+
+  /// No description provided for @smNoExceptions.
+  ///
+  /// In en, this message translates to:
+  /// **'No exceptions.'**
+  String get smNoExceptions;
+
+  /// No description provided for @smRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get smRevoked;
+
+  /// No description provided for @smEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get smEnded;
+
+  /// No description provided for @smBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {name}'**
+  String smBy(String name);
+
+  /// No description provided for @smPlanOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
+  String smPlanOf(int count);
+
+  /// No description provided for @smSubjects.
+  ///
+  /// In en, this message translates to:
+  /// **'Subjects'**
+  String get smSubjects;
+
+  /// No description provided for @smPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get smPrimary;
+
+  /// No description provided for @smPkgOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Package open'**
+  String get smPkgOpen;
+
+  /// No description provided for @smPkgClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Package finished'**
+  String get smPkgClosed;
+
+  /// No description provided for @smPkgNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No package'**
+  String get smPkgNone;
+
+  /// No description provided for @smSubjectTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get smSubjectTeacher;
+
+  /// No description provided for @smSubjectPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get smSubjectPackage;
+
+  /// No description provided for @smPackageCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {included}, {left} left'**
+  String smPackageCounter(String used, String included, String left);
+
+  /// No description provided for @smExtrasLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 exceptional lesson left} other{{count} exceptional lessons left}}'**
+  String smExtrasLeft(int count);
+
+  /// No description provided for @smAddPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add package'**
+  String get smAddPackage;
+
+  /// No description provided for @smSubjectNoTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'This subject has no weekly times yet. Set them on the web, then add its package.'**
+  String get smSubjectNoTimes;
+
+  /// No description provided for @smSubjectChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change teacher or supervisor'**
+  String get smSubjectChange;
+
+  /// No description provided for @smNoCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'No course'**
+  String get smNoCourse;
+
+  /// No description provided for @smCarriedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Current package'**
+  String get smCarriedTitle;
+
+  /// No description provided for @smCarriedTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total lessons'**
+  String get smCarriedTotal;
+
+  /// No description provided for @smCarriedCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed lessons'**
+  String get smCarriedCompleted;
+
+  /// No description provided for @smCarriedRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get smCarriedRemaining;
+
+  /// No description provided for @smPackageActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get smPackageActive;
+
+  /// No description provided for @smPackageUsedUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Used up'**
+  String get smPackageUsedUp;
+
+  /// No description provided for @smEnteredBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Entered by {name}'**
+  String smEnteredBy(String name);
+
+  /// No description provided for @smEnterPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the package'**
+  String get smEnterPackage;
+
+  /// No description provided for @smCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get smCorrect;
+
+  /// No description provided for @smCorrectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the package'**
+  String get smCorrectTitle;
+
+  /// No description provided for @smCorrectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The entered package is removed with a reason; then enter it again.'**
+  String get smCorrectHint;
+
+  /// No description provided for @smRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get smRemove;
+
+  /// No description provided for @smNoPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'No package entered'**
+  String get smNoPackage;
+
+  /// No description provided for @smOverConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm completed lessons above the total'**
+  String get smOverConfirm;
+
+  /// No description provided for @smWalkPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{at} of {of}'**
+  String smWalkPosition(String at, String of);
+
+  /// No description provided for @smWalkPrev.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous student'**
+  String get smWalkPrev;
+
+  /// No description provided for @smWalkNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next student'**
+  String get smWalkNext;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
