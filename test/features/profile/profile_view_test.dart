@@ -175,8 +175,16 @@ void main() {
       expect(Directory('lib/features/student_profile').existsSync(), isTrue);
       expect(Directory('lib/features/sales_payments').existsSync(), isTrue);
 
+      // Owner decision 2027-01-02: the management family file (and only it) models a parent's contact. See
+      // student_profile_privacy_guard_test.dart, whose contact-field scan of the Student Profile and detail-path scan still hold for
+      // everything else.
+      const familyFile = {
+        'lib/features/sales_payments/data/parent_file_repository.dart',
+        'lib/features/sales_payments/presentation/parent_file_screen.dart',
+      };
       for (final file in files) {
         if (!file.path.endsWith('.dart')) continue;
+        if (familyFile.contains(file.path)) continue;
         final lines = file.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
           final line = lines[i];

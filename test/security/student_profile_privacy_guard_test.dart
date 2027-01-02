@@ -29,6 +29,13 @@ void main() {
   final detailPath = RegExp(r"/parent-profiles/(\$|'|[A-Za-z0-9_{])");
   bool namesParentDetailPath(String line) => detailPath.hasMatch(line);
 
+  /// Owner decision, 2027-01-02 («ملف الأسرة المفروض يفتح كامل عند المشرفة»): the family file opens in full for
+  /// management accounts, as on the web. EXACTLY ONE file may name the detail record. The screen that shows it
+  /// is gated to management kinds (test/features/sales_payments/parent_file_test.dart), and every other path
+  /// -- student profile, teacher and parent accounts, chats, calls, notifications -- stays under the ban.
+  const parentFileRepository = 'lib/features/sales_payments/data/parent_file_repository.dart';
+  bool mayNameParentDetail(String path) => path == parentFileRepository;
+
   /// Every Dart file of the Student Profile, its model included.
   List<File> studentProfileSources() => [
         ...Directory('lib/features/student_profile')
@@ -126,12 +133,62 @@ void main() {
   test("no file under lib/ names a parent's DETAIL record", () {
     // `GET /parent-profiles/:id` answers a phone number and an e-mail address. The app
     // must never hold either (G-07), so the route is never named -- not even by Sales.
-    final hits = hitsIn(libSources(), namesParentDetailPath);
+    final hits = hitsIn(libSources().where((f) => !mayNameParentDetail(f.path)), namesParentDetailPath);
     expect(
       hits,
       isEmpty,
-      reason: 'The parent detail record carries contact data the app must never hold.\n${hits.join('\n')}',
+      reason: 'The parent detail record carries contact data; only $parentFileRepository (the management family '
+          'file, owner decision 2027-01-02) may name it.\n${hits.join('\n')}',
     );
+  });
+
+  test('the family-file allowance is exactly one existing file, and nothing near it', () {
+    expect(File(parentFileRepository).existsSync(), isTrue);
+    expect(hitsIn([File(parentFileRepository)], namesParentDetailPath), isNotEmpty, reason: 'the allowance is not vacuous');
+    for (final path in [
+      'lib/features/student_profile/data/student_profile_repository.dart',
+      'lib/features/sales_payments/data/family_money_repository.dart',
+      'lib/features/sales_payments/data/parent_file_repository_2.dart',
+      'lib/features/sales_payments/presentation/parent_file_screen.dart',
+      'lib/core/data/http/http_sales_payments_repository.dart',
+      'lib/core/data/http/http_billing_repository.dart',
+      'lib/features/billing/data/billing_repository.dart',
+      'lib/features/teacher/data/teacher_repository.dart',
+      'lib/features/parent/data/parent_repository.dart',
+      'lib/features/conversations/data/conversation_repository.dart',
+      'lib/features/calls/data/call_repository.dart',
+      'lib/features/notifications/data/notification_repository.dart',
+      'lib/features/chat_info/data/chat_info_repository.dart',
+    ]) {
+      expect(mayNameParentDetail(path), isFalse, reason: path);
+    }
+  });
+
+  test('the family file never lets a phone number or an e-mail address reach a log, a push or a crash report', () {
+    final sources = [
+      File(parentFileRepository),
+      File('lib/features/sales_payments/presentation/parent_file_screen.dart'),
+    ];
+    final leaks = hitsIn(
+      sources,
+      (line) {
+        final code = line.trimLeft();
+        if (code.startsWith('//')) return false;
+        return RegExp(r'\b(print|debugPrint|log|logger|developer\.log|Sentry|Crashlytics|FirebaseCrashlytics|recordError|captureException|showNotification|NotificationService|Clipboard)\b')
+            .hasMatch(code);
+      },
+    );
+    expect(leaks, isEmpty, reason: leaks.join('\n'));
+  });
+
+  test('no push, notification, crash or logging code under lib/ names the family-file repository', () {
+    final consumers = hitsIn(
+      libSources().where((f) => f.path != parentFileRepository && !f.path.startsWith('lib/features/sales_payments/')),
+      (line) => line.contains('parent_file_repository') || line.contains('ParentFileRepository') || line.contains('ParentContact'),
+    );
+    // Only the composition root wires the HTTP implementation; nothing else may import it.
+    final outsiders = consumers.where((h) => !h.startsWith('lib/app/bootstrap.dart') && !h.startsWith('lib/app/router.dart') && !h.startsWith('lib/features/chat_info/presentation/family_tab.dart')).toList();
+    expect(outsiders, isEmpty, reason: outsiders.join('\n'));
   });
 
   test('every scan catches what it exists to catch (positive controls)', () {

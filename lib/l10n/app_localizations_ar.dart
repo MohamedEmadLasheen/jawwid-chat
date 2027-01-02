@@ -8039,4 +8039,73 @@ class L10nAr extends L10n {
 
   @override
   String get deleteForEveryoneRefused => 'لا يمكنك حذف هذه الرسالة للجميع.';
+
+  @override
+  String get pfTitle => 'ملف الأسرة';
+
+  @override
+  String get pfOpen => 'فتح ملف الأسرة';
+
+  @override
+  String get pfTabOverview => 'نظرة عامة';
+
+  @override
+  String get pfTabMoney => 'المال';
+
+  @override
+  String get pfTabChildren => 'الأبناء';
+
+  @override
+  String get pfContact => 'بيانات التواصل';
+
+  @override
+  String get pfPhone => 'الهاتف';
+
+  @override
+  String get pfEmail => 'البريد الإلكتروني';
+
+  @override
+  String get pfLocation => 'الموقع';
+
+  @override
+  String get pfOldRegion => 'ملاحظة قديمة عن المنطقة';
+
+  @override
+  String get pfNoteTitle => 'ملاحظة داخلية';
+
+  @override
+  String get pfNoteHint => 'للفريق فقط. لا يراها ولي الأمر.';
+
+  @override
+  String get pfNotSet => 'غير مسجّل';
+
+  @override
+  String get pfEdit => 'تعديل';
+
+  @override
+  String get pfEditContact => 'تعديل بيانات التواصل';
+
+  @override
+  String get pfEditNote => 'تعديل الملاحظة';
+
+  @override
+  String get pfName => 'الاسم';
+
+  @override
+  String get pfSave => 'حفظ';
+
+  @override
+  String get pfInactive => 'غير نشط';
+
+  @override
+  String get pfNoChildren => 'لا يوجد أبناء في هذه الأسرة.';
+
+  @override
+  String get pfOpenInstalments => 'الأقساط المفتوحة';
+
+  @override
+  String get pfMoneyNone => 'لا يوجد مستحق.';
+
+  @override
+  String get pfStaffOnly => 'للفريق فقط';
 }

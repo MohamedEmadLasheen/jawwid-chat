@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../app/router.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/lesson.dart';
@@ -156,7 +158,22 @@ class FamilyTab extends ConsumerWidget {
         if (parents.isNotEmpty)
           InfoSection(
             title: l10n.ciParent,
-            children: [for (final p in parents) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_outline), title: Text(p.displayName))],
+            children: [
+              for (final p in parents)
+                ListTile(
+                  key: ValueKey('ci-parent-${p.actorId}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(p.displayName),
+                  // The family file opens in full for management accounts (owner decision 2027-01-02); the
+                  // server decides again who may read it and words its own refusal.
+                  trailing: TextButton(
+                    key: ValueKey('ci-open-file-${p.actorId}'),
+                    onPressed: () => context.push(Routes.parentFile(p.actorId), extra: p.displayName),
+                    child: Text(l10n.pfOpen),
+                  ),
+                ),
+            ],
           ),
       ],
     );
