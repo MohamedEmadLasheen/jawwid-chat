@@ -8734,4 +8734,845 @@ class L10nEn extends L10n {
 
   @override
   String get pfValid => 'Enter a valid date.';
+
+  @override
+  String get prTitleNotAvailable => 'Payroll is not available to you.';
+
+  @override
+  String get prNotAvailableBody =>
+      'Payroll is not open for this account. Nothing is shown here.';
+
+  @override
+  String get prMonth => 'Month';
+
+  @override
+  String get prMonthPrev => 'Previous month';
+
+  @override
+  String get prMonthNext => 'Next month';
+
+  @override
+  String get prDepts => 'Departments';
+
+  @override
+  String get prDeptTeaching => 'Teachers';
+
+  @override
+  String get prDeptSales => 'Sales';
+
+  @override
+  String get prDeptOperations => 'Operations';
+
+  @override
+  String get prDeptSupervision => 'Teachers supervision';
+
+  @override
+  String get prDeptMarketing => 'Marketing';
+
+  @override
+  String get prViews => 'View';
+
+  @override
+  String get prViewSlips => 'Payslips';
+
+  @override
+  String get prViewSummary => 'Summary';
+
+  @override
+  String get prDraft => 'Draft';
+
+  @override
+  String get prSubmittedStatus => 'With the owner';
+
+  @override
+  String get prApprovedStatus => 'Approved';
+
+  @override
+  String get prPaidStatus => 'Paid';
+
+  @override
+  String prCounts(
+    String draft,
+    String submitted,
+    String approved,
+    String paid,
+  ) {
+    return 'Draft $draft · With the owner $submitted · Approved $approved · Paid $paid';
+  }
+
+  @override
+  String get prLocked => 'This month is locked: nothing changes.';
+
+  @override
+  String get prEmpty => 'Nobody is set up in this department yet.';
+
+  @override
+  String get prEmptyWeb => 'People are added to payroll on the web.';
+
+  @override
+  String get prNet => 'Net';
+
+  @override
+  String get prBlocked => 'Needs setup';
+
+  @override
+  String get prFormer => 'Deleted account';
+
+  @override
+  String prOpenSlip(String name) {
+    return 'Open the payslip: $name';
+  }
+
+  @override
+  String get prSentLists => 'Sent or not yet';
+
+  @override
+  String get prNotSent => 'Not sent';
+
+  @override
+  String get prSent => 'Sent';
+
+  @override
+  String get prSentEmpty => 'No payslip has been sent for this month yet.';
+
+  @override
+  String get prAllSentEmpty => 'Every payslip of this month has been sent.';
+
+  @override
+  String get prTeacherTypes => 'Teacher type';
+
+  @override
+  String get prTypeHourly => 'Hourly';
+
+  @override
+  String get prTypePart => 'Part-time';
+
+  @override
+  String get prTypeFull => 'Full-time';
+
+  @override
+  String get prTypeSetup => 'Needs setup';
+
+  @override
+  String get prEmptyFilter => 'Nobody here.';
+
+  @override
+  String get prLoadFailed => 'Could not load payroll.';
+
+  @override
+  String get prSubTitle => 'Hand-over to the owner';
+
+  @override
+  String get prSubOpen => 'Entering';
+
+  @override
+  String get prSubSubmitted => 'Submitted, waiting for the owner';
+
+  @override
+  String get prSubApproved => 'Approved by the owner';
+
+  @override
+  String get prSubmitToOwner => 'Submit to the owner';
+
+  @override
+  String get prSubmitHint =>
+      'Enter every KPI, bonus, deduction and advance first. After you submit, the lines are locked until the owner approves or you take it back.';
+
+  @override
+  String get prWithdraw => 'Take it back';
+
+  @override
+  String get prSubmittedNote =>
+      'Sent to the owner. The lines are locked; take it back to change them.';
+
+  @override
+  String prSubmittedOwnerNote(String name) {
+    return 'Submitted by $name. Approve the department, or return it.';
+  }
+
+  @override
+  String get prApproveDept => 'Approve the department';
+
+  @override
+  String prDeptApproved(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n payslips approved.',
+      one: '1 payslip approved.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String prDeptSkipped(String names) {
+    return 'Not approved (fix, then approve one by one): $names';
+  }
+
+  @override
+  String get prReturnDept => 'Return the department';
+
+  @override
+  String get prReturnSlip => 'Return this person';
+
+  @override
+  String get prReturnDeptTitle => 'Return the department to its manager';
+
+  @override
+  String get prReturnSlipTitle => 'Return this payslip to the manager';
+
+  @override
+  String get prReturnLabel => 'Note for the manager (they will read it)';
+
+  @override
+  String get prReturnConfirm => 'Return';
+
+  @override
+  String prReturnedBanner(String note) {
+    return 'The owner returned this: $note';
+  }
+
+  @override
+  String get prReturnedHint => 'Fix it and press “إرسال للمالك” again.';
+
+  @override
+  String get prSlipTitle => 'Payslip';
+
+  @override
+  String get prLines => 'Payslip lines';
+
+  @override
+  String get prEarnings => 'Total earnings';
+
+  @override
+  String get prDeductionsTotal => 'Total deductions';
+
+  @override
+  String get prNetPay => 'Net pay';
+
+  @override
+  String prUsdNet(String usd, String rate) {
+    return 'About $usd at the rate of $rate';
+  }
+
+  @override
+  String prRateLine(String rate, String date, String source) {
+    return '1 USD = $rate EGP · $date · $source';
+  }
+
+  @override
+  String prRateFrozen(String rate) {
+    return '1 USD = $rate EGP, saved with the submission';
+  }
+
+  @override
+  String get prSrcAuto => 'automatic';
+
+  @override
+  String get prSrcManual => 'set by the owner';
+
+  @override
+  String get prSrcFixed => 'fixed';
+
+  @override
+  String prApprovedOn(String date) {
+    return 'Approved $date';
+  }
+
+  @override
+  String prPaidOn(String date) {
+    return 'Paid $date';
+  }
+
+  @override
+  String get prFrozen => 'Approved: the numbers are frozen.';
+
+  @override
+  String get prHistory => 'Approval history';
+
+  @override
+  String prHistoryLine(String name, String reason) {
+    return '$name: $reason';
+  }
+
+  @override
+  String get prNoBase => 'No salary is set for this person yet.';
+
+  @override
+  String get prNoRate => 'No exchange rate is known for this month.';
+
+  @override
+  String get prTimeMissing =>
+      'Choose full-time or part-time in the pay settings (on the web).';
+
+  @override
+  String get prNegativeNet => 'The deductions are more than the earnings.';
+
+  @override
+  String prWarnNoReport(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n lessons have no written report: they are not paid.',
+      one: '1 lesson has no written report: it is not paid.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String prWarnRateNotSet(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n paid subscriptions earn a bonus but its rate is not set: they count as 0.',
+      one: '1 paid subscription earns a bonus but its rate is not set: it counts as 0.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String prWarnUnpriced(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n decided deductions have no amount in the pay settings: they are not counted.',
+      one: '1 decided deduction has no amount in the pay settings: it is not counted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prLineBase => 'Fixed salary';
+
+  @override
+  String get prLineBaseCalc =>
+      'The same every month, whatever the number of lessons';
+
+  @override
+  String prLineBaseOriginal(String original) {
+    return 'File salary $original, paid in EGP';
+  }
+
+  @override
+  String get prLineHours => 'Lessons with a written report';
+
+  @override
+  String prLineHoursCalc(
+    String rate,
+    String hours,
+    int lessons,
+    String trials,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons lessons',
+      one: '1 lesson',
+    );
+    return '$rate per hour × $hours hours ($_temp0$trials)';
+  }
+
+  @override
+  String prHoursTrials(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: ', $n subscribed trials',
+      one: ', 1 subscribed trial',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prLineGroupHours => 'Group hours';
+
+  @override
+  String prGroupHoursCalc(
+    String rate,
+    String hours,
+    int lessons,
+    String trials,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons group lessons',
+      one: '1 group lesson',
+    );
+    return '$rate per hour × $hours hours ($_temp0$trials), paid once per lesson';
+  }
+
+  @override
+  String prGroupHoursMixed(String hours, int lessons, String trials) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons group lessons',
+      one: '1 group lesson',
+    );
+    return 'Each group at its own rate × $hours hours ($_temp0$trials), paid once per lesson';
+  }
+
+  @override
+  String get prTierHours => 'Hours by number of students';
+
+  @override
+  String prTierReason(int students, String price) {
+    String _temp0 = intl.Intl.pluralLogic(
+      students,
+      locale: localeName,
+      other: '$students students',
+      one: '1 student',
+    );
+    return '$_temp0, $price an hour';
+  }
+
+  @override
+  String prTierReasonHours(String reason, String hours, int lessons) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons lessons',
+      one: '1 lesson',
+    );
+    return '$reason · $hours h · $_temp0';
+  }
+
+  @override
+  String get prLineKpi => 'KPI bonus';
+
+  @override
+  String get prKpiFull => 'Full-time';
+
+  @override
+  String get prKpiPart => 'Part-time';
+
+  @override
+  String prKpiHourly(String rate, String hours) {
+    return '$rate per hour × $hours hours';
+  }
+
+  @override
+  String get prNameRequest => 'Requested by name';
+
+  @override
+  String prNameRequestCalc(String rate, int lessons) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons lessons',
+      one: '1 lesson',
+    );
+    return '$rate × $_temp0';
+  }
+
+  @override
+  String get prSalesCommission => 'Sales commission (new paid subscribers)';
+
+  @override
+  String get prRenewal3m => 'Renewals, 3 months';
+
+  @override
+  String get prRenewal6m => 'Renewals, 6 months';
+
+  @override
+  String get prCrossSell => 'Cross-sale of another course';
+
+  @override
+  String prAwardCalcUsd(String times, String rate, String usd) {
+    return '$times × $rate (USD $usd)';
+  }
+
+  @override
+  String prAwardUnset(String times) {
+    return 'Counted $times, rate not set: 0';
+  }
+
+  @override
+  String get prBonus => 'Bonus';
+
+  @override
+  String get prDeduction => 'Deduction';
+
+  @override
+  String get prFromDiscipline => 'From lateness & apologies';
+
+  @override
+  String get prFromFile => 'From the teacher file';
+
+  @override
+  String get prLineAdvance => 'Advance installment';
+
+  @override
+  String prAdvanceSummary(String amount, String taken, String remaining) {
+    return 'Advance $amount, taken $taken, remaining $remaining';
+  }
+
+  @override
+  String prItemCalc(String times, String unit, String conv) {
+    return '$times × $unit$conv';
+  }
+
+  @override
+  String prConvTo(String egp) {
+    return ' = $egp';
+  }
+
+  @override
+  String prOriginalAmount(String original, String egp) {
+    return '$original = $egp';
+  }
+
+  @override
+  String get prKpiAdded => 'KPIs were added';
+
+  @override
+  String get prGrantAdded => 'A grant was added';
+
+  @override
+  String get prInputs => 'Inputs';
+
+  @override
+  String get prKpiHit => 'KPI achieved this month';
+
+  @override
+  String get prKpiHint =>
+      'No absence, lateness or apology, all reports written, no complaint.';
+
+  @override
+  String get prCountsTitle => 'This month’s items';
+
+  @override
+  String get prCountsHint =>
+      'Type how many times each item applies. The system works out the amount and converts it to EGP.';
+
+  @override
+  String get prCountsEmpty =>
+      'This department has no items yet. Items are set up on the web.';
+
+  @override
+  String prPerUnit(String amount) {
+    return '$amount per unit';
+  }
+
+  @override
+  String prCountOf(String name) {
+    return 'Count: $name';
+  }
+
+  @override
+  String prCountMore(String name) {
+    return 'One more: $name';
+  }
+
+  @override
+  String prCountLess(String name) {
+    return 'One less: $name';
+  }
+
+  @override
+  String get prAddLineStaff => 'A line for this person only';
+
+  @override
+  String prAddLineTitle(String name) {
+    return 'A line for $name only';
+  }
+
+  @override
+  String get prAddBonus => 'Add a bonus';
+
+  @override
+  String get prAddDeduction => 'Add a deduction';
+
+  @override
+  String get prLineName => 'Name of the line';
+
+  @override
+  String get prLineKind => 'Type';
+
+  @override
+  String get prKindKpi => 'KPI';
+
+  @override
+  String get prAmount => 'Amount';
+
+  @override
+  String get prCurrency => 'Currency';
+
+  @override
+  String get prReason => 'Reason';
+
+  @override
+  String get prAmountBad =>
+      'Type an amount above zero with at most two decimals.';
+
+  @override
+  String prRemoveLine(String name) {
+    return 'Remove: $name';
+  }
+
+  @override
+  String get prSave => 'Save';
+
+  @override
+  String get prApprove => 'Approve';
+
+  @override
+  String get prMarkPaid => 'Mark as paid';
+
+  @override
+  String get prUnapprove => 'Take the approval back';
+
+  @override
+  String get prUnapproveHint =>
+      'The payslip goes back to a draft and the reason is kept in its history.';
+
+  @override
+  String get prSendWebHint =>
+      'Sending the payslip to the person as an image is done on the web.';
+
+  @override
+  String get prStatsLabel => 'This month’s lessons';
+
+  @override
+  String get prStLessons => 'Lessons with reports';
+
+  @override
+  String get prStHours => 'Hours';
+
+  @override
+  String get prStTrialYes => 'Trials subscribed';
+
+  @override
+  String get prStTrialNo => 'Trials not subscribed';
+
+  @override
+  String get prStAbsences => 'Absences';
+
+  @override
+  String get prStLateness => 'Lateness';
+
+  @override
+  String get prStApologies => 'Apologies';
+
+  @override
+  String get prStDeductions => 'Discipline deductions';
+
+  @override
+  String prStUnpriced(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n decided deductions have no amount yet, so they are not in this pay.',
+      one: '1 decided deduction has no amount yet, so it is not in this pay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prActivityTitle => 'Who changed what';
+
+  @override
+  String prActCount(String name, String item, String from, String to) {
+    return '$name set “$item” from $from to $to';
+  }
+
+  @override
+  String prActLineAdded(String name, String line, String amount) {
+    return '$name added a line: $line ($amount)';
+  }
+
+  @override
+  String prActLineRemoved(String name, String line) {
+    return '$name removed a line: $line';
+  }
+
+  @override
+  String prActBase(String name, String from, String to) {
+    return '$name changed the base salary from $from to $to';
+  }
+
+  @override
+  String prActKpi(String name) {
+    return '$name changed the KPI tick';
+  }
+
+  @override
+  String prActSubmitted(String name) {
+    return '$name sent the department to the owner';
+  }
+
+  @override
+  String prActResubmitted(String name) {
+    return '$name sent it to the owner again';
+  }
+
+  @override
+  String prActWithdrawn(String name) {
+    return '$name took the department back';
+  }
+
+  @override
+  String prActReturnedDept(String name, String note) {
+    return '$name returned the department: $note';
+  }
+
+  @override
+  String prActReturned(String name, String note) {
+    return '$name returned this payslip: $note';
+  }
+
+  @override
+  String prActApproved(String name) {
+    return '$name approved it';
+  }
+
+  @override
+  String prActUnapproved(String name, String reason) {
+    return '$name took the approval back: $reason';
+  }
+
+  @override
+  String prActPaid(String name) {
+    return '$name marked it paid';
+  }
+
+  @override
+  String prActItem(String name) {
+    return '$name changed the department items';
+  }
+
+  @override
+  String prActOther(String name) {
+    return '$name changed something';
+  }
+
+  @override
+  String get prAdvTitle => 'Advances';
+
+  @override
+  String get prAdvHint =>
+      'An advance has an amount and a monthly installment. The installment is taken from each month’s payslip when it is approved.';
+
+  @override
+  String get prAdvEmpty => 'No advances.';
+
+  @override
+  String get prAdvAdd => 'Add an advance';
+
+  @override
+  String get prAdvAmount => 'Advance amount';
+
+  @override
+  String get prAdvInstallmentEgp => 'Monthly installment (EGP)';
+
+  @override
+  String get prAdvStartMonth => 'First month to take it (YYYY-MM)';
+
+  @override
+  String get prAdvNote => 'Note';
+
+  @override
+  String get prAdvTotal => 'Still owed in advances';
+
+  @override
+  String get prAdvPaidOff => 'Paid off';
+
+  @override
+  String prAdvInstallmentLine(String amount, String month) {
+    return 'Installment $amount a month from $month';
+  }
+
+  @override
+  String prAdvTakenIn(String month, String amount) {
+    return 'Taken in $month: $amount';
+  }
+
+  @override
+  String get prAdvChangeInstallment => 'Change installment';
+
+  @override
+  String get prAdvNeedsSalary =>
+      'Record the employee’s salary first: an advance is taken from the payslip.';
+
+  @override
+  String get prAdvDelete => 'Delete the advance';
+
+  @override
+  String get prAdvAmountHint =>
+      'Numbers with up to two decimals. The installment is not more than the advance.';
+
+  @override
+  String get prAdvMonthBad => 'Type the month as YYYY-MM.';
+
+  @override
+  String get prAcademyTitle => 'Academy payroll';
+
+  @override
+  String get prPeople => 'People';
+
+  @override
+  String get prTotalPayroll => 'Total payroll';
+
+  @override
+  String get prDeptTotal => 'Department payroll';
+
+  @override
+  String get prBaseTotal => 'Base salaries';
+
+  @override
+  String get prItemsTotal => 'Items and extra lines';
+
+  @override
+  String get prOtherTotal => 'Other (awards, advances…)';
+
+  @override
+  String get prItemsTitle => 'Items this month';
+
+  @override
+  String get prItemsEmpty => 'This department has no items yet.';
+
+  @override
+  String get prCountWord => 'Count';
+
+  @override
+  String get prAmountEgp => 'Amount (EGP)';
+
+  @override
+  String get prAdhoc => 'One-person line';
+
+  @override
+  String get prHoursTitle => 'Teaching hours';
+
+  @override
+  String get prHoursTaught => 'Hours taught';
+
+  @override
+  String get prHoursPaid => 'Hours paid (lessons with a report)';
+
+  @override
+  String get prAdvOutstanding => 'Advances still owed';
+
+  @override
+  String get prAdvDeducted => 'Advances taken this month';
+
+  @override
+  String prNoRateWarn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n payslips are left out of the total: no exchange rate.',
+      one: '1 payslip is left out of the total: no exchange rate.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prByDept => 'By department';
+
+  @override
+  String get prHoursUnit => 'h';
 }
