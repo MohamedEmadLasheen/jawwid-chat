@@ -4153,6 +4153,237 @@ class L10nEn extends L10n {
   String get filterStarred => 'Starred';
 
   @override
+  String get mgmtFilterWaiting => 'Waiting for a reply';
+
+  @override
+  String get mgmtFilterJoined => 'Joined';
+
+  @override
+  String get mgmtFilterArchived => 'Archived';
+
+  @override
+  String get mgmtFilterArchive => 'Archive';
+
+  @override
+  String get mgmtFilterLabel => 'Chat filters';
+
+  @override
+  String get mgmtFilterEmpty => 'No chats in this view.';
+
+  @override
+  String get mgmtSupervisorTabs => 'Supervisors';
+
+  @override
+  String mgmtTabUnread(int count) {
+    return '$count unread';
+  }
+
+  @override
+  String get mgmtLabelFilter => 'Filter by label';
+
+  @override
+  String mgmtWaitedLabel(String age) {
+    return 'Waiting for $age';
+  }
+
+  @override
+  String mgmtWaitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mgmtWaitHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mgmtWaitDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mgmtRowYou => 'You';
+
+  @override
+  String get mgmtRowMentioned => 'Mentioned';
+
+  @override
+  String mgmtRowCoveringFor(String name) {
+    return 'Covering for $name';
+  }
+
+  @override
+  String get mgmtRowCovering => 'Covering';
+
+  @override
+  String mgmtRowListDraftFrom(String name) {
+    return 'Draft from $name:';
+  }
+
+  @override
+  String get mgmtActionPin => 'Pin chat';
+
+  @override
+  String get mgmtActionUnpin => 'Unpin chat';
+
+  @override
+  String get mgmtActionLabels => 'Labels…';
+
+  @override
+  String get mgmtActions => 'Chat options';
+
+  @override
+  String get mgmtActionFailed => 'Could not save. Try again.';
+
+  @override
+  String get labelsTitle => 'Labels';
+
+  @override
+  String get labelsHint =>
+      'Labels are shared only as the academy shares them: your supervisor, her backup, the manager and the super admin. Families and teachers never see them.';
+
+  @override
+  String get labelsNone => 'No labels yet.';
+
+  @override
+  String get labelsNewTitle => 'New label';
+
+  @override
+  String get labelsNameLabel => 'Label name';
+
+  @override
+  String get labelsColorLabel => 'Colour';
+
+  @override
+  String labelsColorOption(String n) {
+    return 'Colour $n';
+  }
+
+  @override
+  String get labelsAdd => 'Add';
+
+  @override
+  String get labelsRename => 'Rename';
+
+  @override
+  String get labelsRecolor => 'Change colour';
+
+  @override
+  String get labelsDelete => 'Delete label';
+
+  @override
+  String labelsChipMore(int count) {
+    return '+$count';
+  }
+
+  @override
+  String get chatsOfflineBanner =>
+      'Live updates are disconnected. Showing the last loaded state.';
+
+  @override
+  String handoverMine(String name) {
+    return '$name holds your chats.';
+  }
+
+  @override
+  String handoverHolding(String name) {
+    return 'You are holding $name\'s chats.';
+  }
+
+  @override
+  String get handoverTakeBack => 'Take my chats back';
+
+  @override
+  String get handoverEnd => 'End handover';
+
+  @override
+  String get handoverOpen => 'Hand over chats';
+
+  @override
+  String get handoverTitle => 'Hand over chats';
+
+  @override
+  String get handoverHint =>
+      'The substitute holds every group and every private chat of this supervisor with parents. In groups she is shown as the supervisor; in private chats she writes under her own name. The supervisor keeps full access. It ends when the supervisor takes her chats back or her manager ends it.';
+
+  @override
+  String get handoverPrimary => 'Supervisor';
+
+  @override
+  String get handoverSubstitute => 'Substitute';
+
+  @override
+  String get handoverChoose => 'Choose…';
+
+  @override
+  String get handoverGo => 'Hand over';
+
+  @override
+  String get handoverNow => 'Who holds whose chats now';
+
+  @override
+  String get handoverNone => 'Nobody holds anyone\'s chats right now.';
+
+  @override
+  String get handoverNothing => 'There are no chats you can hand over.';
+
+  @override
+  String handoverLine(String sub, String primary) {
+    return '$sub holds $primary\'s chats';
+  }
+
+  @override
+  String coverAwayBanner(String backup) {
+    return 'You\'re away. $backup is covering your families.';
+  }
+
+  @override
+  String coverScheduledBanner(String backup) {
+    return '$backup will cover your families.';
+  }
+
+  @override
+  String coverCoveringBanner(String name) {
+    return 'You\'re covering $name\'s families.';
+  }
+
+  @override
+  String get coverExtend => 'Extend';
+
+  @override
+  String get coverEndNow => 'End cover now';
+
+  @override
+  String get archiveTabDead => 'Nobody left to answer';
+
+  @override
+  String get archiveTabIdle => 'Quiet for 30 days';
+
+  @override
+  String get archiveTabsLabel => 'Archive sections';
+
+  @override
+  String get archiveSectionEmpty => 'No chats in this section.';
+
+  @override
   String get trialBadge => 'Trial';
 
   @override
