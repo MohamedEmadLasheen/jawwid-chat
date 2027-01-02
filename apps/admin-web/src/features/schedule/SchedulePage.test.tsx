@@ -102,6 +102,48 @@ const SUMMARY: CalendarSummary = {
   cells: [{ teacherId: 't-1', day: '2026-10-26', lessons: 2, matching: 2, ...totals(), utilization: 0.214 }],
 }
 
+/** The server's side of /me/schedule-views, kept in memory: list, create (idempotent on clientKey), import (idempotent), delete. */
+interface FakeView { id: string; name: string; view: string; lists: Record<string, string[]>; scalars: Record<string, string>; clientKey: string | null }
+let serverViews: FakeView[]
+let savedViewsDown: boolean
+function fakeSavedViews(initial: FakeView[] = [], opts: { down?: boolean; cap?: number } = {}) {
+  serverViews = [...initial]
+  savedViewsDown = opts.down ?? false
+  const cap = opts.cap ?? 50
+  const down = () => json({ error: { code: 'unavailable', message: 'down' } }, 503)
+  const sameContent = (a: FakeView, b: FakeView) => a.name === b.name && a.view === b.view && JSON.stringify(a.lists) === JSON.stringify(b.lists) && JSON.stringify(a.scalars) === JSON.stringify(b.scalars)
+  on('GET', /\/me\/schedule-views$/, () => (savedViewsDown ? down() : json({ views: serverViews, limits: { maxViews: cap, maxNameLength: 40 } })))
+  on('POST', /\/me\/schedule-views$/, (_u, init) => {
+    if (savedViewsDown) return down()
+    const b = JSON.parse(String(init.body))
+    const same = serverViews.find((v) => b.clientKey && v.clientKey === b.clientKey)
+    if (same) return json({ view: same })
+    const v: FakeView = { id: `srv-${serverViews.length + 1}-${b.name}`, clientKey: b.clientKey ?? null, name: b.name, view: b.view, lists: b.lists, scalars: b.scalars }
+    serverViews.push(v)
+    return json({ view: v }, 201)
+  })
+  on('POST', /\/me\/schedule-views\/import$/, (_u, init) => {
+    if (savedViewsDown) return down()
+    const result = { imported: [] as string[], existing: [] as string[], skipped: [] as { clientKey: string; reason: string }[], views: serverViews }
+    for (const b of JSON.parse(String(init.body)).views as FakeView[]) {
+      const v: FakeView = { id: `srv-${serverViews.length + 1}-${b.name}`, clientKey: b.clientKey, name: b.name, view: b.view, lists: b.lists, scalars: b.scalars }
+      if (serverViews.some((x) => x.clientKey === b.clientKey || sameContent(x, v))) result.existing.push(b.clientKey!)
+      else if (serverViews.length >= cap) result.skipped.push({ clientKey: b.clientKey!, reason: 'limit' })
+      else { serverViews.push(v); result.imported.push(b.clientKey!) }
+    }
+    return json(result)
+  })
+  on('DELETE', /\/me\/schedule-views\/[^/]+$/, (u) => {
+    if (savedViewsDown) return down()
+    const id = decodeURIComponent(u.split('/').pop()!)
+    serverViews = serverViews.filter((v) => v.id !== id)
+    return new Response(null, { status: 204 })
+  })
+}
+const LOCAL_KEY = 'jawwid.schedule.views.staff_a'
+const emptyLists = { teacherIds: [], categories: [], supervisorIds: [], learnerIds: [], statuses: [], kinds: [], weekdays: [], utilization: [] }
+const oldView = (id: string, name: string, over: Record<string, unknown> = {}) => ({ id, name, view: 'day', lists: { ...emptyLists, categories: ['hourly'] }, scalars: {}, ...over })
+
 const manager = makeStaff({ role: 'manager' })
 
 beforeEach(() => {
@@ -122,6 +164,7 @@ beforeEach(() => {
     learners: [{ id: 'k-1', name: 'Child Alpha', family: { id: 'f-1', displayName: 'Family One' }, teacherId: 't-1', slots: [], suspension: null }],
   }))
   on('GET', /\/calendar\/options$/, () => json(OPTIONS))
+  fakeSavedViews()
   on('GET', /\/calendar\?/, () => json(WINDOW))
   on('GET', /\/calendar\/stats\?/, () => json(STATS))
   on('GET', /\/calendar\/summary\?/, () => json(SUMMARY))
@@ -447,18 +490,116 @@ describe('the academy schedule', () => {
     await waitFor(() => expect(lastQuery(/\/calendar\?/).get('teacherIds')).toBe('t-1'))
   })
 
-  it('saved views: a personal view is kept on this browser and brings its filters back', async () => {
+  it('saved views: a personal view is kept on the server and brings its filters back', async () => {
     renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26&categories=hourly' })
     await screen.findByRole('row', { name: 'Teacher One' })
     await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Name this filter' }), 'Hourly only')
     await userEvent.click(screen.getByRole('button', { name: 'Save filter' }))
-    expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('jawwid.schedule.views.')) ?? '') ?? '[]')[0]).toMatchObject({ name: 'Hourly only', lists: { categories: ['hourly'] } })
+    await waitFor(() => expect(serverViews).toHaveLength(1))
+    expect(serverViews[0]).toMatchObject({ name: 'Hourly only', view: 'day', lists: { categories: ['hourly'] } })
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('jawwid.schedule.views.'))).toEqual([])
     await userEvent.click(screen.getByRole('menuitem', { name: 'Everyone, today' }))
     await waitFor(() => expect(lastQuery(/\/calendar\?/).get('categories')).toBeNull())
     await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Hourly only' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Hourly only' }))
     await waitFor(() => expect(lastQuery(/\/calendar\?/).get('categories')).toBe('hourly'))
+  })
+
+  it('saved views: the list comes from the server, so another device sees it, and a delete goes to the server', async () => {
+    serverViews.push({ id: 'srv-x', name: 'From my phone', view: 'week', lists: { supervisorIds: ['sup-1'] }, scalars: {}, clientKey: null })
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    expect(await screen.findByRole('menuitem', { name: 'From my phone' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delete saved filter: From my phone' }))
+    await waitFor(() => expect(serverViews).toHaveLength(0))
+    expect(screen.queryByRole('menuitem', { name: 'From my phone' })).toBeNull()
+  })
+
+  it('saved views: the views this browser already had move up without loss, once, and leave the browser', async () => {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify([
+      oldView('v-aaa', 'Hourly only'),
+      oldView('v-bbb', 'Week, one supervisor', { view: 'week', lists: { ...emptyLists, supervisorIds: ['sup-1', 'sup-2'] } }),
+      oldView('v-ccc', 'Morning', { lists: emptyLists, scalars: { timeFrom: '08:00', timeTo: '12:00' } }),
+    ]))
+    serverViews.push({ id: 'srv-0', name: 'Already there', view: 'day', lists: {}, scalars: {}, clientKey: null })
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await waitFor(() => expect(localStorage.getItem(LOCAL_KEY)).toBeNull())
+    expect(serverViews.map((v) => v.name)).toEqual(['Already there', 'Hourly only', 'Week, one supervisor', 'Morning'])
+    expect(serverViews[2]).toMatchObject({ view: 'week', lists: { supervisorIds: ['sup-1', 'sup-2'] }, clientKey: 'v-bbb' })
+    expect(serverViews[3]).toMatchObject({ scalars: { timeFrom: '08:00', timeTo: '12:00' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((e) => e.textContent)).toEqual(expect.arrayContaining(['Already there', 'Hourly only', 'Week, one supervisor', 'Morning']))
+    // Only the one request moved them; nothing is sent again.
+    expect(urls(/\/me\/schedule-views\/import$/)).toHaveLength(1)
+  })
+
+  it('saved views: a view both the browser and the server hold is shown once, not doubled', async () => {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify([oldView('v-aaa', 'Hourly only')]))
+    serverViews.push({ id: 'srv-1', name: 'Hourly only', view: 'day', lists: { categories: ['hourly'] }, scalars: {}, clientKey: null })
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await waitFor(() => expect(localStorage.getItem(LOCAL_KEY)).toBeNull())
+    expect(serverViews).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    expect(await screen.findAllByRole('menuitem', { name: 'Hourly only' })).toHaveLength(1)
+  })
+
+  it('saved views: while the server cannot be reached the browser\'s views stay, are shown and are kept, then move up later', async () => {
+    const mine = [oldView('v-aaa', 'Hourly only'), oldView('v-bbb', 'Second')]
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(mine))
+    savedViewsDown = true
+    const first = renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    expect(await screen.findByRole('menuitem', { name: 'Hourly only' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Second' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(LOCAL_KEY)!)).toHaveLength(2)
+    first.unmount()
+    // Back online on the next visit: they move up and only then leave the browser.
+    savedViewsDown = false
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await waitFor(() => expect(localStorage.getItem(LOCAL_KEY)).toBeNull())
+    expect(serverViews.map((v) => v.name)).toEqual(['Hourly only', 'Second'])
+  })
+
+  it('saved views: a move that fails midway keeps every view on the browser', async () => {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify([oldView('v-aaa', 'Hourly only')]))
+    on('POST', /\/me\/schedule-views\/import$/, () => json({ error: { code: 'unavailable', message: 'down' } }, 503))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await waitFor(() => expect(urls(/\/me\/schedule-views\/import$/)).toHaveLength(1))
+    expect(JSON.parse(localStorage.getItem(LOCAL_KEY)!).map((v: { id: string }) => v.id)).toEqual(['v-aaa'])
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    expect(await screen.findByRole('menuitem', { name: 'Hourly only' })).toBeInTheDocument()
+  })
+
+  it('saved views: a view the server refused for its limit stays on the browser; the others leave', async () => {
+    fakeSavedViews([{ id: 'srv-0', name: 'Fills the list', view: 'day', lists: {}, scalars: {}, clientKey: null }], { cap: 2 })
+    localStorage.setItem(LOCAL_KEY, JSON.stringify([oldView('v-aaa', 'Fits'), oldView('v-bbb', 'No room', { view: 'month' })]))
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]').map((v: { id: string }) => v.id)).toEqual(['v-bbb']))
+    expect(serverViews.map((v) => v.name)).toEqual(['Fills the list', 'Fits'])
+  })
+
+  it('saved views: a save that cannot reach the server is kept on the browser and moves up on a later visit', async () => {
+    savedViewsDown = true
+    const first = renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26&categories=hourly' })
+    await screen.findByRole('row', { name: 'Teacher One' })
+    await userEvent.click(screen.getByRole('button', { name: 'Saved filters' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name this filter' }), 'Saved offline')
+    await userEvent.click(screen.getByRole('button', { name: 'Save filter' }))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]')).toHaveLength(1))
+    expect(await screen.findByRole('menuitem', { name: 'Saved offline' })).toBeInTheDocument()
+    first.unmount()
+    savedViewsDown = false
+    renderWithProviders(<AppRoutes />, { staff: manager, route: '/schedule?view=day&date=2026-10-26' })
+    await waitFor(() => expect(serverViews.map((v) => v.name)).toEqual(['Saved offline']))
+    await waitFor(() => expect(localStorage.getItem(LOCAL_KEY)).toBeNull())
   })
 
   it('an Operations supervisor opens on their own students', async () => {

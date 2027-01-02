@@ -1,32 +1,70 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Icon } from '@/shared/components/Icon'
 import { S, useScheduleText } from './copy'
 import { clearFilters, type ViewState } from './viewState'
+import { savedViewsApi, savedViewsKey, type SavedViewsList } from './api'
+import { fromServer, mergeShown, planImport, readLocal, remainingAfter, writeLocal, type SavedView } from './savedViewsSync'
+
+export type { SavedView } from './savedViewsSync'
 
 /**
- * Saved views: a few the role starts with, and personal ones kept on this browser (no server, no migration).
- * A view is the filters and the view kind (day, week, month), never a date: a saved view always opens on today.
+ * Saved views: a few the role starts with, and the person's own, kept on the SERVER so the Admin Web and the app show the same
+ * list. A view is the filters and the view kind (day, week, month), never a date: a saved view always opens on today.
+ *
+ * What an older version kept in this browser moves up once, on the first load after the server list arrives, and leaves the
+ * browser only after the server confirmed it holds it. Until then (offline, a failed move) the browser's views are still shown
+ * and usable; a save that cannot reach the server is kept on the browser and moves up on a later visit.
  */
-export interface SavedView { id: string; name: string; view: ViewState['view']; lists: ViewState['lists']; scalars: ViewState['scalars'] }
-
-const KEY = (staffId: string) => `jawwid.schedule.views.${staffId}`
-
 export function useSavedViews(staffId: string | undefined): [SavedView[], (v: SavedView) => void, (id: string) => void] {
-  const [views, setViews] = useState<SavedView[]>([])
+  const qc = useQueryClient()
+  const list = useQuery({ queryKey: savedViewsKey, queryFn: savedViewsApi.list, enabled: !!staffId, staleTime: 30_000 })
+  const [local, setLocal] = useState<SavedView[]>([])
+  const moved = useRef<string | null>(null)
+
+  useEffect(() => { setLocal(staffId ? readLocal(staffId) : []) }, [staffId])
+  const keepLocal = useCallback((next: SavedView[]) => {
+    setLocal(next)
+    if (staffId) writeLocal(staffId, next)
+  }, [staffId])
+
+  // The one-time move up: once the server list is in, send what the browser still holds.
   useEffect(() => {
-    if (!staffId) return
-    try {
-      const raw = JSON.parse(localStorage.getItem(KEY(staffId)) ?? '[]')
-      setViews(Array.isArray(raw) ? raw.filter((v) => v && typeof v.id === 'string' && typeof v.name === 'string') : [])
-    } catch { setViews([]) }
-  }, [staffId])
-  const persist = useCallback((next: SavedView[]) => {
-    setViews(next)
-    if (staffId) try { localStorage.setItem(KEY(staffId), JSON.stringify(next)) } catch { /* private mode: kept for this visit only */ }
-  }, [staffId])
-  const save = useCallback((v: SavedView) => persist([...views.filter((x) => x.id !== v.id), v]), [views, persist])
-  const remove = useCallback((id: string) => persist(views.filter((x) => x.id !== id)), [views, persist])
-  return [views, save, remove]
+    if (!staffId || !list.isSuccess || moved.current === staffId) return
+    const mine = readLocal(staffId)
+    moved.current = staffId
+    if (mine.length === 0) return
+    const { items, unstorable } = planImport(mine)
+    const drop = (rest: SavedView[]) => keepLocal(rest.filter((v) => !unstorable.includes(v.id)))
+    if (items.length === 0) { drop([]); return }
+    savedViewsApi.importViews(items).then(
+      (result) => {
+        qc.setQueryData<SavedViewsList>(savedViewsKey, (old) => (old ? { ...old, views: result.views } : old))
+        drop(remainingAfter(mine, result))
+      },
+      () => { moved.current = null /* kept on the browser; tried again on the next load */ },
+    )
+  }, [staffId, list.isSuccess, qc, keepLocal])
+
+  const serverViews = useMemo(() => (list.data?.views ?? []).map(fromServer), [list.data])
+  const keys = useMemo(() => new Set((list.data?.views ?? []).flatMap((v) => (v.clientKey ? [v.clientKey] : []))), [list.data])
+  const shown = useMemo(() => mergeShown(serverViews, keys, local), [serverViews, keys, local])
+
+  const save = useCallback((v: SavedView) => {
+    const clientKey = v.id
+    savedViewsApi.create({ name: v.name, view: v.view, lists: v.lists, scalars: v.scalars, clientKey }).then(
+      () => qc.invalidateQueries({ queryKey: savedViewsKey }),
+      () => keepLocal([...local.filter((x) => x.id !== v.id), v]),
+    )
+  }, [qc, keepLocal, local])
+
+  const remove = useCallback((id: string) => {
+    if (local.some((x) => x.id === id)) { keepLocal(local.filter((x) => x.id !== id)); return }
+    qc.setQueryData<SavedViewsList>(savedViewsKey, (old) => (old ? { ...old, views: old.views.filter((x) => x.id !== id) } : old))
+    savedViewsApi.remove(id).then(() => qc.invalidateQueries({ queryKey: savedViewsKey }), () => qc.invalidateQueries({ queryKey: savedViewsKey }))
+  }, [qc, keepLocal, local])
+
+  return [shown, save, remove]
 }
 
 export function SavedViewsMenu({

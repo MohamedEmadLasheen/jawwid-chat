@@ -10,7 +10,7 @@ Regenerate with `PD040_WRITE_ROUTE_TABLE=1 npx jest pd040-route-permissions` in 
 
 Only staff callers are checked. The service behind each route still decides department, scope and state.
 
-912 routes.
+917 routes.
 
 | Method | Route | Staff need | Handler |
 |---|---|---|---|
@@ -496,6 +496,11 @@ Only staff callers are checked. The service behind each route still decides depa
 | GET | `/api/v1/me/profile` | not for staff | `communication/api/parent-profile.controller.ts#ParentProfileController.profileOf` |
 | PATCH | `/api/v1/me/profile` | not for staff | `communication/api/parent-profile.controller.ts#ParentProfileController.updateProfile` |
 | GET | `/api/v1/me/reports` | self-service | `moderation/reports.controller.ts#ReportsController.mine` |
+| GET | `/api/v1/me/schedule-views` | self-service | `schedule-views/schedule-views.controller.ts#ScheduleViewsController.list` |
+| POST | `/api/v1/me/schedule-views` | self-service | `schedule-views/schedule-views.controller.ts#ScheduleViewsController.create` |
+| DELETE | `/api/v1/me/schedule-views/:id` | self-service | `schedule-views/schedule-views.controller.ts#ScheduleViewsController.remove` |
+| PATCH | `/api/v1/me/schedule-views/:id` | self-service | `schedule-views/schedule-views.controller.ts#ScheduleViewsController.rename` |
+| POST | `/api/v1/me/schedule-views/import` | self-service | `schedule-views/schedule-views.controller.ts#ScheduleViewsController.importViews` |
 | GET | `/api/v1/me/search` | chat.use | `communication/api/starred.controller.ts#StarredController.search` |
 | GET | `/api/v1/me/seats` | chat.use | `communication/seats/seat.controller.ts#SeatController.mine` |
 | GET | `/api/v1/me/sessions` | self-service | `platform/auth/auth.controller.ts#MeSessionsController.list` |

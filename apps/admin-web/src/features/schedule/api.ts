@@ -247,3 +247,16 @@ export const calendarKeys = {
   stats: (q: CalendarQuery) => ['calendar', 'stats', q] as const,
   patterns: (teacherId: string) => ['calendar', 'patterns', teacherId] as const,
 }
+
+/** PD-38 `/me/schedule-views`: the person's own saved filters (apps/api/src/schedule-views, docs/product/schedule-saved-views.md). */
+export interface SavedViewsList { views: import('./savedViewsSync').ServerView[]; limits: { maxViews: number; maxNameLength: number } }
+export const savedViewsApi = {
+  list: () => api.get<SavedViewsList>('/me/schedule-views'),
+  create: (body: { name: string; view: string; lists: unknown; scalars: unknown; clientKey?: string }) =>
+    api.post<{ view: import('./savedViewsSync').ServerView }>('/me/schedule-views', body),
+  rename: (id: string, name: string) => api.patch<{ view: import('./savedViewsSync').ServerView }>(`/me/schedule-views/${encodeURIComponent(id)}`, { name }),
+  remove: (id: string) => api.delete<void>(`/me/schedule-views/${encodeURIComponent(id)}`),
+  importViews: (views: import('./savedViewsSync').ImportItem[]) =>
+    api.post<import('./savedViewsSync').ImportResult>('/me/schedule-views/import', { views }),
+}
+export const savedViewsKey = ['calendar', 'saved-views'] as const
