@@ -616,3 +616,148 @@ const labelTones = <String, Color>{
   '8': Color(0xFF5A619C),
 };
 
+
+/// PD-38: the management schedule's colours, the SAME as the Admin Web's (`apps/admin-web/src/features/schedule/palette.tsx`
+/// and `schedule.css`), so the team reads one schedule on both. Red means free time inside working hours, and only that;
+/// a lesson is filled with its supervisor's colour; orange is a clash or a lesson that needs a substitute; grey with a
+/// pause mark is a paused student; blue is "returning"; plain neutral is outside working hours. Status is also a shape or
+/// a word, never colour alone. Contrast (WCAG 2.1): text on its fill >= 4.5:1, the border >= 3:1 against the page.
+@immutable
+class ScheduleColors {
+  const ScheduleColors._({
+    required this.dark,
+    required this.free,
+    required this.off,
+    required this.alert,
+    required this.alertFill,
+    required this.alertText,
+    required this.pauseFill,
+    required this.pauseText,
+    required this.pauseBorder,
+    required this.returning,
+    required this.noneFill,
+    required this.noneBorder,
+    required this.nowRed,
+    required this.groupFill,
+    required this.groupBorder,
+    required this.tintFull,
+    required this.tintPart,
+    required this.tintHourly,
+    required this.tintUnset,
+  });
+
+  final bool dark;
+
+  /// Text and marks drawn on a lesson's solid fill (white in both schemes: the fills are dark enough for 4.5:1).
+  static const onFill = Color(0xFFFFFFFF);
+
+  /// The faint diagonal lines of a group lesson, and a trial's dashed inner edge.
+  static const hatch = Color(0x12FFFFFF);
+  static const trialEdge = Color(0xEBFFFFFF);
+
+  /// The dot that says "outside working hours": dark ink with a white ring (a plain dot, no hue).
+  static const dotInk = Color(0xFF1B1B1B);
+
+  /// A thin dark edge inside a red free-time band, so adjacent bands read as separate.
+  static const freeEdge = Color(0x24000000);
+
+  /// Free time inside working hours: solid red.
+  final Color free;
+
+  /// Outside working hours: plain neutral.
+  final Color off;
+  final Color alert;
+  final Color alertFill;
+  final Color alertText;
+  final Color pauseFill;
+  final Color pauseText;
+  final Color pauseBorder;
+  final Color returning;
+
+  /// A lesson whose supervisor has no colour (or the "other booking" of a filtered view).
+  final Color noneFill;
+  final Color noneBorder;
+  final Color nowRed;
+
+  /// PD-94: a group lesson wears its own colour, none of the eight supervisor colours.
+  final Color groupFill;
+  final Color groupBorder;
+
+  /// Each group of teachers' own very pale tint; it sits under everything without competing.
+  final Color tintFull;
+  final Color tintPart;
+  final Color tintHourly;
+  final Color tintUnset;
+
+  static const light = ScheduleColors._(
+    dark: false,
+    free: Color(0xFFD92D20),
+    off: Color(0xFFDDDBD3),
+    alert: Color(0xFFE56A00),
+    alertFill: Color(0xFFFFE0BD),
+    alertText: Color(0xFF4A2200),
+    pauseFill: Color(0xFFCDD2D6),
+    pauseText: Color(0xFF1F272C),
+    pauseBorder: Color(0xFF59636A),
+    returning: Color(0xFF1565C0),
+    noneFill: Color(0xFF455A64),
+    noneBorder: Color(0xFF263238),
+    nowRed: Color(0xFFC62828),
+    groupFill: Color(0xFF3F1A4D),
+    groupBorder: Color(0xFFB07D0A),
+    tintFull: Color(0xFFF0F3F8),
+    tintPart: Color(0xFFF7F4EC),
+    tintHourly: Color(0xFFF0F6F3),
+    tintUnset: Color(0xFFF4F1F8),
+  );
+
+  static const darkScheme = ScheduleColors._(
+    dark: true,
+    free: Color(0xFFE8483B),
+    off: Color(0xFF2B3438),
+    alert: Color(0xFFFF9A3D),
+    alertFill: Color(0xFF4D2B05),
+    alertText: Color(0xFFFFE2C2),
+    pauseFill: Color(0xFF4A5258),
+    pauseText: Color(0xFFE8ECEE),
+    pauseBorder: Color(0xFF9AA4AB),
+    returning: Color(0xFF3B82E0),
+    noneFill: Color(0xFF546E7A),
+    noneBorder: Color(0xFF9FB4BC),
+    nowRed: Color(0xFFFF6B5E),
+    groupFill: Color(0xFF54246A),
+    groupBorder: Color(0xFFF2CF6B),
+    tintFull: Color(0xFF1B2128),
+    tintPart: Color(0xFF211F1A),
+    tintHourly: Color(0xFF1B2320),
+    tintUnset: Color(0xFF211D26),
+  );
+
+  static ScheduleColors of(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? darkScheme : light;
+
+  /// The eight supervisor colours (`PALETTE`): fill, and the edge for each scheme. The fill is the same in both.
+  static const Map<String, ({Color fill, Color lightBorder, Color darkBorder})> supervisors = {
+    'sky': (fill: Color(0xFF1F6FB5), lightBorder: Color(0xFF134A7C), darkBorder: Color(0xFF8FC0EA)),
+    'green': (fill: Color(0xFF2E7D32), lightBorder: Color(0xFF1B5220), darkBorder: Color(0xFF92CF96)),
+    'purple': (fill: Color(0xFF7A4CB0), lightBorder: Color(0xFF52307F), darkBorder: Color(0xFFC5A8E8)),
+    'teal': (fill: Color(0xFF0F766E), lightBorder: Color(0xFF084C47), darkBorder: Color(0xFF7FD0C8)),
+    'amber': (fill: Color(0xFF946200), lightBorder: Color(0xFF5F3F00), darkBorder: Color(0xFFE6BD62)),
+    'indigo': (fill: Color(0xFF3B4CB8), lightBorder: Color(0xFF26327C), darkBorder: Color(0xFFA4AEEE)),
+    'olive': (fill: Color(0xFF617016), lightBorder: Color(0xFF3D4709), darkBorder: Color(0xFFBCCB6A)),
+    'slate': (fill: Color(0xFF52646B), lightBorder: Color(0xFF34434A), darkBorder: Color(0xFFA9BCC3)),
+  };
+
+  /// The fill and edge of a lesson wearing [key]; none (or a retired red-like key) is the no-colour fill.
+  (Color fill, Color border) swatch(String? key) {
+    final s = key == null ? null : supervisors[key];
+    if (s == null) return (noneFill, noneBorder);
+    return (s.fill, dark ? s.darkBorder : s.lightBorder);
+  }
+
+  Color tintFor(String category) => switch (category) {
+    'full_shift' => tintFull,
+    'part_shift' => tintPart,
+    'hourly' => tintHourly,
+    _ => tintUnset,
+  };
+}

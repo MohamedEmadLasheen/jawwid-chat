@@ -10554,4 +10554,1071 @@ class L10nAr extends L10n {
 
   @override
   String get deptWebTitle => 'صفحة مؤقتة';
+
+  @override
+  String get mgsTitle => 'الجدول';
+
+  @override
+  String get mgsRange => 'اختر تاريخًا';
+
+  @override
+  String get mgsToday => 'اليوم';
+
+  @override
+  String get mgsPrevious => 'السابق';
+
+  @override
+  String get mgsNext => 'التالي';
+
+  @override
+  String get mgsDate => 'التاريخ';
+
+  @override
+  String get mgsViewLabel => 'طريقة العرض';
+
+  @override
+  String get mgsTeacher => 'المعلم';
+
+  @override
+  String get mgsNoTeachers => 'لا يوجد معلم يطابق عوامل التصفية هذه.';
+
+  @override
+  String get mgsNoTeachersHint => 'امسح أحد العوامل لرؤية الآخرين.';
+
+  @override
+  String get mgsFilters => 'عوامل التصفية';
+
+  @override
+  String get mgsMoreFilters => 'المزيد من عوامل التصفية';
+
+  @override
+  String get mgsWeekStartsOn => 'يبدأ الأسبوع يوم';
+
+  @override
+  String get mgsClearAll => 'مسح الكل';
+
+  @override
+  String get mgsSearch => 'بحث';
+
+  @override
+  String get mgsNoOptions => 'لا خيارات';
+
+  @override
+  String get mgsFTeacher => 'المعلم';
+
+  @override
+  String get mgsFCategory => 'الفئة';
+
+  @override
+  String get mgsFSupervisor => 'المشرف';
+
+  @override
+  String get mgsFStudent => 'الطالب';
+
+  @override
+  String get mgsFStatus => 'الحالة';
+
+  @override
+  String get mgsFKind => 'نوع الحصة';
+
+  @override
+  String get mgsFDays => 'الأيام';
+
+  @override
+  String get mgsFHours => 'الساعات';
+
+  @override
+  String get mgsFUtilization => 'إشغال الشيفت';
+
+  @override
+  String get mgsFEmpty => 'الوقت الفارغ';
+
+  @override
+  String get mgsNoSupervisor => 'بدون مشرف';
+
+  @override
+  String get mgsFrom => 'من';
+
+  @override
+  String get mgsTo => 'إلى';
+
+  @override
+  String get mgsAny => 'أي';
+
+  @override
+  String mgsEmptyAtLeast(String h) {
+    return '$h ساعة فارغة على الأقل';
+  }
+
+  @override
+  String get mgsOnlyMatching => 'المعلمون الذين لديهم حصص مطابقة فقط';
+
+  @override
+  String get mgsLt50 => 'أقل من ٥٠٪';
+
+  @override
+  String get mgsTo80 => '٥٠–٨٠٪';
+
+  @override
+  String get mgsGte80 => '٨٠٪ فأكثر';
+
+  @override
+  String get mgsMineDefault => 'تُعرض طلابك. امسح عامل المشرف لرؤية الجميع.';
+
+  @override
+  String get mgsStatsLabel => 'أرقام هذا العرض';
+
+  @override
+  String get mgsTeachingHours => 'الساعات المحجوزة';
+
+  @override
+  String mgsHeldSoFar(String h) {
+    return '$h منعقدة';
+  }
+
+  @override
+  String get mgsStudents => 'الطلاب';
+
+  @override
+  String mgsStudentsHint(String trial, String paused) {
+    return '+$trial تجريبي · $paused متوقف';
+  }
+
+  @override
+  String mgsTrialCount(String n) {
+    return '+$n تجريبي';
+  }
+
+  @override
+  String mgsPausedCount(String n) {
+    return '$n متوقف';
+  }
+
+  @override
+  String get mgsUtilization => 'إشغال الشيفت';
+
+  @override
+  String mgsUtilizationHint(String booked, String base) {
+    return '$booked من $base ساعة شيفت';
+  }
+
+  @override
+  String get mgsEmptyHours => 'فارغ داخل الشيفت';
+
+  @override
+  String get mgsOutsideHours => 'خارج الشيفت';
+
+  @override
+  String get mgsLeaveHours => 'إجازة';
+
+  @override
+  String get mgsPausedHours => 'متوقف';
+
+  @override
+  String get mgsFreeHours => 'متاح (بالساعة)';
+
+  @override
+  String get mgsCapacityNote =>
+      'الشيفت والفارغ والإجازة تحتسب كل حصص المعلمين المعروضين؛ الساعات المحجوزة والطلاب تحتسب الحصص المطابقة فقط.';
+
+  @override
+  String get mgsByTeacher => 'أرقام كل معلم';
+
+  @override
+  String get mgsHoursPeriod => 'الفترة';
+
+  @override
+  String get mgsColTotal => 'كل المعلمين';
+
+  @override
+  String get mgsColShift => 'الشيفت';
+
+  @override
+  String get mgsColBooked => 'محجوز';
+
+  @override
+  String get mgsColUsed => 'الإشغال';
+
+  @override
+  String get mgsColRemaining => 'فارغ';
+
+  @override
+  String get mgsColOutside => 'خارج';
+
+  @override
+  String get mgsColLeave => 'إجازة';
+
+  @override
+  String mgsHours(String h) {
+    return '$h س';
+  }
+
+  @override
+  String get mgsDash => '—';
+
+  @override
+  String get mgsViewStudents => 'الطلاب';
+
+  @override
+  String get mgsSearchPlaceholder => 'ابحث عن معلم أو طالب أو عائلة';
+
+  @override
+  String get mgsSearchTeacher => 'معلم';
+
+  @override
+  String get mgsSearchStudent => 'طالب';
+
+  @override
+  String get mgsSearchFamily => 'عائلة';
+
+  @override
+  String get mgsSearchNone => 'لا نتائج';
+
+  @override
+  String get mgsSavedViews => 'فلاتر محفوظة';
+
+  @override
+  String get mgsSavedViewsHint => 'احفظ الفلتر الحالي باسم وارجعله بدوسة';
+
+  @override
+  String mgsShowAllN(String n) {
+    return 'عرض الكل ($n)';
+  }
+
+  @override
+  String get mgsWeekDays => 'أيام الأسبوع';
+
+  @override
+  String get mgsShowFewer => 'عرض أقل';
+
+  @override
+  String get mgsViewAll => 'الجميع، اليوم';
+
+  @override
+  String get mgsViewMine => 'طلابي اليوم';
+
+  @override
+  String get mgsViewSave => 'احفظ الفلتر';
+
+  @override
+  String get mgsViewDelete => 'احذف الفلتر المحفوظ';
+
+  @override
+  String get mgsViewNamePlaceholder => 'اسم الفلتر';
+
+  @override
+  String get mgsFiltersButton => 'عوامل التصفية';
+
+  @override
+  String get mgsDone => 'تم';
+
+  @override
+  String get mgsGroupLesson => 'حصة جروب';
+
+  @override
+  String get mgsLegendGroup => 'حصة جروب أو كورس (بلوك واحد لكل طلابه)';
+
+  @override
+  String get mgsStudentClash => 'أحد طلاب الجروب عنده حصة تانية في نفس الوقت.';
+
+  @override
+  String get mgsAvailableSlot => 'متاح بدون طالب';
+
+  @override
+  String get mgsOnLeave => 'في إجازة';
+
+  @override
+  String get mgsNoLessonsDay => 'لا حصص';
+
+  @override
+  String mgsDayTotals(String lessons, String empty) {
+    return 'الحصص: $lessons، الفارغ: $empty';
+  }
+
+  @override
+  String get mgsAllTeachers => 'كل المعلمين';
+
+  @override
+  String get mgsLegend => 'دليل الرموز';
+
+  @override
+  String get mgsLegendButton => 'معنى الأشكال والألوان';
+
+  @override
+  String get mgsLegendLessons => 'الحصص';
+
+  @override
+  String get mgsLegendLane => 'يوم المعلم';
+
+  @override
+  String get mgsScheduled => 'محجوزة';
+
+  @override
+  String get mgsPastLesson => 'انتهت';
+
+  @override
+  String get mgsNotHappening => 'نُقلت أو أُلغيت';
+
+  @override
+  String get mgsClash => 'حصتان في وقت واحد';
+
+  @override
+  String get mgsNeedsSubstitute => 'المعلم في إجازة: تحتاج معلمًا بديلًا';
+
+  @override
+  String get mgsNowLine => 'الآن';
+
+  @override
+  String get mgsSupervisorsLegend => 'المشرفون';
+
+  @override
+  String get mgsSupervisorsFilter => 'المشرفون';
+
+  @override
+  String get mgsSupervisorsHint => 'اختر مشرفًا لعرض طلابه فقط.';
+
+  @override
+  String get mgsOffHours => 'خارج ساعات العمل (لا حصص متوقعة)';
+
+  @override
+  String mgsHourlyBooked(String h) {
+    return '$h س محجوزة';
+  }
+
+  @override
+  String mgsBookedOf(String booked, String base) {
+    return '$booked من $base س';
+  }
+
+  @override
+  String get mgsStatusLegend => 'الحالة';
+
+  @override
+  String get mgsNoColor => 'بلا لون بعد';
+
+  @override
+  String get mgsEmptySlot => 'وقت متاح بدون طالب';
+
+  @override
+  String get mgsOutsideShift => 'خارج ساعات العمل';
+
+  @override
+  String get mgsShiftBand => 'الشيفت';
+
+  @override
+  String get mgsWorkBand => 'ساعات العمل';
+
+  @override
+  String get mgsLeaveBand => 'إجازة';
+
+  @override
+  String get mgsOtherBooking => 'حجز آخر';
+
+  @override
+  String get mgsBooked => 'محجوز';
+
+  @override
+  String get mgsOutsideMark => 'خارج ساعات العمل';
+
+  @override
+  String get mgsLessonTitle => 'الحصة';
+
+  @override
+  String get mgsWhen => 'الموعد';
+
+  @override
+  String get mgsStudent => 'الطالب';
+
+  @override
+  String get mgsStatus => 'الحالة';
+
+  @override
+  String get mgsOutcome => 'النتيجة';
+
+  @override
+  String get mgsOpenStudent => 'افتح ملف الطالب';
+
+  @override
+  String get mgsAnonymousLesson => 'طالب لدى مشرف آخر';
+
+  @override
+  String get mgsMovedHere => 'نُقلت إلى هذا الموعد';
+
+  @override
+  String get mgsPaymentHold => 'معلّقة حتى تدفع الأسرة';
+
+  @override
+  String get mgsClose => 'إغلاق';
+
+  @override
+  String get mgsMoveThisLesson => 'نقل هذه الحصة فقط';
+
+  @override
+  String get mgsChangeWeekly => 'تغيير المواعيد الأسبوعية من الآن';
+
+  @override
+  String get mgsReturning => 'عودة من الإيقاف';
+
+  @override
+  String get mgsReturningNote => 'أول حصة بعد انتهاء الإيقاف';
+
+  @override
+  String get mgsFreeWord => 'فارغ';
+
+  @override
+  String mgsFreeOf(String h) {
+    return 'فارغ $h';
+  }
+
+  @override
+  String get mgsNoHoursWarn =>
+      'لم تُحدَّد ساعات العمل: لا يمكن عرض الوقت الفارغ قبل تحديدها';
+
+  @override
+  String get mgsLegendFree => 'وقت فارغ داخل ساعات العمل';
+
+  @override
+  String get mgsLegendClash => 'تعارض (حصتان في وقت واحد)';
+
+  @override
+  String get mgsLegendSubstitute => 'تحتاج معلمًا بديلًا';
+
+  @override
+  String get mgsLegendPaused => 'طالب موقوف (وعليها تاريخ العودة)';
+
+  @override
+  String get mgsLegendReturning => 'عودة: أول حصة بعد الإيقاف';
+
+  @override
+  String get mgsLegendTrial => 'حصة تجريبية (حافة متقطعة)';
+
+  @override
+  String get mgsLegendMakeup => 'حصة تعويضية';
+
+  @override
+  String get mgsLegendSupervisorFill => 'تُلوَّن بلون المشرفة';
+
+  @override
+  String get mgsPauseStudent => 'إيقاف الطالب مؤقتاً';
+
+  @override
+  String get mgsMoveTrial => 'نقل الحصة التجريبية';
+
+  @override
+  String get mgsCancelTrial => 'إلغاء الحصة التجريبية';
+
+  @override
+  String mgsCancelTrialFor(String name) {
+    return 'إلغاء الحصة التجريبية — $name';
+  }
+
+  @override
+  String get mgsCancelTrialReason => 'السبب';
+
+  @override
+  String get mgsCancelTrialSubmit => 'إلغاء الحصة';
+
+  @override
+  String get mgsReadOnlyNote =>
+      'يمكنك عرض هذه الحصة. التعديل من اختصاص مشرف الطالب وقسم المعلمين.';
+
+  @override
+  String mgsPauseStudentFor(String name) {
+    return 'إيقاف الطالب مؤقتاً: $name';
+  }
+
+  @override
+  String get mgsPauseFromDate => 'من تاريخ';
+
+  @override
+  String get mgsPauseReturnDate => 'تاريخ العودة (أول يوم بعد الإيقاف)';
+
+  @override
+  String get mgsPauseNoteOptional => 'ملاحظة (اختيارية)';
+
+  @override
+  String get mgsPauseReasonLabel => 'السبب';
+
+  @override
+  String get mgsPauseHint =>
+      'تُوقف الحصص من تاريخ البداية حتى تاريخ العودة، وتُعلَّم أول حصة بعد العودة بـ «عودة من الإيقاف».';
+
+  @override
+  String get mgsPauseSubmit => 'أوقف';
+
+  @override
+  String get mgsReturnNow => 'عودة الآن';
+
+  @override
+  String mgsReturnNowFor(String name) {
+    return 'عودة الآن: $name';
+  }
+
+  @override
+  String get mgsReturnNowHint =>
+      'ينتهي الإيقاف اليوم وتعود الحصص الموقوفة من اليوم فصاعداً، ويُسجَّل ذلك في سجل المراجعة.';
+
+  @override
+  String get mgsReturnNowSubmit => 'عودة الآن';
+
+  @override
+  String mgsBackOn(String date) {
+    return 'يعود $date';
+  }
+
+  @override
+  String mgsPausedNow(String date) {
+    return 'موقوف حتى $date';
+  }
+
+  @override
+  String mgsPausedUntil(String date) {
+    return 'موقوفة حتى $date';
+  }
+
+  @override
+  String get mgsPausedNoReturn => 'موقوفة';
+
+  @override
+  String get mgsPauseLabel => 'الإيقاف';
+
+  @override
+  String get mgsPauseNote => 'ملاحظة الإيقاف';
+
+  @override
+  String get mgsFindButton => 'ابحث عن معلم متاح';
+
+  @override
+  String get mgsFindTitle => 'البحث عن معلم متاح';
+
+  @override
+  String get mgsFindDays => 'الأيام';
+
+  @override
+  String get mgsFindStart => 'وقت البدء';
+
+  @override
+  String get mgsFindLength => 'مدة الحصة (بالدقائق)';
+
+  @override
+  String mgsFindMinutes(String n) {
+    return '$n د';
+  }
+
+  @override
+  String get mgsFindGo => 'ابحث';
+
+  @override
+  String get mgsFindAll => 'متاحون في كل الأيام المختارة';
+
+  @override
+  String get mgsFindSome => 'متاحون في بعض الأيام';
+
+  @override
+  String get mgsFindNone =>
+      'لا يوجد معلم متاح في هذا الوقت في أي من هذه الأيام.';
+
+  @override
+  String get mgsFindNoneAll => 'لا يوجد معلم متاح في كل الأيام.';
+
+  @override
+  String mgsFindLeave(String days) {
+    return 'في إجازة: $days';
+  }
+
+  @override
+  String mgsFindBusy(String days) {
+    return 'غير متاح: $days';
+  }
+
+  @override
+  String mgsFindMost(String n, String total) {
+    return 'متاح $n من $total مرات';
+  }
+
+  @override
+  String get mgsFindOpen => 'افتح جدوله';
+
+  @override
+  String mgsFindWindow(String weeks, String from) {
+    return 'كل أسبوع خلال الأسابيع $weeks القادمة، ابتداءً من $from. المتاح: داخل ساعات العمل ولا توجد حصة أو إيقاف في هذا الوقت؛ الإجازة تُذكر كملاحظة فقط.';
+  }
+
+  @override
+  String get mgsOpenDesk => 'افتح جداول المعلمين';
+
+  @override
+  String get mgsOpenLesson => 'افتح الحصة';
+
+  @override
+  String get mgsReviewLesson => 'راجع الحصة';
+
+  @override
+  String get mgsReviewLessons => 'راجع الحصص';
+
+  @override
+  String get mgsChangeTeacher => 'افتح جداول المعلمين';
+
+  @override
+  String get mgsChangeTeacherHint =>
+      'في مكتب جداول المعلمين، حيث يُغيَّر معلم الطالب';
+
+  @override
+  String get mgsOpenWeek => 'افتح هذا الأسبوع';
+
+  @override
+  String mgsWithoutTeacher(String n) {
+    return '$n بلا معلم';
+  }
+
+  @override
+  String mgsOutsideDays(String n) {
+    return 'خارج الدوام $n أيام';
+  }
+
+  @override
+  String get mgsNoColorLesson => 'محجوزة، بلا لون مشرف';
+
+  @override
+  String get mgsHeatLess => 'وقت فارغ أقل';
+
+  @override
+  String get mgsHeatMore => 'وقت فارغ أكثر';
+
+  @override
+  String get mgsShowOnGrid => 'أظهرها في الجدول';
+
+  @override
+  String get mgsAttnTitle => 'يحتاج انتباهك';
+
+  @override
+  String get mgsAttnNone => 'لا شيء يحتاج انتباهك هنا';
+
+  @override
+  String get mgsAttnNoneHint =>
+      'ستظهر هنا الحصص المتداخلة، والمعلم في إجازة ولديه حصص، والحصة المعلّقة للدفع أو المحجوزة خارج ساعات العمل.';
+
+  @override
+  String get mgsAttnFold => 'إخفاء ما يحتاج انتباهك';
+
+  @override
+  String get mgsAttnOpen => 'عرض ما يحتاج انتباهك';
+
+  @override
+  String mgsAttnConflict(String teacher, String time, String a, String b) {
+    return 'لدى $teacher حصتان في $time: $a و$b.';
+  }
+
+  @override
+  String mgsAttnConflictMany(String teacher, String n, String time) {
+    return 'لدى $teacher $n في وقت واحد من $time.';
+  }
+
+  @override
+  String mgsAttnStudentClash(String group, String teacher, String time) {
+    return 'أحد طلاب $group (مع $teacher، $time) عنده حصة تانية في نفس الوقت.';
+  }
+
+  @override
+  String mgsAttnAbsent(String teacher, String n, String time) {
+    return 'إجازة $teacher تشمل $n تحتاج معلمًا بديلًا، أولها $time.';
+  }
+
+  @override
+  String mgsAttnPayment(String student, String teacher, String time) {
+    return 'حصة $student مع $teacher في $time معلّقة حتى تدفع الأسرة.';
+  }
+
+  @override
+  String mgsAttnConflictAt(String teacher, String time) {
+    return 'لدى $teacher حصتان في $time، إحداهما لطالب لدى مشرف آخر.';
+  }
+
+  @override
+  String get mgsAttnMonth =>
+      'افتح أسبوعًا أو يومًا لرؤية التعارضات والمعلمين في إجازة ولديهم حصص والحصص المعلّقة للدفع.';
+
+  @override
+  String get mgsEarlier => 'الساعات الأبكر';
+
+  @override
+  String get mgsLater => 'الساعات الأحدث';
+
+  @override
+  String mgsPastLessons(String n) {
+    return 'عرض $n انتهت';
+  }
+
+  @override
+  String mgsAttnOutside(String teacher, String n, String time) {
+    return 'لدى $teacher $n خارج ساعات العمل، أولها $time.';
+  }
+
+  @override
+  String mgsAttnOutsideOne(String teacher, String time) {
+    return 'لدى $teacher حصة خارج ساعات العمل في $time.';
+  }
+
+  @override
+  String mgsAttnAbsentOne(String teacher, String time) {
+    return 'إجازة $teacher تشمل حصة في $time تحتاج معلمًا بديلًا.';
+  }
+
+  @override
+  String mgsOfHours(String base) {
+    return '/ $base س';
+  }
+
+  @override
+  String get mgsNoWorkingHours => 'بلا ساعات عمل';
+
+  @override
+  String get mgsMarkConflict => 'تعارض';
+
+  @override
+  String get mgsMarkAbsent => 'إجازة';
+
+  @override
+  String get mgsMarkPayment => 'معلّقة';
+
+  @override
+  String get mgsMarkOutside => 'خارج الدوام';
+
+  @override
+  String get mgsTodayMark => 'اليوم';
+
+  @override
+  String get mgsBoardLabel => 'لوحة اليوم: المعلمون حسب الوقت';
+
+  @override
+  String get mgsBoardTools => 'أدوات اللوحة';
+
+  @override
+  String get mgsBoardCorner => 'المعلم';
+
+  @override
+  String get mgsBoardCount => 'الحصص';
+
+  @override
+  String mgsBoardCountAt(String time, String n) {
+    return 'الحصص عند $time: $n';
+  }
+
+  @override
+  String mgsBoardCountNone(String time) {
+    return 'لا حصص عند $time';
+  }
+
+  @override
+  String mgsBoardCountTitle(String time) {
+    return 'الحصص عند $time';
+  }
+
+  @override
+  String get mgsHideEmpty => 'إخفاء المعلمين بلا حصص';
+
+  @override
+  String get mgsHideEmptyShort => 'إخفاء الفارغ';
+
+  @override
+  String get mgsZoom => 'التكبير';
+
+  @override
+  String get mgsZoomCompact => 'مضغوط';
+
+  @override
+  String get mgsZoomDetailed => 'مفصّل';
+
+  @override
+  String get mgsDaySummary => 'ملخص اليوم';
+
+  @override
+  String get mgsSummaryTitleDay => 'ملخص اليوم';
+
+  @override
+  String get mgsSummaryTitleRange => 'ملخص الفترة';
+
+  @override
+  String get mgsSumLessons => 'الحصص';
+
+  @override
+  String get mgsSumHours => 'ساعات الجدول';
+
+  @override
+  String get mgsSumDelivered => 'الساعات الفعلية';
+
+  @override
+  String get mgsSumDeliveredHint =>
+      'ساعات الجدول بعد خصم الاعتذارات والغياب والإلغاء.';
+
+  @override
+  String mgsSumHoursUnit(String n) {
+    return '$n س';
+  }
+
+  @override
+  String get mgsSumStates => 'الحصص حسب الحالة';
+
+  @override
+  String get mgsSumStateActive => 'مجدولة';
+
+  @override
+  String get mgsSumMakeup => 'منها تعويضية';
+
+  @override
+  String mgsSumHeldBack(String n) {
+    return 'متوقفة أو منقولة ولا تدخل في العدد: $n';
+  }
+
+  @override
+  String get mgsSumSupervisors => 'حسب المشرف';
+
+  @override
+  String get mgsSumTeachers => 'حسب المعلم';
+
+  @override
+  String get mgsSumNoSupervisor => 'بلا مشرف';
+
+  @override
+  String mgsSumShowAll(String n) {
+    return 'عرض الكل ($n)';
+  }
+
+  @override
+  String get mgsSumShowLess => 'عرض أقل';
+
+  @override
+  String get mgsSumBusiestFirst => 'الأكثر ضغطاً أولاً';
+
+  @override
+  String get mgsSumMore => 'أيضاً';
+
+  @override
+  String get mgsSumPeak => 'أكثر نصف ساعة ازدحاماً';
+
+  @override
+  String mgsSumPeakValue(String time, String n) {
+    return '$time، $n معاً';
+  }
+
+  @override
+  String get mgsSumWorking => 'المعلمون العاملون';
+
+  @override
+  String mgsSumWorkingValue(String n, String idle) {
+    return '$n يعمل، $idle بلا حصص';
+  }
+
+  @override
+  String get mgsSumPassed => 'سير اليوم';
+
+  @override
+  String mgsSumPassedValue(String done, String left) {
+    return '$done انتهت، $left قادمة';
+  }
+
+  @override
+  String get mgsSumEmpty => 'لا توجد حصص في هذا العرض.';
+
+  @override
+  String get mgsSumScope => 'يتبع اليوم وعوامل التصفية في الصفحة.';
+
+  @override
+  String get mgsZoneLabel => 'المنطقة الزمنية';
+
+  @override
+  String get mgsZoneDisplayOnly => 'للعرض فقط: الحصص لا تتغير';
+
+  @override
+  String mgsNowAt(String time) {
+    return 'الآن، $time';
+  }
+
+  @override
+  String get mgsAtCairo => 'بتوقيت القاهرة';
+
+  @override
+  String mgsInZone(String zone) {
+    return 'بتوقيت $zone';
+  }
+
+  @override
+  String get mgsDayStrip => 'أيام الأسبوع';
+
+  @override
+  String get mgsViewDay => 'يوم';
+
+  @override
+  String get mgsViewWeek => 'أسبوع';
+
+  @override
+  String get mgsViewMonth => 'شهر';
+
+  @override
+  String get mgsGroupFullShift => 'دوام كامل';
+
+  @override
+  String get mgsGroupPartShift => 'دوام جزئي';
+
+  @override
+  String get mgsGroupHourly => 'بالساعة';
+
+  @override
+  String get mgsGroupUnset => 'بلا ساعات عمل';
+
+  @override
+  String get mgsCategoryFullShift => 'شيفت كامل';
+
+  @override
+  String get mgsCategoryPartShift => 'شيفت جزئي';
+
+  @override
+  String get mgsCategoryHourly => 'بالساعة';
+
+  @override
+  String get mgsCategoryUnset => 'غير محدد';
+
+  @override
+  String get mgsStatusActive => 'نشط';
+
+  @override
+  String get mgsStatusTrial => 'تجريبي';
+
+  @override
+  String get mgsStatusPaused => 'متوقف مؤقتاً';
+
+  @override
+  String get mgsStatusMoved => 'نُقلت';
+
+  @override
+  String get mgsKindRegular => 'أساسية';
+
+  @override
+  String get mgsKindMakeup => 'تعويضية';
+
+  @override
+  String get mgsKindTrial => 'تجريبية';
+
+  @override
+  String get mgsKindGroup => 'حصة جروب';
+
+  @override
+  String get mgsOutcomeHeld => 'انعقدت';
+
+  @override
+  String get mgsOutcomeStudentApology => 'اعتذر الطالب';
+
+  @override
+  String get mgsOutcomeTeacherApology => 'اعتذر المعلم';
+
+  @override
+  String get mgsOutcomeStudentNoShow => 'غاب الطالب';
+
+  @override
+  String get mgsOutcomeTeacherNoShow => 'غاب المعلم';
+
+  @override
+  String get mgsOutcomeAdminCancelled => 'أُلغيت';
+
+  @override
+  String get mgsOutcomeRescheduled => 'نُقلت';
+
+  @override
+  String get mgsOutcomeSuspended => 'متوقفة';
+
+  @override
+  String get mgsWeekdayD6 => 'السبت';
+
+  @override
+  String get mgsWeekdayD7 => 'الأحد';
+
+  @override
+  String get mgsWeekdayD1 => 'الاثنين';
+
+  @override
+  String get mgsWeekdayD2 => 'الثلاثاء';
+
+  @override
+  String get mgsWeekdayD3 => 'الأربعاء';
+
+  @override
+  String get mgsWeekdayD4 => 'الخميس';
+
+  @override
+  String get mgsWeekdayD5 => 'الجمعة';
+
+  @override
+  String get mgsWeekdayShortD6 => 'سبت';
+
+  @override
+  String get mgsWeekdayShortD7 => 'أحد';
+
+  @override
+  String get mgsWeekdayShortD1 => 'اثنين';
+
+  @override
+  String get mgsWeekdayShortD2 => 'ثلاثاء';
+
+  @override
+  String get mgsWeekdayShortD3 => 'أربعاء';
+
+  @override
+  String get mgsWeekdayShortD4 => 'خميس';
+
+  @override
+  String get mgsWeekdayShortD5 => 'جمعة';
+
+  @override
+  String get mgsZoneCairo => 'القاهرة';
+
+  @override
+  String get mgsZoneDubai => 'الإمارات';
+
+  @override
+  String get mgsZoneRiyadh => 'السعودية';
+
+  @override
+  String get mgsZoneQatar => 'قطر';
+
+  @override
+  String get mgsZoneLondon => 'بريطانيا';
+
+  @override
+  String get mgsZoneNewYork => 'شرق أمريكا';
+
+  @override
+  String get mgsZoneChicago => 'وسط أمريكا';
+
+  @override
+  String get mgsZoneLosAngeles => 'غرب أمريكا';
+
+  @override
+  String mgsLessonsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حصة',
+      many: '$count حصة',
+      few: '$count حصص',
+      two: 'حصتان',
+      one: 'حصة واحدة',
+      zero: 'لا حصص',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mgsStudentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طالب',
+      many: '$count طالبًا',
+      few: '$count طلاب',
+      two: 'طالبان',
+      one: 'طالب واحد',
+      zero: 'لا طلاب',
+    );
+    return '$_temp0';
+  }
 }
