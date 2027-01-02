@@ -620,6 +620,10 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get appLockRequired =>
+      'Required for staff accounts: the app asks for Face ID, a fingerprint or the phone passcode when you open it.';
+
+  @override
   String get appLockToggleSubtitle =>
       'Ask to unlock when you return to the app';
 

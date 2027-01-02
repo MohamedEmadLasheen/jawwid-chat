@@ -83,6 +83,25 @@ void main() {
     expect(find.text(l10n.appLockUnavailable('android')), findsOneWidget);
   });
 
+  // PD-104: mandatory for staff, unchanged for parents and teachers.
+  testWidgets('PD-104: staff see the lock on and cannot switch it off', (tester) async {
+    final l10n = await pumpSettings(tester, role: UserRole.sales);
+
+    expect(toggle(tester).value, isTrue);
+    expect(toggle(tester).onChanged, isNull);
+    expect(find.text(l10n.appLockRequired), findsOneWidget);
+  });
+
+  testWidgets('PD-104: parents and teachers keep the switch, off and usable', (tester) async {
+    for (final role in const [UserRole.parent, UserRole.teacher]) {
+      final l10n = await pumpSettings(tester, role: role);
+      expect(toggle(tester).onChanged, isNotNull, reason: role.name);
+      expect(toggle(tester).value, isFalse, reason: role.name);
+      expect(find.text(l10n.appLockRequired), findsNothing, reason: role.name);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   // PD-56 (store compliance): parents and teachers delete their own account from Settings;
   // a staff account is closed by the administration, so Sales has no such row.
   for (final (role, shown) in const [(UserRole.parent, true), (UserRole.teacher, true), (UserRole.sales, false)]) {
@@ -258,10 +277,9 @@ void main() {
     expect(find.text(l10n.appLockTimeoutOneHour), findsOneWidget);
   });
 
-  testWidgets('staff (on by default) can turn it off', (tester) async {
+  // PD-104 replaced "staff can turn it off": the switch is locked on for staff.
+  testWidgets('staff (on, mandatory) tapping the switch changes nothing', (tester) async {
     await pumpSettings(tester, role: UserRole.sales);
-    expect(container.read(appLockControllerProvider).settings.enabled, isTrue);
-    // A cold start with the lock on is locked; Settings is reached after unlocking.
     world.authenticator.willAnswer(true);
     await container.read(appLockControllerProvider.notifier).unlock(reason: 'r');
     await tester.pumpAndSettle();
@@ -269,8 +287,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-app-lock')));
     await tester.pumpAndSettle();
 
-    expect(toggle(tester).value, isFalse);
-    expect(world.store.stored['u_sales']?.enabled, isFalse);
+    expect(toggle(tester).value, isTrue);
+    expect(world.store.stored['u_sales']?.enabled, isTrue);
   });
 
   // Owner 2026-10-24: Language and Appearance are single rows naming the current

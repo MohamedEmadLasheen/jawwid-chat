@@ -120,4 +120,11 @@ class PushPayloadTest {
         assertFalse(PushPayload.isReplyable(call + ("replyable" to "1")))
         assertFalse(PushPayload.isReplyable(reply + ("replyable" to "1") + ("conversationId" to "c-1")))
     }
+
+    @Test
+    fun cardBrandIsReadOnlyWhenPresent() {
+        assertEquals("جَوِّد", PushPayload.cardBrand(mapOf("cardBrand" to " جَوِّد ")))
+        assertNull(PushPayload.cardBrand(mapOf("callerDisplayName" to "Maryam")))
+        assertNull(PushPayload.cardBrand(mapOf("cardBrand" to "  ")))
+    }
 }

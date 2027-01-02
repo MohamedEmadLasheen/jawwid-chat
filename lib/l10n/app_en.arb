@@ -300,6 +300,7 @@
       }
     }
   },
+  "appLockRequired": "Required for staff accounts: the app asks for Face ID, a fingerprint or the phone passcode when you open it.",
   "appLockToggleSubtitle": "Ask to unlock when you return to the app",
   "appLockUnavailable": "{platform, select, android{Set up a fingerprint or a screen lock on this device to use app lock.} other{Set up Face ID, a fingerprint or a passcode on this device to use app lock.}}",
   "@appLockUnavailable": {

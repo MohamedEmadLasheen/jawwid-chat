@@ -81,6 +81,9 @@ object PushPayload {
         return if (verified) "$base \u2713" else base
     }
 
+    /** PD-104: a management account's push carries `cardBrand` («جَوِّد»), which replaces the academy's name on the card. */
+    fun cardBrand(data: Map<String, String>): String? = data["cardBrand"]?.trim()?.take(20)?.takeIf { it.isNotEmpty() }
+
     /** The banner's text: the server's rendered (generic) text, or the app's name. */
     fun title(data: Map<String, String>): String = data["title"]?.takeIf { it.isNotBlank() }?.take(200) ?: "Jawwid"
 

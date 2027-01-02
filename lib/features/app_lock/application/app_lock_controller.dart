@@ -37,6 +37,7 @@ class AppLockState {
     this.offerVisible = false,
     this.authenticating = false,
     this.lastAttemptFailed = false,
+    this.mandatory = false,
   });
 
   /// Whose preference [settings] is. Null when nobody is signed in.
@@ -62,6 +63,10 @@ class AppLockState {
   /// The last unlock attempt did not succeed.
   final bool lastAttemptFailed;
 
+  /// PD-104: a staff account. The lock cannot be switched off (the phone app keeps a management
+  /// session for ever, so the lock is what protects it). Parents and teachers keep the choice.
+  final bool mandatory;
+
   /// The lock is on AND can work on this device.
   bool get active => actorId != null && settings.enabled && available;
 
@@ -75,9 +80,11 @@ class AppLockState {
     bool? offerVisible,
     bool? authenticating,
     bool? lastAttemptFailed,
+    bool? mandatory,
   }) =>
       AppLockState(
         actorId: actorId,
+        mandatory: mandatory ?? this.mandatory,
         settings: settings ?? this.settings,
         available: available ?? this.available,
         phase: phase ?? this.phase,
@@ -214,8 +221,9 @@ class AppLockController extends Notifier<AppLockState> {
 
     var settings = stored ?? AppLockSettings.initial;
     final isStaff = principal.role == UserRole.sales;
-    if (stored == null && isStaff && available) {
-      // Staff: on by default. Recorded as answered so no offer is ever shown to them.
+    if (isStaff && available && !settings.enabled) {
+      // Staff: always on (PD-104), whether never chosen or switched off before the lock became mandatory.
+      // Recorded as answered so no offer is ever shown to them.
       settings = settings.copyWith(enabled: true, offerAnswered: true);
       unawaited(_persist(principal.id, settings));
     }
@@ -230,6 +238,7 @@ class AppLockController extends Notifier<AppLockState> {
       available: available,
       phase: lock ? AppLockPhase.locked : AppLockPhase.unlocked,
       offerVisible: offer,
+      mandatory: isStaff,
     );
   }
 
@@ -316,6 +325,8 @@ class AppLockController extends Notifier<AppLockState> {
     final actorId = state.actorId;
     if (actorId == null) return false;
     if (enabled && !state.available) return false;
+    // PD-104: staff cannot switch the lock off.
+    if (!enabled && state.mandatory) return false;
     if (enabled == state.settings.enabled) return true;
     if (enabled) {
       final generation = _generation;

@@ -529,7 +529,8 @@ extension AppDelegate: PKPushRegistryDelegate {
       verified: (data["verified"] as? String) == "1",
       callerDisplayName: data["callerDisplayName"] as? String,
       callerRole: data["callerRole"] as? String,
-      locale: data["locale"] as? String
+      locale: data["locale"] as? String,
+      cardBrand: data["cardBrand"] as? String
     ) { [weak self] in
       // Only now, and only if it is not already running.
       self?.ensureEngine()

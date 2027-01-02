@@ -642,6 +642,10 @@ class L10nAr extends L10n {
   }
 
   @override
+  String get appLockRequired =>
+      'مطلوب لحسابات الموظفين: يطلب التطبيق بصمة الوجه أو بصمة الإصبع أو رمز مرور الهاتف عند فتحه.';
+
+  @override
   String get appLockToggleSubtitle => 'اطلب فتح القفل عند العودة إلى التطبيق';
 
   @override
