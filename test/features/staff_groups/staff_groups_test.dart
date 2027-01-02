@@ -9,6 +9,7 @@ import 'package:jawwid_chat/core/data/fake_backend.dart';
 import 'package:jawwid_chat/core/data/fake_repositories.dart';
 import 'package:jawwid_chat/core/data/repositories.dart';
 import 'package:jawwid_chat/core/data/wire/wire_mappers.dart';
+import 'package:jawwid_chat/core/errors/app_error.dart';
 import 'package:jawwid_chat/design/theme.dart';
 import 'package:jawwid_chat/features/conversations/presentation/chats_screen.dart';
 import 'package:jawwid_chat/features/conversations/presentation/conversation_tile.dart';
@@ -22,7 +23,10 @@ import 'package:jawwid_chat/shared/models/conversation.dart';
 import 'package:jawwid_chat/shared/models/user_role.dart';
 
 class _FakeStaffGroups implements StaffGroupRepository {
-  _FakeStaffGroups({this.enabled = true, this.people = const []});
+  _FakeStaffGroups({this.enabled = true, this.people = const [], this.refusal});
+
+  /// When set, every change is refused with this (the server's own sentence reaches the screen).
+  final AppError? refusal;
 
   final bool enabled;
   final List<StaffGroupPerson> people;
@@ -48,7 +52,10 @@ class _FakeStaffGroups implements StaffGroupRepository {
   }
 
   @override
-  Future<void> rename(String conversationId, String title) async => calls.add('rename:$conversationId:$title');
+  Future<void> rename(String conversationId, String title) async {
+    if (refusal != null) throw refusal!;
+    calls.add('rename:$conversationId:$title');
+  }
   @override
   Future<void> addMember(String conversationId, StaffGroupPerson p) async =>
       calls.add('add:$conversationId:${p.actorId}:${p.actorKind}');
@@ -334,6 +341,25 @@ void main() {
         'leave:g1',
       ]);
       expect(left, isTrue);
+    });
+
+    testWidgets('a refused rename shows the server\'s own sentence, not a generic failure', (tester) async {
+      final repo = _FakeStaffGroups(
+        refusal: const AppError(AppErrorKind.forbidden, code: 'COMM.FORBIDDEN', serverMessage: 'Only the group admin may rename it.'),
+      );
+      await tester.pumpWidget(_harness(
+        role: UserRole.sales,
+        repo: repo,
+        groups: _Groups(const [_admin, _teacher]),
+        child: const StaffGroupInfoScreen(conversationId: 'g1'),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('تغيير اسم الجروب'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'اسم جديد');
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      expect(find.text('Only the group admin may rename it.'), findsOneWidget);
     });
 
     testWidgets('a plain member can only leave', (tester) async {

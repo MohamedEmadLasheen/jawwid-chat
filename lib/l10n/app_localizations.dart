@@ -11394,6 +11394,216 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'This page is being prepared and will arrive soon.'**
   String get manageSoonBody;
+
+  /// No description provided for @newChatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get newChatTooltip;
+
+  /// No description provided for @newChatDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with a person'**
+  String get newChatDirect;
+
+  /// No description provided for @newChatDirectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A one-to-one chat with a teacher, a colleague or a parent. Type part of a name to find a parent.'**
+  String get newChatDirectHint;
+
+  /// No description provided for @newChatDirectSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name'**
+  String get newChatDirectSearch;
+
+  /// No description provided for @newChatDirectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody matches that name.'**
+  String get newChatDirectNone;
+
+  /// No description provided for @newChatKindTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get newChatKindTeacher;
+
+  /// No description provided for @newChatKindStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Colleague'**
+  String get newChatKindStaff;
+
+  /// No description provided for @newChatKindParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get newChatKindParent;
+
+  /// No description provided for @newChatFamilyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New family group'**
+  String get newChatFamilyGroup;
+
+  /// No description provided for @newChatFamilyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A group about one or more children of one family who share a supervisor, with the parents and those children\'s teachers you choose.'**
+  String get newChatFamilyHint;
+
+  /// No description provided for @newChatFamilyPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get newChatFamilyPick;
+
+  /// No description provided for @newChatFamilyChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Children'**
+  String get newChatFamilyChildren;
+
+  /// No description provided for @newChatFamilyParents.
+  ///
+  /// In en, this message translates to:
+  /// **'Parents'**
+  String get newChatFamilyParents;
+
+  /// No description provided for @newChatFamilyTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers'**
+  String get newChatFamilyTeachers;
+
+  /// No description provided for @newChatFamilyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name (optional)'**
+  String get newChatFamilyTitle;
+
+  /// No description provided for @newChatFamilyOtherSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Different supervisor — separate group'**
+  String get newChatFamilyOtherSupervisor;
+
+  /// No description provided for @newChatFamilyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No children in your charge to make a group about.'**
+  String get newChatFamilyNone;
+
+  /// No description provided for @newChatFamilyNoParents.
+  ///
+  /// In en, this message translates to:
+  /// **'No parent of this family may message.'**
+  String get newChatFamilyNoParents;
+
+  /// No description provided for @newChatFamilyNoTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'No active teacher for the chosen children.'**
+  String get newChatFamilyNoTeachers;
+
+  /// No description provided for @newChatFamilyPickChild.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one child.'**
+  String get newChatFamilyPickChild;
+
+  /// No description provided for @newChatFamilyCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get newChatFamilyCreate;
+
+  /// No description provided for @newChatFamilyPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a family'**
+  String get newChatFamilyPickTitle;
+
+  /// No description provided for @newChatJoinGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a group'**
+  String get newChatJoinGroup;
+
+  /// No description provided for @newChatJoinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups of your teachers\' students. Members see that you joined.'**
+  String get newChatJoinHint;
+
+  /// No description provided for @newChatJoinSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by student or teacher'**
+  String get newChatJoinSearch;
+
+  /// No description provided for @newChatJoinEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups of your teachers. Ask the Teachers Manager.'**
+  String get newChatJoinEmpty;
+
+  /// No description provided for @newChatJoinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get newChatJoinAction;
+
+  /// No description provided for @newChatJoinOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get newChatJoinOpen;
+
+  /// No description provided for @newChatJoinJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get newChatJoinJoined;
+
+  /// No description provided for @newChatJoinMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get newChatJoinMember;
+
+  /// No description provided for @newChatJoinTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher: {name}'**
+  String newChatJoinTeacher(String name);
+
+  /// No description provided for @supervisionSeatBar.
+  ///
+  /// In en, this message translates to:
+  /// **'You joined this chat to support. Members can see you.'**
+  String get supervisionSeatBar;
+
+  /// No description provided for @supervisionSeatLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get supervisionSeatLeave;
+
+  /// No description provided for @familyGroupRenameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get familyGroupRenameLabel;
+
+  /// No description provided for @familyGroupRenameAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get familyGroupRenameAction;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

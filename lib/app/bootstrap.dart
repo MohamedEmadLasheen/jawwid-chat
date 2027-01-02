@@ -42,6 +42,8 @@ import '../core/storage/browser_token_store.dart';
 import '../core/storage/secure_token_store.dart';
 import '../core/storage/token_store_factory.dart';
 import '../core/time/time_zone_api.dart';
+import '../features/new_chat/application/new_chat_providers.dart';
+import '../features/new_chat/data/new_chat_repository.dart';
 import '../features/app_update/data/app_update_repository.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/application/pending_sign_out.dart';
@@ -264,6 +266,7 @@ List<Override> _httpOverrides() {
       HttpGroupRepository(client: client),
     ),
     groupStaffRepositoryProvider.overrideWithValue(HttpGroupStaffRepository(client: client)),
+    newChatRepositoryProvider.overrideWithValue(HttpNewChatRepository(client: client)),
     staffGroupRepositoryProvider.overrideWithValue(
       HttpStaffGroupRepository(
         client: client,
