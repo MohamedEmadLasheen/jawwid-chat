@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../new_chat/application/new_chat_providers.dart';
+import '../../new_chat/presentation/family_group_rename_tile.dart';
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../core/data/repositories.dart';
@@ -101,6 +103,9 @@ class ConversationProfileScreen extends ConsumerWidget {
               if (!value.isGroup) ConversationBlockTile(conversationId: conversationId),
               // A supervisor brings any staff member into the group; absent unless the server allows it.
               if (value.isGroup) AddStaffToGroupTile(conversationId: conversationId),
+              // A family group's name, for whoever the server says manages it (`viewerMayRename`).
+              if (value.isGroup && value.mayRename && ref.watch(newChatEntryEnabledProvider))
+                FamilyGroupRenameTile(conversationId: conversationId, currentTitle: value.subject.displayName),
               // PD-15: each child of the group -- age, course, times, package. A family
               // group names no single learner, so each child's progress and Materials
               // come with that child's card here (a learner group shows them below).

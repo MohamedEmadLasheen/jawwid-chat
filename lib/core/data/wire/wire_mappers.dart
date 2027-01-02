@@ -399,6 +399,7 @@ abstract final class WireMappers {
       paymentLock: paymentLock(json['paymentLock']),
       packageClosure: packageClosure(json['packageClosure']),
       mayChangePhoto: json['viewerMayChangePhoto'] == true,
+      mayRename: json['viewerMayRename'] == true,
       hasOwnPhoto: json['hasOwnPhoto'] == true,
       lessonLink: lessonLink(json['lessonLink']),
       mayDeleteArchived: json['archiveKind'] != null && json['viewerMayDeleteArchived'] == true,

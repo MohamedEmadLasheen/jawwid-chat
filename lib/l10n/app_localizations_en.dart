@@ -6882,4 +6882,119 @@ class L10nEn extends L10n {
   @override
   String get manageSoonBody =>
       'This page is being prepared and will arrive soon.';
+
+  @override
+  String get newChatTooltip => 'New chat';
+
+  @override
+  String get newChatDirect => 'Chat with a person';
+
+  @override
+  String get newChatDirectHint =>
+      'A one-to-one chat with a teacher, a colleague or a parent. Type part of a name to find a parent.';
+
+  @override
+  String get newChatDirectSearch => 'Search by name';
+
+  @override
+  String get newChatDirectNone => 'Nobody matches that name.';
+
+  @override
+  String get newChatKindTeacher => 'Teacher';
+
+  @override
+  String get newChatKindStaff => 'Colleague';
+
+  @override
+  String get newChatKindParent => 'Parent';
+
+  @override
+  String get newChatFamilyGroup => 'New family group';
+
+  @override
+  String get newChatFamilyHint =>
+      'A group about one or more children of one family who share a supervisor, with the parents and those children\'s teachers you choose.';
+
+  @override
+  String get newChatFamilyPick => 'Family';
+
+  @override
+  String get newChatFamilyChildren => 'Children';
+
+  @override
+  String get newChatFamilyParents => 'Parents';
+
+  @override
+  String get newChatFamilyTeachers => 'Teachers';
+
+  @override
+  String get newChatFamilyTitle => 'Group name (optional)';
+
+  @override
+  String get newChatFamilyOtherSupervisor =>
+      'Different supervisor — separate group';
+
+  @override
+  String get newChatFamilyNone =>
+      'No children in your charge to make a group about.';
+
+  @override
+  String get newChatFamilyNoParents => 'No parent of this family may message.';
+
+  @override
+  String get newChatFamilyNoTeachers =>
+      'No active teacher for the chosen children.';
+
+  @override
+  String get newChatFamilyPickChild => 'Choose at least one child.';
+
+  @override
+  String get newChatFamilyCreate => 'Create group';
+
+  @override
+  String get newChatFamilyPickTitle => 'Choose a family';
+
+  @override
+  String get newChatJoinGroup => 'Join a group';
+
+  @override
+  String get newChatJoinHint =>
+      'Groups of your teachers\' students. Members see that you joined.';
+
+  @override
+  String get newChatJoinSearch => 'Search by student or teacher';
+
+  @override
+  String get newChatJoinEmpty =>
+      'No groups of your teachers. Ask the Teachers Manager.';
+
+  @override
+  String get newChatJoinAction => 'Join';
+
+  @override
+  String get newChatJoinOpen => 'Open';
+
+  @override
+  String get newChatJoinJoined => 'Joined';
+
+  @override
+  String get newChatJoinMember => 'Member';
+
+  @override
+  String newChatJoinTeacher(String name) {
+    return 'Teacher: $name';
+  }
+
+  @override
+  String get supervisionSeatBar =>
+      'You joined this chat to support. Members can see you.';
+
+  @override
+  String get supervisionSeatLeave => 'Leave';
+
+  @override
+  String get familyGroupRenameLabel => 'Group name';
+
+  @override
+  String get familyGroupRenameAction => 'Rename';
 }

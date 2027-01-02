@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../new_chat/presentation/new_chat_sheet.dart';
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../core/errors/app_error.dart';
@@ -173,7 +174,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               fontWeight: FontWeight.w700,
             ),
         // PD-34: the Notification Center, with the unread count.
-        actions: const [_ArchiveButton(), _NewStaffGroupButton(), NotificationBell(), _OverflowMenu()],
+        actions: const [_ArchiveButton(), _NewStaffGroupButton(), NewChatButton(), NotificationBell(), _OverflowMenu()],
       ),
       body: Column(
         children: [

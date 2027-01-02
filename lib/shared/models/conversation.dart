@@ -242,6 +242,7 @@ class Conversation {
     this.paymentLock,
     this.packageClosure,
     this.mayChangePhoto = false,
+    this.mayRename = false,
     this.hasOwnPhoto = false,
     this.lessonLink,
     this.mayDeleteArchived = false,
@@ -356,6 +357,9 @@ class Conversation {
   /// manager or teacher in the group gets true). The server enforces it on every write; this only shows the control.
   final bool mayChangePhoto;
 
+  /// A family group, for staff: the server says this viewer manages it and may rename it (`viewerMayRename`).
+  final bool mayRename;
+
   /// PD-71: the group has a photo of its OWN (so "Remove" means something), as opposed to showing its one child's photo.
   final bool hasOwnPhoto;
 
@@ -469,6 +473,7 @@ class Conversation {
       paymentLock: paymentLock,
       packageClosure: packageClosure,
       mayChangePhoto: mayChangePhoto,
+      mayRename: mayRename,
       hasOwnPhoto: hasOwnPhoto,
       lessonLink: lessonLink != null ? lessonLink() : this.lessonLink,
       mayDeleteArchived: mayDeleteArchived,
