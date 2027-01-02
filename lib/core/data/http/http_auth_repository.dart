@@ -351,6 +351,7 @@ class HttpAuthRepository implements AuthRepository, SignOutReporting, SignOutSer
       // PD-58: absent on the API before ENG-10 (null: no gate); otherwise read fail-closed.
       legal: LegalStatus.fromBody(actor),
       access: access,
+      staffRole: actor['staffRole'] is String ? actor['staffRole']! as String : null,
     );
   }
 

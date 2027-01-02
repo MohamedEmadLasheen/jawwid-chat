@@ -62,7 +62,13 @@ class AdminWebConfig {
 /// The Admin Web pages a Management tab may show. A fixed list: a route parameter never becomes a path.
 enum ManageArea {
   schedule('/schedule'),
-  home('/today');
+  home('/today'),
+  // Role tabs (flag off by default): Admin Web's own pages stand in until a native screen exists.
+  payroll('/payroll'),
+  sales('/trials'),
+  teachers('/teachers'),
+  students('/students'),
+  payments('/payments');
 
   const ManageArea(this.webPath);
   final String webPath;

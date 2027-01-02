@@ -4130,5 +4130,15 @@
         "type": "String"
       }
     }
-  }
+  },
+  "tabHome": "Home",
+  "tabPayroll": "Payroll",
+  "tabAcademy": "Academy",
+  "tabOperations": "Operations",
+  "tabSales": "Sales",
+  "tabTeachers": "Teachers",
+  "tabMyStudents": "My students",
+  "tabMyTasks": "My tasks",
+  "manageSoonTitle": "Coming soon",
+  "manageSoonBody": "This page is being prepared and will arrive soon."
 }

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/tokens.dart';
+import '../../features/management/application/role_tabs_flag.dart';
 import '../../features/conversations/application/conversations_controller.dart';
 import '../../features/notifications/presentation/push_health_banner.dart';
 import '../../features/notifications/presentation/push_permission_explainer_host.dart';
 import '../../features/profile/presentation/location_prompt_gate.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/models/auth.dart';
+import '../../shared/models/management_kind.dart';
 import '../../shared/models/user_role.dart';
 
 /// One destination in a bottom tab bar.
@@ -118,12 +120,43 @@ abstract final class Shells {
     label: _manageLabel,
   );
 
+  static ShellDestination _manage(String area, IconData icon, IconData selected, String Function(L10n) label) =>
+      ShellDestination(route: '/manage/$area', icon: icon, selectedIcon: selected, label: label);
+
+  static final _roleHome = _manage('home', Icons.home_outlined, Icons.home, _homeLabel);
+  static final _roleSchedule = _manage('schedule', Icons.calendar_month_outlined, Icons.calendar_month, _scheduleLabel);
+  static final _rolePayroll = _manage('payroll', Icons.payments_outlined, Icons.payments, _payrollLabel);
+  static final _roleAcademy = _manage('academy', Icons.school_outlined, Icons.school, _academyLabel);
+  static final _roleOperations = _manage('operations', Icons.settings_suggest_outlined, Icons.settings_suggest, _operationsLabel);
+  static final _roleSales = _manage('sales', Icons.trending_up_outlined, Icons.trending_up, _salesLabel);
+  static final _roleTeachers = _manage('teachers', Icons.groups_outlined, Icons.groups, _teachersLabel);
+  static final _roleStudents = _manage('students', Icons.child_care_outlined, Icons.child_care, _myStudentsLabel);
+  static final _rolePayments = _manage('payments', Icons.receipt_long_outlined, Icons.receipt_long, _paymentsLabel);
+  static final _roleTasks = _manage('tasks', Icons.task_alt_outlined, Icons.task_alt, _myTasksLabel);
+
+  /// The per-role tab sets, first tab first. Search and the bell live at the top of the screens, and calls
+  /// live inside each chat, so there is no Calls tab here. The same tab never appears twice.
+  static List<ShellDestination> roleTabsFor(ManagementKind kind) => switch (kind) {
+    ManagementKind.superAdmin => [_roleHome, chats, _roleSchedule, _rolePayroll, _roleAcademy],
+    ManagementKind.operationsManager => [chats, _roleSchedule, _roleOperations, _rolePayroll, _roleTasks],
+    ManagementKind.salesManager => [chats, _roleSchedule, _roleSales, _rolePayroll, _roleTasks],
+    ManagementKind.teachersManager || ManagementKind.teachersSupervisor => [chats, _roleSchedule, _roleTeachers, _rolePayroll, _roleTasks],
+    ManagementKind.supervisor => [chats, _roleSchedule, _roleStudents, _rolePayments, _roleTasks],
+    // The Sales member's Payments is the native screen the Sales tabs already had.
+    ManagementKind.salesMember => [chats, _roleSchedule, _roleSales, salesPayments, _roleTasks],
+  };
+
   /// The tabs of one signed-in account. A management account (the app's `sales` role) gets Chats and Calls
   /// (native), the Schedule and Management pages of Admin Web when the server opens the calendar, and Settings;
   /// Payments stays the Sales department's (and the super admin's) as before. Offering a tab is UX only: the
   /// server answers every request. Parents and teachers are unchanged.
-  static List<ShellDestination> forUser(AuthUser user) {
+  ///
+  /// [roleTabs] (default [kRoleTabs], off) gives a management account whose kind the server facts identify
+  /// its own tab set; any other account, and every account while the flag is off, keeps the list below.
+  static List<ShellDestination> forUser(AuthUser user, {bool roleTabs = kRoleTabs}) {
     if (user.role != UserRole.sales) return forRole(user.role);
+    final kind = user.managementKind;
+    if (roleTabs && kind != null) return roleTabsFor(kind);
     return [
       chats,
       destinations[1],
@@ -146,6 +179,14 @@ abstract final class Shells {
     UserRole.sales => [chats, destinations[1], salesPayments, destinations[2]],
   };
 
+  static String _homeLabel(L10n l10n) => l10n.tabHome;
+  static String _payrollLabel(L10n l10n) => l10n.tabPayroll;
+  static String _academyLabel(L10n l10n) => l10n.tabAcademy;
+  static String _operationsLabel(L10n l10n) => l10n.tabOperations;
+  static String _salesLabel(L10n l10n) => l10n.tabSales;
+  static String _teachersLabel(L10n l10n) => l10n.tabTeachers;
+  static String _myStudentsLabel(L10n l10n) => l10n.tabMyStudents;
+  static String _myTasksLabel(L10n l10n) => l10n.tabMyTasks;
   static String _manageLabel(L10n l10n) => l10n.tabManagement;
   static String _chatsLabel(L10n l10n) => l10n.tabChats;
   static String _callsLabel(L10n l10n) => l10n.callHistoryTitle;

@@ -11334,6 +11334,66 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Teacher\'s note about {name}'**
   String groupTeacherNoteFor(String name);
+
+  /// No description provided for @tabHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get tabHome;
+
+  /// No description provided for @tabPayroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll'**
+  String get tabPayroll;
+
+  /// No description provided for @tabAcademy.
+  ///
+  /// In en, this message translates to:
+  /// **'Academy'**
+  String get tabAcademy;
+
+  /// No description provided for @tabOperations.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations'**
+  String get tabOperations;
+
+  /// No description provided for @tabSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales'**
+  String get tabSales;
+
+  /// No description provided for @tabTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers'**
+  String get tabTeachers;
+
+  /// No description provided for @tabMyStudents.
+  ///
+  /// In en, this message translates to:
+  /// **'My students'**
+  String get tabMyStudents;
+
+  /// No description provided for @tabMyTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'My tasks'**
+  String get tabMyTasks;
+
+  /// No description provided for @manageSoonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get manageSoonTitle;
+
+  /// No description provided for @manageSoonBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is being prepared and will arrive soon.'**
+  String get manageSoonBody;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

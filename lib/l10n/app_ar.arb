@@ -2619,5 +2619,15 @@
         "type": "String"
       }
     }
-  }
+  },
+  "tabHome": "الرئيسية",
+  "tabPayroll": "المرتبات",
+  "tabAcademy": "الأكاديمية",
+  "tabOperations": "العمليات",
+  "tabSales": "المبيعات",
+  "tabTeachers": "المعلمون",
+  "tabMyStudents": "طلابي",
+  "tabMyTasks": "مهامي",
+  "manageSoonTitle": "قريباً",
+  "manageSoonBody": "هذه الصفحة قيد الإعداد وستصل قريباً."
 }

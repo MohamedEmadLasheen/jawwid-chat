@@ -1,4 +1,5 @@
 import 'legal.dart';
+import 'management_kind.dart';
 import 'user_role.dart';
 
 /// Failures the *client* decides, as opposed to the `AUTH.*` codes the backend sends.
@@ -79,6 +80,7 @@ class AuthUser {
     this.isSuperAdmin = false,
     this.legal,
     this.access = StaffAccess.none,
+    this.staffRole,
   });
 
   final String id;
@@ -104,6 +106,16 @@ class AuthUser {
   /// tabs to offer; the server answers every request on its own. [StaffAccess.none] for parent/teacher.
   final StaffAccess access;
 
+  /// `GET /me`'s `staffRole` for a staff principal (`super_admin | manager | admin | coverage`), else null.
+  /// With [access] it decides [managementKind]; never a name.
+  final String? staffRole;
+
+  /// Which of the seven management kinds this account is (server facts only), or null when they do not
+  /// identify one. See [managementKindOf].
+  ManagementKind? get managementKind => role == UserRole.sales
+      ? managementKindOf(staffRole: staffRole, access: access)
+      : null;
+
   /// The same principal with another [legal] block; everything else unchanged.
   AuthUser withLegal(LegalStatus? legal) => AuthUser(
     id: id,
@@ -115,6 +127,7 @@ class AuthUser {
     isSuperAdmin: isSuperAdmin,
     legal: legal,
     access: access,
+    staffRole: staffRole,
   );
 
   bool get isParent => role == UserRole.parent;

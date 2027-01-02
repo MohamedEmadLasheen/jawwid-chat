@@ -27,6 +27,7 @@ import '../features/moderation/presentation/blocked_people_screen.dart';
 import '../features/moderation/presentation/my_reports_screen.dart';
 import '../features/management/application/admin_web_config.dart';
 import '../features/management/presentation/admin_web_screen.dart';
+import '../features/management/presentation/manage_placeholder_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
 import '../features/presence/application/presence.dart';
@@ -213,10 +214,23 @@ const shellTabPaths = <String>{
   Routes.salesPayments,
   '/manage/schedule',
   '/manage/home',
+  ..._roleTabPaths,
   Routes.boards,
   Routes.subscriptions,
   Routes.myPayments,
 };
+
+/// The extra tab paths of the per-role management tab sets (the `kRoleTabs` flag, off by default).
+const _roleTabPaths = <String>[
+  '/manage/payroll',
+  '/manage/sales',
+  '/manage/teachers',
+  '/manage/students',
+  '/manage/payments',
+  '/manage/academy',
+  '/manage/operations',
+  '/manage/tasks',
+];
 
 /// Whether [location] (a path, with or without a query) is one of the shell's tabs.
 bool isShellTab(String location) => shellTabPaths.contains(Uri.parse(location).path);
@@ -331,6 +345,46 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/manage/home',
             pageBuilder: (context, state) =>
                 _still(state, const AdminWebScreen(key: ValueKey('manage-home'), area: ManageArea.home)),
+          ),
+          GoRoute(
+            path: '/manage/payroll',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-payroll'), area: ManageArea.payroll)),
+          ),
+          GoRoute(
+            path: '/manage/sales',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-sales'), area: ManageArea.sales)),
+          ),
+          GoRoute(
+            path: '/manage/teachers',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-teachers'), area: ManageArea.teachers)),
+          ),
+          GoRoute(
+            path: '/manage/students',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-students'), area: ManageArea.students)),
+          ),
+          GoRoute(
+            path: '/manage/payments',
+            pageBuilder: (context, state) =>
+                _still(state, const AdminWebScreen(key: ValueKey('manage-payments'), area: ManageArea.payments)),
+          ),
+          GoRoute(
+            path: '/manage/academy',
+            pageBuilder: (context, state) =>
+                _still(state, const ManagePlaceholderScreen(key: ValueKey('manage-academy'))),
+          ),
+          GoRoute(
+            path: '/manage/operations',
+            pageBuilder: (context, state) =>
+                _still(state, const ManagePlaceholderScreen(key: ValueKey('manage-operations'))),
+          ),
+          GoRoute(
+            path: '/manage/tasks',
+            pageBuilder: (context, state) =>
+                _still(state, const ManagePlaceholderScreen(key: ValueKey('manage-tasks'))),
           ),
           GoRoute(
             path: Routes.boards,
@@ -592,6 +646,9 @@ String? _redirect(Ref ref, String location) {
   // so I see my chats" is the whole mental model, and a dashboard stop on the way would
   // undo it on every single launch.
   if (atEntry) return Routes.chats;
+
+  // Stories are for parents and teachers: management accounts (super admin, managers, supervisors) have none.
+  if (location.startsWith('/stories/') && ref.read(currentRoleProvider) == UserRole.sales) return Routes.chats;
 
   // Home and Groups are gone. Both were views of the same conversations, so both forward
   // to the list that now holds them; Groups arrives at Chats, where the Groups chip is one
