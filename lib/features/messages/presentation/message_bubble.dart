@@ -20,6 +20,7 @@ import '../../moderation/presentation/block_actions.dart';
 import '../../stickers/presentation/sticker_picture.dart';
 import '../../supervision/presentation/supervision_card_view.dart';
 import '../../trials/presentation/trial_card_view.dart';
+import 'chat_staff_parts.dart';
 import 'shield_widgets.dart';
 import 'system_message_text.dart';
 import 'voice_message_player.dart';
@@ -43,6 +44,7 @@ class MessageBubble extends StatelessWidget {
     this.onTap,
     this.onTapReply,
     this.onToggleReaction,
+    this.onShowReactors,
     this.onOpenAttachment,
     this.uploadProgress,
     this.onCancelUpload,
@@ -92,6 +94,9 @@ class MessageBubble extends StatelessWidget {
 
   /// Add, replace or remove the viewer's reaction by tapping a chip.
   final void Function(String emoji)? onToggleReaction;
+
+  /// "Who reacted": set only for a management account, whose reactions carry names (web `ReactionsWho`).
+  final VoidCallback? onShowReactors;
 
   /// Open a photo full-screen, or a document.
   final void Function(Attachment attachment)? onOpenAttachment;
@@ -147,6 +152,7 @@ class MessageBubble extends StatelessWidget {
         : lessonCardView(context, card, foreground, conversationId: message.conversationId) ??
             supervisionCardView(context, card, foreground) ??
             trialCardView(context, card, foreground) ??
+            caseEscalatedCardView(context, card, foreground) ??
             scheduledCallCardView(context, card, foreground,
                 conversationId: message.conversationId);
 
@@ -267,12 +273,13 @@ class MessageBubble extends StatelessWidget {
                       ),
                     ),
                   // A substitute wrote this under the covering supervisor's name; the teacher is told who really did.
-                  if (message.sentByName != null)
+                  // DEC-26 (staff): the server's attribution says it for each side (web `ChatThread`).
+                  if (message.attribution?.viaCover == true || message.sentByName != null)
                     Padding(
                       key: const ValueKey('message-sent-by-covering'),
                       padding: const EdgeInsets.only(bottom: Spacing.spacing1),
                       child: Text(
-                        l10n.sentByCoveringLabel(message.sentByName!, message.authorName),
+                        coveringLabel(l10n, message),
                         style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ),
@@ -430,6 +437,7 @@ class MessageBubble extends StatelessWidget {
                 _ReactionChips(
                   reactions: message.reactions,
                   onToggle: onToggleReaction,
+                  onShowReactors: onShowReactors,
                 ),
             ],
           ),
@@ -823,16 +831,33 @@ class _QuotedMessage extends StatelessWidget {
   }
 }
 
+/// The line "sent by X on behalf of Y" (DEC-26; web `ChatThread`): the attribution when the server sent one, else the
+/// older `sentBy` name.
+String coveringLabel(L10n l10n, Message message) {
+  final a = message.attribution;
+  if (a != null && a.viaCover) {
+    final shownAs = a.shownAsName;
+    if (shownAs == null || shownAs.isEmpty) {
+      return l10n.sentByCoveringNoSupervisor(a.senderName.isEmpty ? message.authorName : a.senderName);
+    }
+    if (a.mine) return l10n.sentByYouCovering(shownAs);
+    if (a.underMyName) return l10n.sentByForYou(a.senderName);
+    return l10n.sentByCoveringLabel(a.senderName, shownAs);
+  }
+  return l10n.sentByCoveringLabel(message.sentByName ?? '', message.authorName);
+}
+
 /// The reactions on a message, under its bubble.
 ///
 /// Deliberately outside the bubble rather than inside it: a reaction is a note
 /// *about* the message, and putting it in the same box makes a long message
 /// with four reactions read as a message that ends in emoji.
 class _ReactionChips extends StatelessWidget {
-  const _ReactionChips({required this.reactions, this.onToggle});
+  const _ReactionChips({required this.reactions, this.onToggle, this.onShowReactors});
 
   final List<Reaction> reactions;
   final void Function(String emoji)? onToggle;
+  final VoidCallback? onShowReactors;
 
   @override
   Widget build(BuildContext context) {
@@ -898,6 +923,13 @@ class _ReactionChips extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          if (onShowReactors != null)
+            ActionChip(
+              key: const ValueKey('reactions-who'),
+              label: Text(l10n.reactionsWhoAction, style: theme.textTheme.labelSmall),
+              visualDensity: VisualDensity.compact,
+              onPressed: onShowReactors,
             ),
         ],
       ),

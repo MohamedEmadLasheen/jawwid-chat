@@ -18,6 +18,7 @@ import '../features/auth/application/auth_controller.dart';
 import '../features/auth/domain/auth_state.dart';
 import '../features/conversations/data/people_search_repository.dart';
 import '../features/messages/application/chat_typing_channel.dart';
+import '../features/messages/data/chat_record_repository.dart';
 import '../features/messages/data/chat_theme_repository.dart';
 import '../features/messages/data/mention_repository.dart';
 import '../features/messages/data/message_marks_repository.dart';
@@ -197,6 +198,11 @@ final messageSearchRepositoryProvider = Provider<MessageSearchRepository>((ref) 
 /// offers no @ list (a message still sends as plain text).
 final mentionRepositoryProvider = Provider<MentionRepository>((ref) {
   return const NoMentionRepository();
+});
+
+/// The super admin's export and full record of one chat. A harmless default: a build without the routes offers neither.
+final chatRecordRepositoryProvider = Provider<ChatRecordRepository>((ref) {
+  return const NoChatRecordRepository();
 });
 
 /// Profile photos (own and, for a parent, the children's). A harmless default:

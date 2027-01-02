@@ -14,6 +14,12 @@ import '../../../shared/utils/text_direction.dart';
 /// At most this many destinations per forward (owner decision 2026-10-19).
 const kForwardMaxTargets = 10;
 
+/// At most this many messages per forward (the server's `MessageService.MAX_FORWARD_MESSAGES`).
+const kForwardMaxMessages = 30;
+
+/// Whether a forward of [count] messages is over the server's cap (refused before asking where to).
+bool forwardOverMessageLimit(int count) => count > kForwardMaxMessages;
+
 /// Pick the chats to forward into (ported from the phase-7 sheet, 4913d0f).
 ///
 /// The list is the user's OWN chat list, already scoped by the server to what

@@ -60,6 +60,8 @@ import '../data/scheduled_message_repository.dart';
 import '../domain/typing_sender.dart';
 import 'attachment_preview.dart';
 import 'chat_activity_bubble.dart';
+import 'chat_record_sheets.dart';
+import 'chat_staff_parts.dart';
 import 'chat_status_line.dart';
 import 'chat_theme_sheet.dart';
 import 'chat_video_screen.dart';
@@ -73,6 +75,7 @@ import 'message_info_sheet.dart';
 import 'package_closed_panel.dart';
 import 'payment_lock_banner.dart';
 import 'pinned_banner.dart';
+import 'reactions_who_sheet.dart';
 import 'schedule_send_sheet.dart';
 import 'scheduled_messages_sheet.dart';
 import 'search_filter_bar.dart';
@@ -595,6 +598,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
   }
 
+  /// What this viewer may do to other people's messages here, from the server's own answers (`viewerModerates`, the
+  /// `/me` staff role). Empty for a parent or a teacher, whose menu does not change.
+  MessageRights get _rights {
+    if (_roleOf(ref) != UserRole.sales) return MessageRights.none;
+    String? staffRole;
+    try {
+      staffRole = ref.read(authControllerProvider).user?.staffRole;
+    } on Object {
+      staffRole = null;
+    }
+    return MessageRights(
+      isStaff: true,
+      isManager: staffRole == 'manager',
+      moderates: widget.conversation?.viewerModerates ?? const {},
+    );
+  }
+
+  /// PD-36: the open summons this viewer has not answered, when they are not a member (staff only).
+  ViewerMention? get _mentionSummons {
+    final c = widget.conversation;
+    // Cheapest first: most chats carry no mention, and then nothing else is read.
+    if (c == null || c.viewerMention == null || c.members.isEmpty || _roleOf(ref) != UserRole.sales) return null;
+    return mentionSummonsFor(c, ref.watch(principalIdProvider)) ? c.viewerMention : null;
+  }
+
   /// PD-81 "Send later": staff and teachers only (the server refuses everyone else), and only where this
   /// build has the routes.
   bool get _canSendLater {
@@ -746,6 +774,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       withMarks: marks.isAvailable,
       withInfo: info.isAvailable,
       withReport: ref.read(moderationRepositoryProvider).isAvailable,
+      rights: _rights,
     );
     if (result == null || !mounted) return;
 
@@ -806,6 +835,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// and each destination writable, and copies media; a refusal surfaces
   /// through [_guard].
   Future<void> _forward(List<String> messageIds) async {
+    // The server's own cap (`MessageService.MAX_FORWARD_MESSAGES`): say so before asking where to, not after.
+    if (forwardOverMessageLimit(messageIds.length)) {
+      _say(L10n.of(context).forwardMaxMessages);
+      return;
+    }
     final targets = await showForwardSheet(context);
     if (targets == null || targets.isEmpty || !mounted) return;
     final l10n = L10n.of(context);
@@ -1658,6 +1692,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                 ),
                           ),
                         ),
+                      // A management account also reads the subject, the members, its labels and the family's money.
+                      if (widget.conversation != null && _roleOf(ref) == UserRole.sales)
+                        ChatHeaderStaffInfo(conversation: widget.conversation!, onOpenFamily: widget.onOpenProfile),
                     ],
                   ),
                 ),
@@ -1730,13 +1767,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               financial: ref.watch(currentRoleProvider) != UserRole.teacher,
               onOpenSubscriptions: widget.onOpenSubscriptions,
             ),
+          if (widget.conversation case final c? when c.packageExtras.isNotEmpty && _roleOf(ref) != UserRole.parent)
+            PackageExtrasBanner(extras: c.packageExtras),
           ?widget.addedStaffBar,
+          // PD-36: asked in while not a member -- the banner asks them to join (or step into a 1:1) visibly.
+          if (_mentionSummons case final summons?)
+            MentionBanner(conversation: widget.conversation!, mention: summons, guard: _guard),
           // PD-57: a direct chat with someone the user blocked says so where the composer was.
           // PD-63 stage 4: a parent's group with a finished package is read-only; this says why and how to renew.
           // PD-95: a colleague's shared draft in this chat (staff only; the server sends none to anyone else).
           ColleagueDraftsStrip(conversationId: widget.conversationId),
           if (_selecting && _iosSelect)
             _selectionBottomBar(state)
+          else if (_mentionSummons != null)
+            const SizedBox.shrink()
           else if (widget.conversation?.packageClosure case final closure? when !closure.canWrite)
             PackageClosedPanel(closure: closure, onOpenSubscriptions: widget.onOpenSubscriptions)
           else
@@ -1999,6 +2043,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         ? null
                         : (emoji) =>
                             _guard(() => controller.toggleReaction(message, emoji)),
+                    // A management account reads who reacted (names are the server's); nobody else's bubble changes.
+                    onShowReactors: message.id != null && _roleOf(ref) == UserRole.sales
+                        ? () => unawaited(showReactionsWhoSheet(context, message.reactions))
+                        : null,
                     onOpenAttachment: (attachment) =>
                         _openAttachment(message, attachment),
                     // PARENT-017: a sending video shows how far it is, and can be taken back.
@@ -2226,10 +2274,30 @@ class _DaySeparator extends StatelessWidget {
 /// latter is offered under the SAME server answer that draws the call button --
 /// absent, not disabled, when the viewer may not start a call here (PD-7,
 /// non-members). The menu itself is absent when it would be empty.
+/// The signed-in role, or null when the session has none yet (a test, a build without a session).
+UserRole? _roleOf(WidgetRef ref) {
+  try {
+    // read, not watch: the role changes only with a sign-in, which rebuilds the whole app; and this is also called from
+    // event handlers, where watching is not allowed.
+    return ref.read(currentRoleProvider);
+  } on Object {
+    return null;
+  }
+}
+
 /// Staff (the Sales seat, which the super admin also uses). False when the session has no role yet.
 bool _viewerIsStaff(WidgetRef ref) {
   try {
     return ref.watch(currentRoleProvider) == UserRole.sales;
+  } on Object {
+    return false;
+  }
+}
+
+/// The organization's super admin (server `/me`), false when the session has none yet.
+bool _viewerIsSuperAdmin(WidgetRef ref) {
+  try {
+    return ref.watch(authControllerProvider.select((a) => a.user?.isSuperAdmin ?? false));
   } on Object {
     return false;
   }
@@ -2261,6 +2329,8 @@ class _ChatMoreMenu extends ConsumerWidget {
         _viewerIsStaff(ref) &&
         (conversation.lessonLink != null || conversation.kind == ConversationKind.studentGroup);
     final canDeleteArchived = conversation?.mayDeleteArchived ?? false;
+    // Export and the full record: the super admin's alone (the server refuses everyone else and logs every export).
+    final canExport = conversation != null && ref.watch(chatRecordRepositoryProvider).isAvailable && _viewerIsSuperAdmin(ref);
     final l10n = L10n.of(context);
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
@@ -2272,6 +2342,15 @@ class _ChatMoreMenu extends ConsumerWidget {
         if (choice == 'theme') onOpenTheme?.call();
         if (choice == 'lessonLink' && conversation != null) unawaited(editLessonLink(context, ref, conversation));
         if (choice == 'scheduled') onOpenScheduled?.call();
+        if (choice == 'export') {
+          unawaited(() async {
+            final saved = await showExportChatDialog(context, conversationId: conversationId);
+            if (saved && context.mounted) {
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(L10n.of(context).exportChatDone)));
+            }
+          }());
+        }
+        if (choice == 'fullRecord') unawaited(showFullRecordSheet(context, conversationId: conversationId));
         if (choice == 'deleteArchived') {
           unawaited(() async {
             final gone = await confirmAndDeleteArchivedChat(context, ref, conversation!);
@@ -2316,6 +2395,26 @@ class _ChatMoreMenu extends ConsumerWidget {
               title: Text(l10n.scheduledListTitle),
             ),
           ),
+        if (canExport) ...[
+          PopupMenuItem<String>(
+            key: const ValueKey('chat-menu-export'),
+            value: 'export',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.ios_share),
+              title: Text(l10n.exportChatAction),
+            ),
+          ),
+          PopupMenuItem<String>(
+            key: const ValueKey('chat-menu-full-record'),
+            value: 'fullRecord',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.fact_check_outlined),
+              title: Text(l10n.fullRecordAction),
+            ),
+          ),
+        ],
         if (canDeleteArchived)
           PopupMenuItem<String>(
             value: 'deleteArchived',
