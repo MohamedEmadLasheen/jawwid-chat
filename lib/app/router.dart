@@ -48,17 +48,14 @@ import '../features/management/presentation/my_tasks_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
 import '../features/presence/application/presence.dart';
-<<<<<<< HEAD
 import '../features/applicants/domain/applicant_models.dart';
 import '../features/applicants/presentation/applicant_detail_screen.dart';
 import '../features/applicants/presentation/applicants_list_screen.dart';
-=======
 import '../features/academy/presentation/academy_routes.dart';
 import '../l10n/app_localizations.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/finance_screens.dart';
 import '../features/academy/presentation/supervisor_month_screen.dart';
->>>>>>> origin/feat/mgmt-academy
 import '../features/payroll/domain/payroll_models.dart';
 import '../features/payroll/presentation/payroll_format.dart';
 import '../features/payroll/presentation/payroll_screen.dart';

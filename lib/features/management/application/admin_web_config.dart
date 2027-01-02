@@ -69,16 +69,9 @@ enum ManageArea {
   sales('/trials'),
   teachers('/teachers'),
   students('/students'),
-<<<<<<< HEAD
-  payments('/payments');
-=======
   payments('/payments'),
-  // Notification deep links (2027-01-02): the web's own applicant pages stand in until native screens exist.
-  applicants('/teachers/applicants'),
-  hiring('/hiring'),
   // الأكاديمية > الناس والأقسام (AcademyRoutes.people, TEMPORARY): the web's organization page stands in.
   organization('/organization');
->>>>>>> origin/feat/mgmt-academy
 
   const ManageArea(this.webPath);
   final String webPath;
