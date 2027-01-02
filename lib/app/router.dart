@@ -46,7 +46,7 @@ import '../features/profile/presentation/my_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/sales_payments/presentation/family_billing_screen.dart';
 import '../features/sales_payments/presentation/parent_file_screen.dart';
-import '../features/sales_payments/presentation/sales_payments_screen.dart';
+import '../features/sales_payments/presentation/payments_desk_screen.dart';
 import '../features/sessions/presentation/devices_screen.dart';
 import '../features/settings/presentation/change_password_screen.dart';
 import '../features/settings/presentation/date_time_screen.dart';
@@ -368,7 +368,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: Routes.salesPayments,
-            pageBuilder: (context, state) => _still(state, const SalesPaymentsScreen()),
+            pageBuilder: (context, state) => _still(state, const SalesPaymentsEntry()),
           ),
           GoRoute(
             path: '/manage/schedule',
@@ -402,7 +402,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/manage/payments',
             pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-payments'), area: ManageArea.payments)),
+                // The native Payments desk with the role tabs on (receipts, instalments, families); Admin Web's page with them
+                // off. `?tab=` opens one tab: a home row and a notification land on the thing they are about.
+                _still(state, ManagePaymentsEntry(
+                  key: ValueKey('manage-payments-${state.uri.queryParameters['tab'] ?? ''}'),
+                  tab: state.uri.queryParameters['tab'],
+                )),
           ),
           GoRoute(
             path: '/manage/applicants',

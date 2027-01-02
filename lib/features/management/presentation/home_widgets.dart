@@ -351,7 +351,7 @@ class TodayTiles extends ConsumerWidget {
           label: l10n.mgHomeTileOverdue,
           tile: t,
           tone: HomeTone.danger,
-          location: HomeTarget.web(ManageWebPage.instalments),
+          location: HomeTarget.instalments,
         ),
       if (b?['receipts.pending'] case final t?)
         CountTile(
@@ -360,7 +360,7 @@ class TodayTiles extends ConsumerWidget {
           label: l10n.mgHomeTileReceipts,
           tile: t,
           tone: HomeTone.warning,
-          location: HomeTarget.web(ManageWebPage.receipts),
+          location: HomeTarget.receipts,
         ),
       if (s?['learners.unsupervised'] case final t?)
         CountTile(

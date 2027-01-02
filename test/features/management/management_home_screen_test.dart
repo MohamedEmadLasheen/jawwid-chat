@@ -66,8 +66,8 @@ void main() {
     'home-tile-lessons.today': '/manage/schedule',
     'home-tile-lessons.needs_outcome': '/manage/web/needsAction',
     'home-tile-lessons.today_teacher_absent': '/manage/schedule',
-    'home-tile-instalments.overdue': '/manage/web/instalments',
-    'home-tile-receipts.pending': '/manage/web/receipts',
+    'home-tile-instalments.overdue': '/manage/payments?tab=instalments',
+    'home-tile-receipts.pending': '/manage/payments?tab=receipts',
     'home-tile-learners.unsupervised': '/manage/web/unsupervised',
   };
 

@@ -16709,6 +16709,228 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Nothing can be done with this task from here.'**
   String get mgTaskNoActions;
+
+  /// Payments desk tab: the bank-transfer receipts parents reported.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts'**
+  String get pdTabReceipts;
+
+  /// Payments desk tab: the instalments that are late or due.
+  ///
+  /// In en, this message translates to:
+  /// **'Instalments'**
+  String get pdTabInstalments;
+
+  /// Payments desk tab: find a family.
+  ///
+  /// In en, this message translates to:
+  /// **'Families'**
+  String get pdTabFamilies;
+
+  /// Empty receipts list.
+  ///
+  /// In en, this message translates to:
+  /// **'No receipts are waiting.'**
+  String get pdReceiptsEmpty;
+
+  /// Empty list of approved or rejected receipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet.'**
+  String get pdReceiptsEmptyDecided;
+
+  /// Empty instalments list.
+  ///
+  /// In en, this message translates to:
+  /// **'No instalments in this list.'**
+  String get pdInstalmentsEmpty;
+
+  /// Shown when the server says this viewer may not approve or reject.
+  ///
+  /// In en, this message translates to:
+  /// **'Only payment recorders decide receipts.'**
+  String get pdDecideOnly;
+
+  /// Approve a receipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get pdApprove;
+
+  /// Reject a receipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get pdReject;
+
+  /// Receipt detail heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount the parent says they sent'**
+  String get pdAmountSent;
+
+  /// Receipt detail: the transfer day.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferred on {date}'**
+  String pdTransferredOn(String date);
+
+  /// Receipt detail label.
+  ///
+  /// In en, this message translates to:
+  /// **'Paying for'**
+  String get pdForWhat;
+
+  /// Receipt detail label.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get pdUploadedAt;
+
+  /// Receipt detail: who uploaded it.
+  ///
+  /// In en, this message translates to:
+  /// **'By {name}'**
+  String pdUploadedBy(String name);
+
+  /// Receipt detail: who decided.
+  ///
+  /// In en, this message translates to:
+  /// **'{status} by {name}'**
+  String pdReviewedBy(String status, String name);
+
+  /// Receipt detail: the parent note.
+  ///
+  /// In en, this message translates to:
+  /// **'The parent wrote'**
+  String get pdNote;
+
+  /// Receipt row.
+  ///
+  /// In en, this message translates to:
+  /// **'Has a note'**
+  String get pdHasNote;
+
+  /// Receipt detail label.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason given'**
+  String get pdRejectReason;
+
+  /// Opens the receipt image or PDF.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the receipt file'**
+  String get pdOpenFile;
+
+  /// Receipt file failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be opened.'**
+  String get pdFileFailed;
+
+  /// Opens the family billing page from a receipt or instalment.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the family payments'**
+  String get pdOpenFamily;
+
+  /// Approve sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {label}'**
+  String pdApproveTitle(String label);
+
+  /// Approve sheet hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving records the payment on the family. Change the amount or the day only if the money arrived differently.'**
+  String get pdApproveHint;
+
+  /// Approve sheet field.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount received (optional)'**
+  String get pdCorrectedAmount;
+
+  /// Approve sheet validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a valid amount.'**
+  String get pdInvalidAmount;
+
+  /// Approve sheet field.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived on'**
+  String get pdPaidOn;
+
+  /// Reject sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject {label}'**
+  String pdRejectTitle(String label);
+
+  /// Reject sheet hint.
+  ///
+  /// In en, this message translates to:
+  /// **'The parent reads this reason.'**
+  String get pdRejectHint;
+
+  /// Snackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'The receipt was approved.'**
+  String get pdApprovedDone;
+
+  /// Snackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'The receipt was rejected.'**
+  String get pdRejectedDone;
+
+  /// Instalments filter: the viewer is responsible.
+  ///
+  /// In en, this message translates to:
+  /// **'Mine'**
+  String get pdFilterMine;
+
+  /// Instalments filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get pdFilterAll;
+
+  /// Instalments filter: nobody responsible.
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor'**
+  String get pdFilterNone;
+
+  /// Instalment row.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String pdDueOn(String date);
+
+  /// Instalment row: how late.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day late} other{{days} days late}}'**
+  String pdDaysLate(int days);
+
+  /// Instalment row: the responsible supervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor: {name}'**
+  String pdSupervisorLine(String name);
+
+  /// A filter chip with its count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{label} ({count})}}'**
+  String pdFilterCount(String label, int count);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

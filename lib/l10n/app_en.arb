@@ -5368,5 +5368,204 @@
   "mgTaskReturned": "Returned.",
   "mgTaskRemoved": "Removed.",
   "mgTaskHandedOn": "Handed on.",
-  "mgTaskNoActions": "Nothing can be done with this task from here."
+  "mgTaskNoActions": "Nothing can be done with this task from here.",
+  "pdTabReceipts": "Receipts",
+  "@pdTabReceipts": {
+    "description": "Payments desk tab: the bank-transfer receipts parents reported."
+  },
+  "pdTabInstalments": "Instalments",
+  "@pdTabInstalments": {
+    "description": "Payments desk tab: the instalments that are late or due."
+  },
+  "pdTabFamilies": "Families",
+  "@pdTabFamilies": {
+    "description": "Payments desk tab: find a family."
+  },
+  "pdReceiptsEmpty": "No receipts are waiting.",
+  "@pdReceiptsEmpty": {
+    "description": "Empty receipts list."
+  },
+  "pdReceiptsEmptyDecided": "Nothing here yet.",
+  "@pdReceiptsEmptyDecided": {
+    "description": "Empty list of approved or rejected receipts."
+  },
+  "pdInstalmentsEmpty": "No instalments in this list.",
+  "@pdInstalmentsEmpty": {
+    "description": "Empty instalments list."
+  },
+  "pdDecideOnly": "Only payment recorders decide receipts.",
+  "@pdDecideOnly": {
+    "description": "Shown when the server says this viewer may not approve or reject."
+  },
+  "pdApprove": "Approve",
+  "@pdApprove": {
+    "description": "Approve a receipt."
+  },
+  "pdReject": "Reject",
+  "@pdReject": {
+    "description": "Reject a receipt."
+  },
+  "pdAmountSent": "Amount the parent says they sent",
+  "@pdAmountSent": {
+    "description": "Receipt detail heading."
+  },
+  "pdTransferredOn": "Transferred on {date}",
+  "@pdTransferredOn": {
+    "description": "Receipt detail: the transfer day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdForWhat": "Paying for",
+  "@pdForWhat": {
+    "description": "Receipt detail label."
+  },
+  "pdUploadedAt": "Sent",
+  "@pdUploadedAt": {
+    "description": "Receipt detail label."
+  },
+  "pdUploadedBy": "By {name}",
+  "@pdUploadedBy": {
+    "description": "Receipt detail: who uploaded it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdReviewedBy": "{status} by {name}",
+  "@pdReviewedBy": {
+    "description": "Receipt detail: who decided.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdNote": "The parent wrote",
+  "@pdNote": {
+    "description": "Receipt detail: the parent note."
+  },
+  "pdHasNote": "Has a note",
+  "@pdHasNote": {
+    "description": "Receipt row."
+  },
+  "pdRejectReason": "Reason given",
+  "@pdRejectReason": {
+    "description": "Receipt detail label."
+  },
+  "pdOpenFile": "Open the receipt file",
+  "@pdOpenFile": {
+    "description": "Opens the receipt image or PDF."
+  },
+  "pdFileFailed": "The file could not be opened.",
+  "@pdFileFailed": {
+    "description": "Receipt file failed."
+  },
+  "pdOpenFamily": "Open the family payments",
+  "@pdOpenFamily": {
+    "description": "Opens the family billing page from a receipt or instalment."
+  },
+  "pdApproveTitle": "Approve {label}",
+  "@pdApproveTitle": {
+    "description": "Approve sheet title.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pdApproveHint": "Approving records the payment on the family. Change the amount or the day only if the money arrived differently.",
+  "@pdApproveHint": {
+    "description": "Approve sheet hint."
+  },
+  "pdCorrectedAmount": "Amount received (optional)",
+  "@pdCorrectedAmount": {
+    "description": "Approve sheet field."
+  },
+  "pdInvalidAmount": "Write a valid amount.",
+  "@pdInvalidAmount": {
+    "description": "Approve sheet validation."
+  },
+  "pdPaidOn": "Arrived on",
+  "@pdPaidOn": {
+    "description": "Approve sheet field."
+  },
+  "pdRejectTitle": "Reject {label}",
+  "@pdRejectTitle": {
+    "description": "Reject sheet title.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pdRejectHint": "The parent reads this reason.",
+  "@pdRejectHint": {
+    "description": "Reject sheet hint."
+  },
+  "pdApprovedDone": "The receipt was approved.",
+  "@pdApprovedDone": {
+    "description": "Snackbar."
+  },
+  "pdRejectedDone": "The receipt was rejected.",
+  "@pdRejectedDone": {
+    "description": "Snackbar."
+  },
+  "pdFilterMine": "Mine",
+  "@pdFilterMine": {
+    "description": "Instalments filter: the viewer is responsible."
+  },
+  "pdFilterAll": "All",
+  "@pdFilterAll": {
+    "description": "Instalments filter."
+  },
+  "pdFilterNone": "No supervisor",
+  "@pdFilterNone": {
+    "description": "Instalments filter: nobody responsible."
+  },
+  "pdDueOn": "Due {date}",
+  "@pdDueOn": {
+    "description": "Instalment row.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdDaysLate": "{days, plural, =1{1 day late} other{{days} days late}}",
+  "@pdDaysLate": {
+    "description": "Instalment row: how late.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "pdSupervisorLine": "Supervisor: {name}",
+  "@pdSupervisorLine": {
+    "description": "Instalment row: the responsible supervisor.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdFilterCount": "{count, plural, other{{label} ({count})}}",
+  "@pdFilterCount": {
+    "description": "A filter chip with its count.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

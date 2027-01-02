@@ -3545,5 +3545,204 @@
   "mgTaskReturned": "أُعيدت.",
   "mgTaskRemoved": "أُزيلت.",
   "mgTaskHandedOn": "أُسندت.",
-  "mgTaskNoActions": "لا يمكن فعل شيء بهذه المهمة من هنا."
+  "mgTaskNoActions": "لا يمكن فعل شيء بهذه المهمة من هنا.",
+  "pdTabReceipts": "الإيصالات",
+  "@pdTabReceipts": {
+    "description": "Payments desk tab: the bank-transfer receipts parents reported."
+  },
+  "pdTabInstalments": "الأقساط",
+  "@pdTabInstalments": {
+    "description": "Payments desk tab: the instalments that are late or due."
+  },
+  "pdTabFamilies": "العائلات",
+  "@pdTabFamilies": {
+    "description": "Payments desk tab: find a family."
+  },
+  "pdReceiptsEmpty": "لا توجد إيصالات تنتظر المراجعة.",
+  "@pdReceiptsEmpty": {
+    "description": "Empty receipts list."
+  },
+  "pdReceiptsEmptyDecided": "لا شيء هنا بعد.",
+  "@pdReceiptsEmptyDecided": {
+    "description": "Empty list of approved or rejected receipts."
+  },
+  "pdInstalmentsEmpty": "لا توجد أقساط في هذه القائمة.",
+  "@pdInstalmentsEmpty": {
+    "description": "Empty instalments list."
+  },
+  "pdDecideOnly": "قرار الإيصالات لمن يسجّل المدفوعات فقط.",
+  "@pdDecideOnly": {
+    "description": "Shown when the server says this viewer may not approve or reject."
+  },
+  "pdApprove": "اعتماد",
+  "@pdApprove": {
+    "description": "Approve a receipt."
+  },
+  "pdReject": "رفض",
+  "@pdReject": {
+    "description": "Reject a receipt."
+  },
+  "pdAmountSent": "المبلغ الذي أرسله ولي الأمر",
+  "@pdAmountSent": {
+    "description": "Receipt detail heading."
+  },
+  "pdTransferredOn": "حُوِّل بتاريخ {date}",
+  "@pdTransferredOn": {
+    "description": "Receipt detail: the transfer day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdForWhat": "لأجل",
+  "@pdForWhat": {
+    "description": "Receipt detail label."
+  },
+  "pdUploadedAt": "وصل",
+  "@pdUploadedAt": {
+    "description": "Receipt detail label."
+  },
+  "pdUploadedBy": "من {name}",
+  "@pdUploadedBy": {
+    "description": "Receipt detail: who uploaded it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdReviewedBy": "{status} بواسطة {name}",
+  "@pdReviewedBy": {
+    "description": "Receipt detail: who decided.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdNote": "كتب ولي الأمر",
+  "@pdNote": {
+    "description": "Receipt detail: the parent note."
+  },
+  "pdHasNote": "فيه ملاحظة",
+  "@pdHasNote": {
+    "description": "Receipt row."
+  },
+  "pdRejectReason": "السبب المكتوب",
+  "@pdRejectReason": {
+    "description": "Receipt detail label."
+  },
+  "pdOpenFile": "فتح ملف الإيصال",
+  "@pdOpenFile": {
+    "description": "Opens the receipt image or PDF."
+  },
+  "pdFileFailed": "تعذّر فتح الملف.",
+  "@pdFileFailed": {
+    "description": "Receipt file failed."
+  },
+  "pdOpenFamily": "فتح مدفوعات الأسرة",
+  "@pdOpenFamily": {
+    "description": "Opens the family billing page from a receipt or instalment."
+  },
+  "pdApproveTitle": "اعتماد {label}",
+  "@pdApproveTitle": {
+    "description": "Approve sheet title.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pdApproveHint": "الاعتماد يسجّل الدفعة على الأسرة. غيّر المبلغ أو اليوم فقط إذا وصل المال على نحو مختلف.",
+  "@pdApproveHint": {
+    "description": "Approve sheet hint."
+  },
+  "pdCorrectedAmount": "المبلغ الواصل (اختياري)",
+  "@pdCorrectedAmount": {
+    "description": "Approve sheet field."
+  },
+  "pdInvalidAmount": "اكتب مبلغًا صحيحًا.",
+  "@pdInvalidAmount": {
+    "description": "Approve sheet validation."
+  },
+  "pdPaidOn": "يوم الوصول",
+  "@pdPaidOn": {
+    "description": "Approve sheet field."
+  },
+  "pdRejectTitle": "رفض {label}",
+  "@pdRejectTitle": {
+    "description": "Reject sheet title.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pdRejectHint": "يقرأ ولي الأمر هذا السبب.",
+  "@pdRejectHint": {
+    "description": "Reject sheet hint."
+  },
+  "pdApprovedDone": "تم اعتماد الإيصال.",
+  "@pdApprovedDone": {
+    "description": "Snackbar."
+  },
+  "pdRejectedDone": "تم رفض الإيصال.",
+  "@pdRejectedDone": {
+    "description": "Snackbar."
+  },
+  "pdFilterMine": "الخاصة بي",
+  "@pdFilterMine": {
+    "description": "Instalments filter: the viewer is responsible."
+  },
+  "pdFilterAll": "الكل",
+  "@pdFilterAll": {
+    "description": "Instalments filter."
+  },
+  "pdFilterNone": "بلا مشرفة",
+  "@pdFilterNone": {
+    "description": "Instalments filter: nobody responsible."
+  },
+  "pdDueOn": "الاستحقاق {date}",
+  "@pdDueOn": {
+    "description": "Instalment row.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdDaysLate": "{days, plural, =1{متأخر يومًا} =2{متأخر يومين} few{متأخر {days} أيام} many{متأخر {days} يومًا} other{متأخر {days} يوم}}",
+  "@pdDaysLate": {
+    "description": "Instalment row: how late.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "pdSupervisorLine": "المشرفة: {name}",
+  "@pdSupervisorLine": {
+    "description": "Instalment row: the responsible supervisor.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdFilterCount": "{count, plural, other{{label} ({count})}}",
+  "@pdFilterCount": {
+    "description": "A filter chip with its count.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

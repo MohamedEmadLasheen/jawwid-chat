@@ -17,8 +17,6 @@ class ManageWebPageScreen extends ConsumerWidget {
   String _title(L10n l10n) => switch (page) {
     ManageWebPage.hiring => l10n.mgHomeHiring,
     ManageWebPage.needsAction => l10n.mgHomeTileNoResult,
-    ManageWebPage.instalments => l10n.mgHomeTileOverdue,
-    ManageWebPage.receipts => l10n.mgHomeTileReceipts,
     ManageWebPage.unsupervised => l10n.mgHomeTileUnsupervised,
   };
 
