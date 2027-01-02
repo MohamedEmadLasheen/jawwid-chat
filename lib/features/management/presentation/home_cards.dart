@@ -66,7 +66,7 @@ class DecisionsCard extends ConsumerWidget {
           icon: Icons.group_add_outlined,
           label: l10n.mgHomeHiring,
           count: '$hiringCount',
-          location: HomeTarget.web(ManageWebPage.hiring),
+          location: HomeTarget.hiringLastStep,
         ),
       if (awaiting != null && awaiting.count > 0)
         HomeRow(

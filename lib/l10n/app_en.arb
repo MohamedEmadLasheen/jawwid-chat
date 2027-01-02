@@ -10103,5 +10103,196 @@
         "type": "int"
       }
     }
-  }
+  },
+  "apNewTeachersTitle": "New teachers",
+  "apNewStaffTitle": "New staff",
+  "apSearchHint": "Search by name, e-mail or phone",
+  "apFilterAll": "All",
+  "apEmpty": "No applicants here.",
+  "apNotAvailableTitle": "Not available",
+  "apNotAvailableBody": "This account does not see applicants.",
+  "apStageReceived": "Waiting for review",
+  "apStagePracticalTask": "Practical task",
+  "apStageFirstInterview": "First interview",
+  "apStageSecondInterview": "Second interview",
+  "apStageTraining": "In training",
+  "apStageManagementMeeting": "Management meeting",
+  "apStageProbation": "On probation",
+  "apStageContract": "Contract",
+  "apStageRejected": "Not accepted",
+  "apAppliedOn": "Applied {date}",
+  "@apAppliedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "apInterviewOn": "Interview: {when}",
+  "@apInterviewOn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "apSectionActions": "Next step",
+  "apSectionContact": "Contact",
+  "apSectionForm": "Application form",
+  "apSectionVideo": "Video and recordings",
+  "apSectionTask": "Practical task",
+  "apSectionEvaluation": "Opinion and training evaluation",
+  "apSectionMeeting": "Management meeting",
+  "apSectionNotes": "Internal notes",
+  "apSectionHistory": "History",
+  "apNoActions": "Nothing for you to do at this stage.",
+  "apMoveTitle": "Move to: {stage}",
+  "@apMoveTitle": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "apRejectTitle": "Reject application",
+  "apConfirmMove": "Move",
+  "apConfirmReject": "Reject",
+  "apInterviewDate": "Interview date and time",
+  "apPickDate": "Choose the day",
+  "apPickTime": "Choose the time",
+  "apTimeZone": "Time zone",
+  "apZoneCairo": "Cairo",
+  "apZoneRiyadh": "Riyadh",
+  "apZoneDubai": "Dubai",
+  "apZoneKuwait": "Kuwait",
+  "apZoneDoha": "Doha",
+  "apZoneLondon": "London",
+  "apMeetingLink": "Meeting link (optional)",
+  "apNeedDate": "Choose the interview day and time first.",
+  "apVisibleReason": "Reason shown to the applicant (optional)",
+  "apInternalReason": "Internal reason, management only (optional)",
+  "apDisableQuestion": "Also disable the account this applicant already has?",
+  "apDisableYes": "Yes, disable it",
+  "apDisableNo": "No, keep it",
+  "apNeedDisableChoice": "Choose whether to disable the account.",
+  "apSendByEmail": "Send the stage message by e-mail",
+  "apMailOff": "E-mail sending is not set up. Send the message by WhatsApp.",
+  "apWillCreateAccount": "An account is made for this applicant in this step.",
+  "apTaskDue": "Deadline for the practical task",
+  "apNeedTaskDue": "Choose the deadline for the practical task.",
+  "apTasksWillSend": "{count, plural, =0{No task is saved for this job. Add it on the web.} =1{1 saved task will be sent.} other{{count} saved tasks will be sent.}}",
+  "@apTasksWillSend": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "apMoved": "Moved to: {stage}",
+  "@apMoved": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "apEmailSent": "The e-mail was sent.",
+  "apEmailNotSent": "The e-mail was not sent. Use WhatsApp.",
+  "apChangeInterview": "Change the interview time",
+  "apInterviewSaved": "The interview time was saved.",
+  "apFileOpen": "Open",
+  "apFileFailed": "Could not open the file.",
+  "apLinkOpen": "Open link",
+  "apYes": "Yes",
+  "apNo": "No",
+  "apNoAnswer": "No answer",
+  "apNothingHere": "Nothing here.",
+  "apNoteHint": "Internal note (the applicant never sees it)",
+  "apAddNote": "Add note",
+  "apNoNotes": "No notes yet.",
+  "apOpinion": "Manager's opinion",
+  "apTrainingRating": "Training rating",
+  "apRatingOutOf": "{n} of 5",
+  "@apRatingOutOf": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "apTrainingNote": "Training note",
+  "apEvaluationHint": "The super admin reads these before the management meeting.",
+  "apMeetingHeldBy": "Held by: {name}",
+  "@apMeetingHeldBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "apMeetingOwner": "the super admin",
+  "apMeetingAssign": "Hand the meeting to someone else",
+  "apMeetingNote": "Meeting note",
+  "apTaskDueAt": "Deadline: {when}",
+  "@apTaskDueAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "apTaskNotYet": "Not submitted yet.",
+  "apTaskSubmitted": "Submitted {when}",
+  "@apTaskSubmitted": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "apTaskLate": "after the deadline",
+  "apTaskEdited": "Edited for this applicant",
+  "apRejectedVisible": "Reason shown to the applicant",
+  "apRejectedInternal": "Internal reason (management only)",
+  "apHistoryMoved": "From {from} to {to}",
+  "@apHistoryMoved": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "apBy": "by {name}",
+  "@apBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "apWhatsapp": "WhatsApp",
+  "apEmail": "E-mail",
+  "apCountry": "Country",
+  "apMeetingLinkOpen": "Open the meeting link",
+  "apLoadFailed": "Could not load. Try again.",
+  "apFirstLoginTitle": "New teacher's sign-in details",
+  "apFirstLoginHint": "Give these to the teacher now. The code is shown only once.",
+  "apSignInLabel": "Username",
+  "apCodeLabel": "First-login code",
+  "apCodeValidUntil": "Valid until {when}",
+  "@apCodeValidUntil": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "apCodeEmailed": "It was also sent by e-mail.",
+  "apCodeNotEmailed": "It was not sent by e-mail.",
+  "apCodeAlreadyIssued": "A code was already issued. Ask the Teachers manager if it is lost.",
+  "apCodeAskManager": "The code is not shown to you. Ask the Teachers manager if it did not arrive by e-mail.",
+  "apDone": "Done"
 }

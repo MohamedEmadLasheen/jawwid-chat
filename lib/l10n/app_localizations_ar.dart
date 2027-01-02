@@ -12499,4 +12499,354 @@ class L10nAr extends L10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get apNewTeachersTitle => 'المعلمون الجدد';
+
+  @override
+  String get apNewStaffTitle => 'الموظفون الجدد';
+
+  @override
+  String get apSearchHint => 'ابحث بالاسم أو البريد أو الهاتف';
+
+  @override
+  String get apFilterAll => 'الكل';
+
+  @override
+  String get apEmpty => 'لا يوجد متقدمون هنا.';
+
+  @override
+  String get apNotAvailableTitle => 'غير متاح';
+
+  @override
+  String get apNotAvailableBody => 'هذا الحساب لا يرى المتقدمين.';
+
+  @override
+  String get apStageReceived => 'في انتظار المراجعة';
+
+  @override
+  String get apStagePracticalTask => 'المهمة العملية';
+
+  @override
+  String get apStageFirstInterview => 'الانترفيو الأول';
+
+  @override
+  String get apStageSecondInterview => 'الانترفيو الثاني';
+
+  @override
+  String get apStageTraining => 'تحت التدريب';
+
+  @override
+  String get apStageManagementMeeting => 'لقاء الإدارة';
+
+  @override
+  String get apStageProbation => 'تحت الاختبار';
+
+  @override
+  String get apStageContract => 'العقد';
+
+  @override
+  String get apStageRejected => 'لم يتم القبول';
+
+  @override
+  String apAppliedOn(String date) {
+    return 'قدّم في $date';
+  }
+
+  @override
+  String apInterviewOn(String when) {
+    return 'المقابلة: $when';
+  }
+
+  @override
+  String get apSectionActions => 'الخطوة التالية';
+
+  @override
+  String get apSectionContact => 'التواصل';
+
+  @override
+  String get apSectionForm => 'الاستمارة';
+
+  @override
+  String get apSectionVideo => 'الفيديو والتسجيلات';
+
+  @override
+  String get apSectionTask => 'المهمة العملية';
+
+  @override
+  String get apSectionEvaluation => 'الرأي وتقييم التدريب';
+
+  @override
+  String get apSectionMeeting => 'لقاء الإدارة';
+
+  @override
+  String get apSectionNotes => 'ملاحظات داخلية';
+
+  @override
+  String get apSectionHistory => 'السجل';
+
+  @override
+  String get apNoActions => 'لا يوجد إجراء لك في هذه المرحلة.';
+
+  @override
+  String apMoveTitle(String stage) {
+    return 'النقل إلى: $stage';
+  }
+
+  @override
+  String get apRejectTitle => 'رفض الطلب';
+
+  @override
+  String get apConfirmMove => 'نقل';
+
+  @override
+  String get apConfirmReject => 'رفض';
+
+  @override
+  String get apInterviewDate => 'موعد المقابلة';
+
+  @override
+  String get apPickDate => 'اختر اليوم';
+
+  @override
+  String get apPickTime => 'اختر الوقت';
+
+  @override
+  String get apTimeZone => 'المنطقة الزمنية';
+
+  @override
+  String get apZoneCairo => 'القاهرة';
+
+  @override
+  String get apZoneRiyadh => 'الرياض';
+
+  @override
+  String get apZoneDubai => 'دبي';
+
+  @override
+  String get apZoneKuwait => 'الكويت';
+
+  @override
+  String get apZoneDoha => 'الدوحة';
+
+  @override
+  String get apZoneLondon => 'لندن';
+
+  @override
+  String get apMeetingLink => 'رابط اللقاء (اختياري)';
+
+  @override
+  String get apNeedDate => 'حدد يوم المقابلة وساعتها أولًا.';
+
+  @override
+  String get apVisibleReason => 'سبب يظهر للمتقدم (اختياري)';
+
+  @override
+  String get apInternalReason => 'سبب داخلي للإدارة فقط (اختياري)';
+
+  @override
+  String get apDisableQuestion =>
+      'هل يُعطَّل الحساب الموجود لهذا المتقدم أيضًا؟';
+
+  @override
+  String get apDisableYes => 'نعم، عطّله';
+
+  @override
+  String get apDisableNo => 'لا، أبقه';
+
+  @override
+  String get apNeedDisableChoice => 'اختر هل يُعطَّل الحساب.';
+
+  @override
+  String get apSendByEmail => 'إرسال رسالة المرحلة بالبريد';
+
+  @override
+  String get apMailOff => 'إرسال البريد غير مفعّل. أرسل الرسالة بواتساب.';
+
+  @override
+  String get apWillCreateAccount => 'يُنشأ حساب لهذا المتقدم في هذه الخطوة.';
+
+  @override
+  String get apTaskDue => 'آخر موعد لتسليم المهمة العملية';
+
+  @override
+  String get apNeedTaskDue => 'حدد آخر موعد لتسليم المهمة.';
+
+  @override
+  String apTasksWillSend(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'سترسل $count مهمة محفوظة.',
+      many: 'سترسل $count مهمة محفوظة.',
+      few: 'سترسل $count مهام محفوظة.',
+      two: 'ستُرسل مهمتان محفوظتان.',
+      one: 'ستُرسل مهمة محفوظة واحدة.',
+      zero: 'لا توجد مهمة محفوظة لهذه الوظيفة. أضفها من الويب.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String apMoved(String stage) {
+    return 'تم النقل إلى: $stage';
+  }
+
+  @override
+  String get apEmailSent => 'وأُرسل البريد.';
+
+  @override
+  String get apEmailNotSent => 'لم يُرسل البريد. استخدم واتساب.';
+
+  @override
+  String get apChangeInterview => 'تغيير موعد المقابلة';
+
+  @override
+  String get apInterviewSaved => 'تم حفظ موعد المقابلة.';
+
+  @override
+  String get apFileOpen => 'فتح';
+
+  @override
+  String get apFileFailed => 'تعذّر فتح الملف.';
+
+  @override
+  String get apLinkOpen => 'فتح الرابط';
+
+  @override
+  String get apYes => 'نعم';
+
+  @override
+  String get apNo => 'لا';
+
+  @override
+  String get apNoAnswer => 'لا توجد إجابة';
+
+  @override
+  String get apNothingHere => 'لا شيء هنا.';
+
+  @override
+  String get apNoteHint => 'ملاحظة داخلية (لا يراها المتقدم)';
+
+  @override
+  String get apAddNote => 'إضافة ملاحظة';
+
+  @override
+  String get apNoNotes => 'لا توجد ملاحظات بعد.';
+
+  @override
+  String get apOpinion => 'رأي المدير';
+
+  @override
+  String get apTrainingRating => 'تقييم التدريب';
+
+  @override
+  String apRatingOutOf(String n) {
+    return '$n من 5';
+  }
+
+  @override
+  String get apTrainingNote => 'ملاحظة التدريب';
+
+  @override
+  String get apEvaluationHint => 'يقرأهما المالك قبل لقاء الإدارة.';
+
+  @override
+  String apMeetingHeldBy(String name) {
+    return 'يعقده: $name';
+  }
+
+  @override
+  String get apMeetingOwner => 'المالك';
+
+  @override
+  String get apMeetingAssign => 'تكليف شخص آخر بإجراء اللقاء';
+
+  @override
+  String get apMeetingNote => 'ملاحظة اللقاء';
+
+  @override
+  String apTaskDueAt(String when) {
+    return 'آخر موعد: $when';
+  }
+
+  @override
+  String get apTaskNotYet => 'لم يُسلَّم بعد.';
+
+  @override
+  String apTaskSubmitted(String when) {
+    return 'سُلّمت $when';
+  }
+
+  @override
+  String get apTaskLate => 'بعد الموعد';
+
+  @override
+  String get apTaskEdited => 'معدّلة لهذا المتقدم';
+
+  @override
+  String get apRejectedVisible => 'السبب الظاهر للمتقدم';
+
+  @override
+  String get apRejectedInternal => 'السبب الداخلي (للإدارة فقط)';
+
+  @override
+  String apHistoryMoved(String from, String to) {
+    return 'من $from إلى $to';
+  }
+
+  @override
+  String apBy(String name) {
+    return 'بواسطة $name';
+  }
+
+  @override
+  String get apWhatsapp => 'واتساب';
+
+  @override
+  String get apEmail => 'البريد';
+
+  @override
+  String get apCountry => 'البلد';
+
+  @override
+  String get apMeetingLinkOpen => 'فتح رابط اللقاء';
+
+  @override
+  String get apLoadFailed => 'تعذّر التحميل. حاول مرة أخرى.';
+
+  @override
+  String get apFirstLoginTitle => 'بيانات دخول المعلم الجديد';
+
+  @override
+  String get apFirstLoginHint =>
+      'سلّمها للمعلم الآن. الكود يظهر مرة واحدة فقط.';
+
+  @override
+  String get apSignInLabel => 'اسم المستخدم';
+
+  @override
+  String get apCodeLabel => 'كود أول دخول';
+
+  @override
+  String apCodeValidUntil(String when) {
+    return 'صالح حتى $when';
+  }
+
+  @override
+  String get apCodeEmailed => 'وأُرسل أيضًا بالبريد.';
+
+  @override
+  String get apCodeNotEmailed => 'لم يُرسل بالبريد.';
+
+  @override
+  String get apCodeAlreadyIssued =>
+      'صدر كود من قبل. اسأل مدير المعلمين إن ضاع.';
+
+  @override
+  String get apCodeAskManager =>
+      'الكود لا يظهر لك. اسأل مدير المعلمين إن لم يصل بالبريد.';
+
+  @override
+  String get apDone => 'تم';
 }

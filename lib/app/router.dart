@@ -48,6 +48,9 @@ import '../features/management/presentation/my_tasks_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
 import '../features/presence/application/presence.dart';
+import '../features/applicants/domain/applicant_models.dart';
+import '../features/applicants/presentation/applicant_detail_screen.dart';
+import '../features/applicants/presentation/applicants_list_screen.dart';
 import '../features/payroll/domain/payroll_models.dart';
 import '../features/payroll/presentation/payroll_format.dart';
 import '../features/payroll/presentation/payroll_screen.dart';
@@ -265,7 +268,7 @@ const _roleTabPaths = <String>[
   '/manage/academy',
   '/manage/operations',
   '/manage/tasks',
-  // Notification targets (applicant pages, standing in until native screens exist): reached by a tap, never a tab.
+  // Notification targets (the native applicant lists): reached by a tap, never a tab.
   '/manage/applicants',
   '/manage/hiring',
 ];
@@ -430,13 +433,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/manage/applicants',
-            pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-applicants'), area: ManageArea.applicants)),
+            pageBuilder: (context, state) => _still(
+              state,
+              const ApplicantsListScreen(key: ValueKey('manage-applicants'), circle: ApplicantCircle.teachers),
+            ),
           ),
           GoRoute(
             path: '/manage/hiring',
-            pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-hiring'), area: ManageArea.hiring)),
+            pageBuilder: (context, state) => _still(
+              state,
+              ApplicantsListScreen(
+                key: const ValueKey('manage-hiring'),
+                circle: ApplicantCircle.hiring,
+                initialStage: state.uri.queryParameters['stage'],
+              ),
+            ),
           ),
           GoRoute(
             path: '/manage/academy',
@@ -630,6 +641,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Outside the shell, like a conversation: pushed over the search, with a back
       // button. The family's name rides along only for the title while it loads.
       // المرتبات: one payslip, pushed over the Payroll tab with a Back (the server decides what it shows).
+      // New teachers / new staff: one applicant, pushed over its list with a Back. The circle is checked; the server decides the rest.
+      GoRoute(
+        path: '/manage/applicant/:circle/:id',
+        redirect: (context, state) =>
+            ApplicantCircle.values.any((c) => c.name == state.pathParameters['circle']) ? null : Routes.chats,
+        pageBuilder: (context, state) => _page(
+          state,
+          ApplicantDetailScreen(
+            circle: ApplicantCircle.values.byName(state.pathParameters['circle']!),
+            id: state.pathParameters['id']!,
+          ),
+        ),
+      ),
       GoRoute(
         path: '/manage/payroll/slip/:kind/:id',
         pageBuilder: (context, state) => _page(state, PayrollSlipScreen(

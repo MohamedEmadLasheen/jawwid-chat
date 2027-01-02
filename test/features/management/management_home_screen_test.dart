@@ -57,7 +57,7 @@ void main() {
   // Each tap and where it must go: the row's own filtered place, never a dead end.
   final targets = <String, String>{
     'home-decision-payroll': '/manage/payroll',
-    'home-decision-hiring': '/manage/web/hiring',
+    'home-decision-hiring': '/manage/hiring?stage=management_meeting',
     'home-decision-tasks': '/manage/tasks/list?view=decisions',
     'home-decision-unmanaged': '/manage/tasks/list?view=all&unmanaged=true',
     'home-family-s1': '/chats?view=waiting&supervisor=s1',
