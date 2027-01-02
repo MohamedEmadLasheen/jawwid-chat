@@ -8895,4 +8895,891 @@ class L10nAr extends L10n {
 
   @override
   String get pfValid => 'أدخل تاريخًا صحيحًا.';
+
+  @override
+  String get prTitleNotAvailable => 'المرتبات غير متاحة لك.';
+
+  @override
+  String get prNotAvailableBody =>
+      'المرتبات غير مفتوحة لهذا الحساب. لا يظهر هنا شيء.';
+
+  @override
+  String get prMonth => 'الشهر';
+
+  @override
+  String get prMonthPrev => 'الشهر السابق';
+
+  @override
+  String get prMonthNext => 'الشهر التالي';
+
+  @override
+  String get prDepts => 'الأقسام';
+
+  @override
+  String get prDeptTeaching => 'المعلمون';
+
+  @override
+  String get prDeptSales => 'المبيعات';
+
+  @override
+  String get prDeptOperations => 'العمليات';
+
+  @override
+  String get prDeptSupervision => 'إشراف المعلمين';
+
+  @override
+  String get prDeptMarketing => 'التسويق';
+
+  @override
+  String get prViews => 'العرض';
+
+  @override
+  String get prViewSlips => 'القسائم';
+
+  @override
+  String get prViewSummary => 'ملخص';
+
+  @override
+  String get prDraft => 'مسودة';
+
+  @override
+  String get prSubmittedStatus => 'عند المالك';
+
+  @override
+  String get prApprovedStatus => 'معتمد';
+
+  @override
+  String get prPaidStatus => 'مدفوع';
+
+  @override
+  String prCounts(
+    String draft,
+    String submitted,
+    String approved,
+    String paid,
+  ) {
+    return 'مسودة $draft · عند المالك $submitted · معتمد $approved · مدفوع $paid';
+  }
+
+  @override
+  String get prLocked => 'هذا الشهر مقفل: لا شيء يتغير فيه.';
+
+  @override
+  String get prEmpty => 'لم يُضف أحد في هذا القسم بعد.';
+
+  @override
+  String get prEmptyWeb => 'تُضاف الأسماء إلى المرتبات من الموقع.';
+
+  @override
+  String get prNet => 'الصافي';
+
+  @override
+  String get prBlocked => 'يحتاج إعدادًا';
+
+  @override
+  String get prFormer => 'حساب محذوف';
+
+  @override
+  String prOpenSlip(String name) {
+    return 'فتح القسيمة: $name';
+  }
+
+  @override
+  String get prSentLists => 'الإرسال';
+
+  @override
+  String get prNotSent => 'لم يُرسل';
+
+  @override
+  String get prSent => 'تم الإرسال';
+
+  @override
+  String get prSentEmpty => 'لم تُرسل أي قسيمة هذا الشهر بعد.';
+
+  @override
+  String get prAllSentEmpty => 'تم إرسال كل قسائم هذا الشهر.';
+
+  @override
+  String get prTeacherTypes => 'نوع المعلم';
+
+  @override
+  String get prTypeHourly => 'بالساعة';
+
+  @override
+  String get prTypePart => 'بارت تايم';
+
+  @override
+  String get prTypeFull => 'فول تايم';
+
+  @override
+  String get prTypeSetup => 'يحتاج إعدادًا';
+
+  @override
+  String get prEmptyFilter => 'لا أحد هنا.';
+
+  @override
+  String get prLoadFailed => 'تعذّر تحميل المرتبات.';
+
+  @override
+  String get prSubTitle => 'التسليم للمالك';
+
+  @override
+  String get prSubOpen => 'قيد الإدخال';
+
+  @override
+  String get prSubSubmitted => 'مُرسل، بانتظار المالك';
+
+  @override
+  String get prSubApproved => 'اعتمده المالك';
+
+  @override
+  String get prSubmitToOwner => 'إرسال للمالك';
+
+  @override
+  String get prSubmitHint =>
+      'أدخل كل الـ KPI والمكافآت والخصومات والسلف أولًا. بعد الإرسال تُقفل البنود حتى يعتمد المالك أو تسحب الإرسال.';
+
+  @override
+  String get prWithdraw => 'سحب الإرسال';
+
+  @override
+  String get prSubmittedNote =>
+      'تم الإرسال للمالك. البنود مقفلة، اسحب الإرسال لتعديلها.';
+
+  @override
+  String prSubmittedOwnerNote(String name) {
+    return 'أرسلها $name. اعتمد القسم أو أعده للمدير.';
+  }
+
+  @override
+  String get prApproveDept => 'اعتماد القسم';
+
+  @override
+  String prDeptApproved(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'تم اعتماد $n قسيمة.',
+      many: 'تم اعتماد $n قسيمة.',
+      few: 'تم اعتماد $n قسائم.',
+      two: 'تم اعتماد قسيمتين.',
+      one: 'تم اعتماد قسيمة واحدة.',
+      zero: 'لم تُعتمد أي قسيمة.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String prDeptSkipped(String names) {
+    return 'لم تُعتمد (أصلحها ثم اعتمد كل واحدة): $names';
+  }
+
+  @override
+  String get prReturnDept => 'إرجاع القسم للمدير';
+
+  @override
+  String get prReturnSlip => 'إرجاع هذا الموظف للمدير';
+
+  @override
+  String get prReturnDeptTitle => 'إرجاع القسم للمدير';
+
+  @override
+  String get prReturnSlipTitle => 'إرجاع القسيمة للمدير';
+
+  @override
+  String get prReturnLabel => 'ملاحظة للمدير (سيقرؤها)';
+
+  @override
+  String get prReturnConfirm => 'إرجاع';
+
+  @override
+  String prReturnedBanner(String note) {
+    return 'أعاده المالك: $note';
+  }
+
+  @override
+  String get prReturnedHint => 'عدّل ما لزم ثم اضغط «إرسال للمالك» مرة أخرى.';
+
+  @override
+  String get prSlipTitle => 'قسيمة المرتب';
+
+  @override
+  String get prLines => 'بنود القسيمة';
+
+  @override
+  String get prEarnings => 'إجمالي المستحقات';
+
+  @override
+  String get prDeductionsTotal => 'إجمالي الخصومات';
+
+  @override
+  String get prNetPay => 'صافي المرتب';
+
+  @override
+  String prUsdNet(String usd, String rate) {
+    return 'ما يعادل $usd بسعر $rate';
+  }
+
+  @override
+  String prRateLine(String rate, String date, String source) {
+    return '١ دولار = $rate جنيه · $date · $source';
+  }
+
+  @override
+  String prRateFrozen(String rate) {
+    return '١ دولار = $rate جنيه، محفوظ مع الإرسال';
+  }
+
+  @override
+  String get prSrcAuto => 'تلقائي';
+
+  @override
+  String get prSrcManual => 'عدّله المالك';
+
+  @override
+  String get prSrcFixed => 'ثابت';
+
+  @override
+  String prApprovedOn(String date) {
+    return 'اعتُمدت $date';
+  }
+
+  @override
+  String prPaidOn(String date) {
+    return 'دُفعت $date';
+  }
+
+  @override
+  String get prFrozen => 'معتمدة: الأرقام مثبّتة.';
+
+  @override
+  String get prHistory => 'سجل إلغاء الاعتماد';
+
+  @override
+  String prHistoryLine(String name, String reason) {
+    return '$name: $reason';
+  }
+
+  @override
+  String get prNoBase => 'لم يُسجَّل مرتب لهذا الشخص بعد.';
+
+  @override
+  String get prNoRate => 'لا يوجد سعر صرف لهذا الشهر.';
+
+  @override
+  String get prTimeMissing =>
+      'حدّد دوام كامل أو جزئي من إعدادات المرتب (من الموقع).';
+
+  @override
+  String get prNegativeNet => 'الخصومات أكبر من المستحقات.';
+
+  @override
+  String prWarnNoReport(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n حصة بلا تقرير مكتوب: لا تُحتسب في المرتب.',
+      many: '$n حصة بلا تقرير مكتوب: لا تُحتسب في المرتب.',
+      few: '$n حصص بلا تقرير مكتوب: لا تُحتسب في المرتب.',
+      two: 'حصتان بلا تقرير مكتوب: لا تُحتسبان في المرتب.',
+      one: 'حصة واحدة بلا تقرير مكتوب: لا تُحتسب في المرتب.',
+      zero: 'لا حصص بلا تقرير.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String prWarnRateNotSet(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n اشتراك مدفوع يستحق مكافأة لكن معدلها غير محدد: يُحتسب صفرًا.',
+      many:
+          '$n اشتراكًا مدفوعًا يستحق مكافأة لكن معدلها غير محدد: يُحتسب صفرًا.',
+      few: '$n اشتراكات مدفوعة تستحق مكافأة لكن معدلها غير محدد: تُحتسب صفرًا.',
+      two: 'اشتراكان مدفوعان يستحقان مكافأة لكن معدلها غير محدد: يُحتسبان صفرًا.',
+      one: 'اشتراك مدفوع واحد يستحق مكافأة لكن معدلها غير محدد: يُحتسب صفرًا.',
+      zero: 'لا اشتراكات بلا معدل.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String prWarnUnpriced(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n خصم تقرر بلا مبلغ في إعدادات الخصم: لا يُحتسب.',
+      many: '$n خصمًا تقرر بلا مبلغ في إعدادات الخصم: لا يُحتسب.',
+      few: '$n خصومات تقررت بلا مبلغ في إعدادات الخصم: لا تُحتسب.',
+      two: 'خصمان تقررا بلا مبلغ في إعدادات الخصم: لا يُحتسبان.',
+      one: 'خصم واحد تقرر بلا مبلغ في إعدادات الخصم: لا يُحتسب.',
+      zero: 'لا خصومات بلا مبلغ.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prLineBase => 'المرتب الثابت';
+
+  @override
+  String get prLineBaseCalc => 'ثابت كل شهر مهما كان عدد الحصص';
+
+  @override
+  String prLineBaseOriginal(String original) {
+    return 'مرتب الملف $original، يُدفع بالجنيه';
+  }
+
+  @override
+  String get prLineHours => 'الحصص التي لها تقرير مكتوب';
+
+  @override
+  String prLineHoursCalc(
+    String rate,
+    String hours,
+    int lessons,
+    String trials,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons حصة',
+      many: '$lessons حصة',
+      few: '$lessons حصص',
+      two: 'حصتان',
+      one: 'حصة واحدة',
+      zero: 'لا حصص',
+    );
+    return '$rate للساعة × $hours ساعة ($_temp0$trials)';
+  }
+
+  @override
+  String prHoursTrials(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '، منها $n حصة تجريبية اشترك طلابها',
+      many: '، منها $n حصة تجريبية اشترك طلابها',
+      few: '، منها $n حصص تجريبية اشترك طلابها',
+      two: '، منهما حصتان تجريبيتان اشترك طلابهما',
+      one: '، منها حصة تجريبية واحدة اشترك طلابها',
+      zero: '',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prLineGroupHours => 'ساعات الجروب';
+
+  @override
+  String prGroupHoursCalc(
+    String rate,
+    String hours,
+    int lessons,
+    String trials,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons حصة جروب',
+      many: '$lessons حصة جروب',
+      few: '$lessons حصص جروب',
+      two: 'حصتا جروب',
+      one: 'حصة جروب واحدة',
+      zero: 'لا حصص جروب',
+    );
+    return '$rate للساعة × $hours ساعة ($_temp0$trials)، تُدفع مرة واحدة لكل حصة';
+  }
+
+  @override
+  String prGroupHoursMixed(String hours, int lessons, String trials) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons حصة جروب',
+      many: '$lessons حصة جروب',
+      few: '$lessons حصص جروب',
+      two: 'حصتا جروب',
+      one: 'حصة جروب واحدة',
+      zero: 'لا حصص جروب',
+    );
+    return 'كل جروب بسعره × $hours ساعة ($_temp0$trials)، تُدفع مرة واحدة لكل حصة';
+  }
+
+  @override
+  String get prTierHours => 'ساعات حسب عدد الطلاب';
+
+  @override
+  String prTierReason(int students, String price) {
+    String _temp0 = intl.Intl.pluralLogic(
+      students,
+      locale: localeName,
+      other: '$students طالب',
+      many: '$students طالبًا',
+      few: '$students طلاب',
+      two: 'طالبان',
+      one: 'طالب واحد',
+      zero: 'لا طلاب',
+    );
+    return '$_temp0، الساعة بـ $price';
+  }
+
+  @override
+  String prTierReasonHours(String reason, String hours, int lessons) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons حصة',
+      many: '$lessons حصة',
+      few: '$lessons حصص',
+      two: 'حصتان',
+      one: 'حصة واحدة',
+      zero: 'لا حصص',
+    );
+    return '$reason · $hours ساعة · $_temp0';
+  }
+
+  @override
+  String get prLineKpi => 'مكافأة KPI';
+
+  @override
+  String get prKpiFull => 'دوام كامل';
+
+  @override
+  String get prKpiPart => 'دوام جزئي';
+
+  @override
+  String prKpiHourly(String rate, String hours) {
+    return '$rate للساعة × $hours ساعة';
+  }
+
+  @override
+  String get prNameRequest => 'طلب المعلم بالاسم';
+
+  @override
+  String prNameRequestCalc(String rate, int lessons) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lessons,
+      locale: localeName,
+      other: '$lessons حصة',
+      many: '$lessons حصة',
+      few: '$lessons حصص',
+      two: 'حصتان',
+      one: 'حصة واحدة',
+      zero: 'لا حصص',
+    );
+    return '$rate × $_temp0';
+  }
+
+  @override
+  String get prSalesCommission => 'عمولة المبيعات (مشتركون جدد دفعوا)';
+
+  @override
+  String get prRenewal3m => 'تجديدات ٣ شهور';
+
+  @override
+  String get prRenewal6m => 'تجديدات ٦ شهور';
+
+  @override
+  String get prCrossSell => 'بيع دورة أخرى';
+
+  @override
+  String prAwardCalcUsd(String times, String rate, String usd) {
+    return '$times × $rate (بالدولار $usd)';
+  }
+
+  @override
+  String prAwardUnset(String times) {
+    return 'المحسوب $times، والمعدل غير محدد: صفر';
+  }
+
+  @override
+  String get prBonus => 'مكافأة';
+
+  @override
+  String get prDeduction => 'خصم';
+
+  @override
+  String get prFromDiscipline => 'من صفحة التأخير والاعتذار';
+
+  @override
+  String get prFromFile => 'من ملف المعلم';
+
+  @override
+  String get prLineAdvance => 'قسط سلفة';
+
+  @override
+  String prAdvanceSummary(String amount, String taken, String remaining) {
+    return 'سلفة $amount، اتخصم $taken، باقي $remaining';
+  }
+
+  @override
+  String prItemCalc(String times, String unit, String conv) {
+    return '$times × $unit$conv';
+  }
+
+  @override
+  String prConvTo(String egp) {
+    return ' = $egp';
+  }
+
+  @override
+  String prOriginalAmount(String original, String egp) {
+    return '$original = $egp';
+  }
+
+  @override
+  String get prKpiAdded => 'تم إضافة KPIs';
+
+  @override
+  String get prGrantAdded => 'تم إضافة منحة';
+
+  @override
+  String get prInputs => 'المدخلات';
+
+  @override
+  String get prKpiHit => 'تحقق الـ KPI هذا الشهر';
+
+  @override
+  String get prKpiHint =>
+      'بلا غياب أو تأخير أو اعتذار، وكل التقارير مكتوبة، ولا شكوى.';
+
+  @override
+  String get prCountsTitle => 'بنود هذا الشهر';
+
+  @override
+  String get prCountsHint =>
+      'اكتب عدد مرات كل بند. النظام يحسب المبلغ ويحوله إلى الجنيه.';
+
+  @override
+  String get prCountsEmpty =>
+      'لا توجد بنود لهذا القسم بعد. تُضاف البنود من الموقع.';
+
+  @override
+  String prPerUnit(String amount) {
+    return '$amount للوحدة';
+  }
+
+  @override
+  String prCountOf(String name) {
+    return 'العدد: $name';
+  }
+
+  @override
+  String prCountMore(String name) {
+    return 'زيادة واحد: $name';
+  }
+
+  @override
+  String prCountLess(String name) {
+    return 'نقص واحد: $name';
+  }
+
+  @override
+  String get prAddLineStaff => 'بند لهذا الموظف فقط';
+
+  @override
+  String prAddLineTitle(String name) {
+    return 'بند لـ $name فقط';
+  }
+
+  @override
+  String get prAddBonus => 'إضافة مكافأة';
+
+  @override
+  String get prAddDeduction => 'إضافة خصم';
+
+  @override
+  String get prLineName => 'اسم البند';
+
+  @override
+  String get prLineKind => 'النوع';
+
+  @override
+  String get prKindKpi => 'KPI';
+
+  @override
+  String get prAmount => 'المبلغ';
+
+  @override
+  String get prCurrency => 'العملة';
+
+  @override
+  String get prReason => 'السبب';
+
+  @override
+  String get prAmountBad => 'اكتب مبلغًا أكبر من صفر بخانتين عشريتين كحد أقصى.';
+
+  @override
+  String prRemoveLine(String name) {
+    return 'حذف: $name';
+  }
+
+  @override
+  String get prSave => 'حفظ';
+
+  @override
+  String get prApprove => 'اعتماد';
+
+  @override
+  String get prMarkPaid => 'تم الدفع';
+
+  @override
+  String get prUnapprove => 'إلغاء الاعتماد';
+
+  @override
+  String get prUnapproveHint => 'تعود القسيمة مسودة ويُحفظ السبب في سجلها.';
+
+  @override
+  String get prSendWebHint => 'إرسال القسيمة للشخص كصورة يتم من الموقع.';
+
+  @override
+  String get prStatsLabel => 'حصص هذا الشهر';
+
+  @override
+  String get prStLessons => 'حصص بتقارير';
+
+  @override
+  String get prStHours => 'الساعات';
+
+  @override
+  String get prStTrialYes => 'تجريبية اشترك';
+
+  @override
+  String get prStTrialNo => 'تجريبية لم يشترك';
+
+  @override
+  String get prStAbsences => 'غياب';
+
+  @override
+  String get prStLateness => 'تأخير';
+
+  @override
+  String get prStApologies => 'اعتذارات';
+
+  @override
+  String get prStDeductions => 'خصومات الانضباط';
+
+  @override
+  String prStUnpriced(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n خصم تقرر ولم يُحدَّد له مبلغ، فلا يدخل في هذا المرتب.',
+      many: '$n خصمًا تقرر ولم يُحدَّد له مبلغ، فلا يدخل في هذا المرتب.',
+      few: '$n خصومات تقررت ولم يُحدَّد لها مبلغ، فلا تدخل في هذا المرتب.',
+      two: 'خصمان تقررا ولم يُحدَّد لهما مبلغ، فلا يدخلان في هذا المرتب.',
+      one: 'خصم واحد تقرر ولم يُحدَّد له مبلغ، فلا يدخل في هذا المرتب.',
+      zero: 'لا خصومات بلا مبلغ.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prActivityTitle => 'من غيّر ماذا';
+
+  @override
+  String prActCount(String name, String item, String from, String to) {
+    return '$name غيّر عدد «$item» من $from إلى $to';
+  }
+
+  @override
+  String prActLineAdded(String name, String line, String amount) {
+    return '$name أضاف بندًا: $line ($amount)';
+  }
+
+  @override
+  String prActLineRemoved(String name, String line) {
+    return '$name حذف بندًا: $line';
+  }
+
+  @override
+  String prActBase(String name, String from, String to) {
+    return '$name غيّر المرتب الأساسي من $from إلى $to';
+  }
+
+  @override
+  String prActKpi(String name) {
+    return '$name غيّر علامة الـ KPI';
+  }
+
+  @override
+  String prActSubmitted(String name) {
+    return '$name أرسل القسم للمالك';
+  }
+
+  @override
+  String prActResubmitted(String name) {
+    return '$name أرسله للمالك مرة أخرى';
+  }
+
+  @override
+  String prActWithdrawn(String name) {
+    return '$name سحب إرسال القسم';
+  }
+
+  @override
+  String prActReturnedDept(String name, String note) {
+    return '$name أرجع القسم: $note';
+  }
+
+  @override
+  String prActReturned(String name, String note) {
+    return '$name أرجع هذه القسيمة: $note';
+  }
+
+  @override
+  String prActApproved(String name) {
+    return '$name اعتمدها';
+  }
+
+  @override
+  String prActUnapproved(String name, String reason) {
+    return '$name ألغى الاعتماد: $reason';
+  }
+
+  @override
+  String prActPaid(String name) {
+    return '$name سجّل الدفع';
+  }
+
+  @override
+  String prActItem(String name) {
+    return '$name غيّر بنود القسم';
+  }
+
+  @override
+  String prActOther(String name) {
+    return '$name غيّر شيئًا';
+  }
+
+  @override
+  String get prAdvTitle => 'السلف';
+
+  @override
+  String get prAdvHint =>
+      'سلفة بمبلغ وقسط شهري. يُخصم القسط تلقائيًا من قسيمة كل شهر عند اعتمادها.';
+
+  @override
+  String get prAdvEmpty => 'لا توجد سلف.';
+
+  @override
+  String get prAdvAdd => 'إضافة سلفة';
+
+  @override
+  String get prAdvAmount => 'مبلغ السلفة';
+
+  @override
+  String get prAdvInstallmentEgp => 'القسط الشهري (بالجنيه)';
+
+  @override
+  String get prAdvStartMonth => 'أول شهر للخصم (سنة-شهر)';
+
+  @override
+  String get prAdvNote => 'ملاحظة';
+
+  @override
+  String get prAdvTotal => 'الباقي من السلف';
+
+  @override
+  String get prAdvPaidOff => 'سُدّدت بالكامل';
+
+  @override
+  String prAdvInstallmentLine(String amount, String month) {
+    return 'القسط $amount شهريًا من $month';
+  }
+
+  @override
+  String prAdvTakenIn(String month, String amount) {
+    return 'خُصم في $month: $amount';
+  }
+
+  @override
+  String get prAdvChangeInstallment => 'تعديل القسط';
+
+  @override
+  String get prAdvNeedsSalary =>
+      'سجّل المرتب الأول: السلفة تُخصم من قسيمة المرتب.';
+
+  @override
+  String get prAdvDelete => 'حذف السلفة';
+
+  @override
+  String get prAdvAmountHint =>
+      'أرقام حتى خانتين عشريتين. القسط لا يزيد على السلفة.';
+
+  @override
+  String get prAdvMonthBad => 'اكتب الشهر بصيغة سنة-شهر، مثل 2027-01.';
+
+  @override
+  String get prAcademyTitle => 'إجمالي مرتبات الأكاديمية';
+
+  @override
+  String get prPeople => 'عدد الموظفين';
+
+  @override
+  String get prTotalPayroll => 'إجمالي المرتبات';
+
+  @override
+  String get prDeptTotal => 'إجمالي مرتبات القسم';
+
+  @override
+  String get prBaseTotal => 'المرتبات الأساسية';
+
+  @override
+  String get prItemsTotal => 'البنود والبنود الإضافية';
+
+  @override
+  String get prOtherTotal => 'أخرى (جوائز، سلف…)';
+
+  @override
+  String get prItemsTitle => 'بنود هذا الشهر';
+
+  @override
+  String get prItemsEmpty => 'لا توجد بنود لهذا القسم بعد.';
+
+  @override
+  String get prCountWord => 'العدد';
+
+  @override
+  String get prAmountEgp => 'المبلغ (ج.م)';
+
+  @override
+  String get prAdhoc => 'بند لشخص واحد';
+
+  @override
+  String get prHoursTitle => 'ساعات التدريس';
+
+  @override
+  String get prHoursTaught => 'ساعات التدريس الفعلية';
+
+  @override
+  String get prHoursPaid => 'الساعات المدفوعة (دروس لها تقرير)';
+
+  @override
+  String get prAdvOutstanding => 'السلف المتبقية';
+
+  @override
+  String get prAdvDeducted => 'اتخصم من السلف الشهر ده';
+
+  @override
+  String prNoRateWarn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n قسيمة خارج الإجمالي: لا يوجد سعر صرف.',
+      many: '$n قسيمة خارج الإجمالي: لا يوجد سعر صرف.',
+      few: '$n قسائم خارج الإجمالي: لا يوجد سعر صرف.',
+      two: 'قسيمتان خارج الإجمالي: لا يوجد سعر صرف.',
+      one: 'قسيمة واحدة خارج الإجمالي: لا يوجد سعر صرف.',
+      zero: 'لا قسائم خارج الإجمالي.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prByDept => 'حسب القسم';
+
+  @override
+  String get prHoursUnit => 'س';
 }

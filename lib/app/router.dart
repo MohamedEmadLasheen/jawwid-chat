@@ -31,6 +31,10 @@ import '../features/management/presentation/manage_placeholder_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
 import '../features/presence/application/presence.dart';
+import '../features/payroll/domain/payroll_models.dart';
+import '../features/payroll/presentation/payroll_format.dart';
+import '../features/payroll/presentation/payroll_screen.dart';
+import '../features/payroll/presentation/payroll_slip_screen.dart';
 import '../features/profile/presentation/my_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/sales_payments/presentation/family_billing_screen.dart';
@@ -354,7 +358,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/manage/payroll',
             pageBuilder: (context, state) =>
-                _still(state, const AdminWebScreen(key: ValueKey('manage-payroll'), area: ManageArea.payroll)),
+                _still(state, const PayrollScreen(key: ValueKey('manage-payroll'))),
           ),
           GoRoute(
             path: '/manage/sales',
@@ -532,6 +536,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // Outside the shell, like a conversation: pushed over the search, with a back
       // button. The family's name rides along only for the title while it loads.
+      // المرتبات: one payslip, pushed over the Payroll tab with a Back (the server decides what it shows).
+      GoRoute(
+        path: '/manage/payroll/slip/:kind/:id',
+        pageBuilder: (context, state) => _page(state, PayrollSlipScreen(
+          kind: PayeeKind.parse(state.pathParameters['kind']),
+          id: state.pathParameters['id']!,
+          month: isMonthKey(state.uri.queryParameters['month'] ?? '') ? state.uri.queryParameters['month']! : monthKeyOf(DateTime.now()),
+          dept: PayDept.tryParse(state.uri.queryParameters['dept']),
+        )),
+      ),
       GoRoute(
         path: '${Routes.salesPayments}/parents/:contactId',
         pageBuilder: (context, state) => _page(state, ParentFileScreen(

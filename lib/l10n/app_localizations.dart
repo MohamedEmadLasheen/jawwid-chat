@@ -14946,6 +14946,1253 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Enter a valid date.'**
   String get pfValid;
+
+  /// PD-82 payroll (المرتبات) for management: prTitleNotAvailable
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll is not available to you.'**
+  String get prTitleNotAvailable;
+
+  /// PD-82 payroll (المرتبات) for management: prNotAvailableBody
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll is not open for this account. Nothing is shown here.'**
+  String get prNotAvailableBody;
+
+  /// PD-82 payroll (المرتبات) for management: prMonth
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get prMonth;
+
+  /// PD-82 payroll (المرتبات) for management: prMonthPrev
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get prMonthPrev;
+
+  /// PD-82 payroll (المرتبات) for management: prMonthNext
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get prMonthNext;
+
+  /// PD-82 payroll (المرتبات) for management: prDepts
+  ///
+  /// In en, this message translates to:
+  /// **'Departments'**
+  String get prDepts;
+
+  /// PD-82 payroll (المرتبات) for management: prDeptTeaching
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers'**
+  String get prDeptTeaching;
+
+  /// PD-82 payroll (المرتبات) for management: prDeptSales
+  ///
+  /// In en, this message translates to:
+  /// **'Sales'**
+  String get prDeptSales;
+
+  /// PD-82 payroll (المرتبات) for management: prDeptOperations
+  ///
+  /// In en, this message translates to:
+  /// **'Operations'**
+  String get prDeptOperations;
+
+  /// PD-82 payroll (المرتبات) for management: prDeptSupervision
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers supervision'**
+  String get prDeptSupervision;
+
+  /// PD-82 payroll (المرتبات) for management: prDeptMarketing
+  ///
+  /// In en, this message translates to:
+  /// **'Marketing'**
+  String get prDeptMarketing;
+
+  /// PD-82 payroll (المرتبات) for management: prViews
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get prViews;
+
+  /// PD-82 payroll (المرتبات) for management: prViewSlips
+  ///
+  /// In en, this message translates to:
+  /// **'Payslips'**
+  String get prViewSlips;
+
+  /// PD-82 payroll (المرتبات) for management: prViewSummary
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get prViewSummary;
+
+  /// PD-82 payroll (المرتبات) for management: prDraft
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get prDraft;
+
+  /// PD-82 payroll (المرتبات) for management: prSubmittedStatus
+  ///
+  /// In en, this message translates to:
+  /// **'With the owner'**
+  String get prSubmittedStatus;
+
+  /// PD-82 payroll (المرتبات) for management: prApprovedStatus
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get prApprovedStatus;
+
+  /// PD-82 payroll (المرتبات) for management: prPaidStatus
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get prPaidStatus;
+
+  /// PD-82 payroll (المرتبات) for management: prCounts
+  ///
+  /// In en, this message translates to:
+  /// **'Draft {draft} · With the owner {submitted} · Approved {approved} · Paid {paid}'**
+  String prCounts(String draft, String submitted, String approved, String paid);
+
+  /// PD-82 payroll (المرتبات) for management: prLocked
+  ///
+  /// In en, this message translates to:
+  /// **'This month is locked: nothing changes.'**
+  String get prLocked;
+
+  /// PD-82 payroll (المرتبات) for management: prEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is set up in this department yet.'**
+  String get prEmpty;
+
+  /// PD-82 payroll (المرتبات) for management: prEmptyWeb
+  ///
+  /// In en, this message translates to:
+  /// **'People are added to payroll on the web.'**
+  String get prEmptyWeb;
+
+  /// PD-82 payroll (المرتبات) for management: prNet
+  ///
+  /// In en, this message translates to:
+  /// **'Net'**
+  String get prNet;
+
+  /// PD-82 payroll (المرتبات) for management: prBlocked
+  ///
+  /// In en, this message translates to:
+  /// **'Needs setup'**
+  String get prBlocked;
+
+  /// PD-82 payroll (المرتبات) for management: prFormer
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted account'**
+  String get prFormer;
+
+  /// PD-82 payroll (المرتبات) for management: prOpenSlip
+  ///
+  /// In en, this message translates to:
+  /// **'Open the payslip: {name}'**
+  String prOpenSlip(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prSentLists
+  ///
+  /// In en, this message translates to:
+  /// **'Sent or not yet'**
+  String get prSentLists;
+
+  /// PD-82 payroll (المرتبات) for management: prNotSent
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get prNotSent;
+
+  /// PD-82 payroll (المرتبات) for management: prSent
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get prSent;
+
+  /// PD-82 payroll (المرتبات) for management: prSentEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No payslip has been sent for this month yet.'**
+  String get prSentEmpty;
+
+  /// PD-82 payroll (المرتبات) for management: prAllSentEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'Every payslip of this month has been sent.'**
+  String get prAllSentEmpty;
+
+  /// PD-82 payroll (المرتبات) for management: prTeacherTypes
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher type'**
+  String get prTeacherTypes;
+
+  /// PD-82 payroll (المرتبات) for management: prTypeHourly
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly'**
+  String get prTypeHourly;
+
+  /// PD-82 payroll (المرتبات) for management: prTypePart
+  ///
+  /// In en, this message translates to:
+  /// **'Part-time'**
+  String get prTypePart;
+
+  /// PD-82 payroll (المرتبات) for management: prTypeFull
+  ///
+  /// In en, this message translates to:
+  /// **'Full-time'**
+  String get prTypeFull;
+
+  /// PD-82 payroll (المرتبات) for management: prTypeSetup
+  ///
+  /// In en, this message translates to:
+  /// **'Needs setup'**
+  String get prTypeSetup;
+
+  /// PD-82 payroll (المرتبات) for management: prEmptyFilter
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody here.'**
+  String get prEmptyFilter;
+
+  /// PD-82 payroll (المرتبات) for management: prLoadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load payroll.'**
+  String get prLoadFailed;
+
+  /// PD-82 payroll (المرتبات) for management: prSubTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Hand-over to the owner'**
+  String get prSubTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prSubOpen
+  ///
+  /// In en, this message translates to:
+  /// **'Entering'**
+  String get prSubOpen;
+
+  /// PD-82 payroll (المرتبات) for management: prSubSubmitted
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted, waiting for the owner'**
+  String get prSubSubmitted;
+
+  /// PD-82 payroll (المرتبات) for management: prSubApproved
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by the owner'**
+  String get prSubApproved;
+
+  /// PD-82 payroll (المرتبات) for management: prSubmitToOwner
+  ///
+  /// In en, this message translates to:
+  /// **'Submit to the owner'**
+  String get prSubmitToOwner;
+
+  /// PD-82 payroll (المرتبات) for management: prSubmitHint
+  ///
+  /// In en, this message translates to:
+  /// **'Enter every KPI, bonus, deduction and advance first. After you submit, the lines are locked until the owner approves or you take it back.'**
+  String get prSubmitHint;
+
+  /// PD-82 payroll (المرتبات) for management: prWithdraw
+  ///
+  /// In en, this message translates to:
+  /// **'Take it back'**
+  String get prWithdraw;
+
+  /// PD-82 payroll (المرتبات) for management: prSubmittedNote
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the owner. The lines are locked; take it back to change them.'**
+  String get prSubmittedNote;
+
+  /// PD-82 payroll (المرتبات) for management: prSubmittedOwnerNote
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted by {name}. Approve the department, or return it.'**
+  String prSubmittedOwnerNote(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prApproveDept
+  ///
+  /// In en, this message translates to:
+  /// **'Approve the department'**
+  String get prApproveDept;
+
+  /// PD-82 payroll (المرتبات) for management: prDeptApproved
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 payslip approved.} other{{n} payslips approved.}}'**
+  String prDeptApproved(int n);
+
+  /// PD-82 payroll (المرتبات) for management: prDeptSkipped
+  ///
+  /// In en, this message translates to:
+  /// **'Not approved (fix, then approve one by one): {names}'**
+  String prDeptSkipped(String names);
+
+  /// PD-82 payroll (المرتبات) for management: prReturnDept
+  ///
+  /// In en, this message translates to:
+  /// **'Return the department'**
+  String get prReturnDept;
+
+  /// PD-82 payroll (المرتبات) for management: prReturnSlip
+  ///
+  /// In en, this message translates to:
+  /// **'Return this person'**
+  String get prReturnSlip;
+
+  /// PD-82 payroll (المرتبات) for management: prReturnDeptTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Return the department to its manager'**
+  String get prReturnDeptTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prReturnSlipTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Return this payslip to the manager'**
+  String get prReturnSlipTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prReturnLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Note for the manager (they will read it)'**
+  String get prReturnLabel;
+
+  /// PD-82 payroll (المرتبات) for management: prReturnConfirm
+  ///
+  /// In en, this message translates to:
+  /// **'Return'**
+  String get prReturnConfirm;
+
+  /// PD-82 payroll (المرتبات) for management: prReturnedBanner
+  ///
+  /// In en, this message translates to:
+  /// **'The owner returned this: {note}'**
+  String prReturnedBanner(String note);
+
+  /// PD-82 payroll (المرتبات) for management: prReturnedHint
+  ///
+  /// In en, this message translates to:
+  /// **'Fix it and press “إرسال للمالك” again.'**
+  String get prReturnedHint;
+
+  /// PD-82 payroll (المرتبات) for management: prSlipTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Payslip'**
+  String get prSlipTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prLines
+  ///
+  /// In en, this message translates to:
+  /// **'Payslip lines'**
+  String get prLines;
+
+  /// PD-82 payroll (المرتبات) for management: prEarnings
+  ///
+  /// In en, this message translates to:
+  /// **'Total earnings'**
+  String get prEarnings;
+
+  /// PD-82 payroll (المرتبات) for management: prDeductionsTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Total deductions'**
+  String get prDeductionsTotal;
+
+  /// PD-82 payroll (المرتبات) for management: prNetPay
+  ///
+  /// In en, this message translates to:
+  /// **'Net pay'**
+  String get prNetPay;
+
+  /// PD-82 payroll (المرتبات) for management: prUsdNet
+  ///
+  /// In en, this message translates to:
+  /// **'About {usd} at the rate of {rate}'**
+  String prUsdNet(String usd, String rate);
+
+  /// PD-82 payroll (المرتبات) for management: prRateLine
+  ///
+  /// In en, this message translates to:
+  /// **'1 USD = {rate} EGP · {date} · {source}'**
+  String prRateLine(String rate, String date, String source);
+
+  /// PD-82 payroll (المرتبات) for management: prRateFrozen
+  ///
+  /// In en, this message translates to:
+  /// **'1 USD = {rate} EGP, saved with the submission'**
+  String prRateFrozen(String rate);
+
+  /// PD-82 payroll (المرتبات) for management: prSrcAuto
+  ///
+  /// In en, this message translates to:
+  /// **'automatic'**
+  String get prSrcAuto;
+
+  /// PD-82 payroll (المرتبات) for management: prSrcManual
+  ///
+  /// In en, this message translates to:
+  /// **'set by the owner'**
+  String get prSrcManual;
+
+  /// PD-82 payroll (المرتبات) for management: prSrcFixed
+  ///
+  /// In en, this message translates to:
+  /// **'fixed'**
+  String get prSrcFixed;
+
+  /// PD-82 payroll (المرتبات) for management: prApprovedOn
+  ///
+  /// In en, this message translates to:
+  /// **'Approved {date}'**
+  String prApprovedOn(String date);
+
+  /// PD-82 payroll (المرتبات) for management: prPaidOn
+  ///
+  /// In en, this message translates to:
+  /// **'Paid {date}'**
+  String prPaidOn(String date);
+
+  /// PD-82 payroll (المرتبات) for management: prFrozen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved: the numbers are frozen.'**
+  String get prFrozen;
+
+  /// PD-82 payroll (المرتبات) for management: prHistory
+  ///
+  /// In en, this message translates to:
+  /// **'Approval history'**
+  String get prHistory;
+
+  /// PD-82 payroll (المرتبات) for management: prHistoryLine
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {reason}'**
+  String prHistoryLine(String name, String reason);
+
+  /// PD-82 payroll (المرتبات) for management: prNoBase
+  ///
+  /// In en, this message translates to:
+  /// **'No salary is set for this person yet.'**
+  String get prNoBase;
+
+  /// PD-82 payroll (المرتبات) for management: prNoRate
+  ///
+  /// In en, this message translates to:
+  /// **'No exchange rate is known for this month.'**
+  String get prNoRate;
+
+  /// PD-82 payroll (المرتبات) for management: prTimeMissing
+  ///
+  /// In en, this message translates to:
+  /// **'Choose full-time or part-time in the pay settings (on the web).'**
+  String get prTimeMissing;
+
+  /// PD-82 payroll (المرتبات) for management: prNegativeNet
+  ///
+  /// In en, this message translates to:
+  /// **'The deductions are more than the earnings.'**
+  String get prNegativeNet;
+
+  /// PD-82 payroll (المرتبات) for management: prWarnNoReport
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 lesson has no written report: it is not paid.} other{{n} lessons have no written report: they are not paid.}}'**
+  String prWarnNoReport(int n);
+
+  /// PD-82 payroll (المرتبات) for management: prWarnRateNotSet
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 paid subscription earns a bonus but its rate is not set: it counts as 0.} other{{n} paid subscriptions earn a bonus but its rate is not set: they count as 0.}}'**
+  String prWarnRateNotSet(int n);
+
+  /// PD-82 payroll (المرتبات) for management: prWarnUnpriced
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 decided deduction has no amount in the pay settings: it is not counted.} other{{n} decided deductions have no amount in the pay settings: they are not counted.}}'**
+  String prWarnUnpriced(int n);
+
+  /// PD-82 payroll (المرتبات) for management: prLineBase
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed salary'**
+  String get prLineBase;
+
+  /// PD-82 payroll (المرتبات) for management: prLineBaseCalc
+  ///
+  /// In en, this message translates to:
+  /// **'The same every month, whatever the number of lessons'**
+  String get prLineBaseCalc;
+
+  /// PD-82 payroll (المرتبات) for management: prLineBaseOriginal
+  ///
+  /// In en, this message translates to:
+  /// **'File salary {original}, paid in EGP'**
+  String prLineBaseOriginal(String original);
+
+  /// PD-82 payroll (المرتبات) for management: prLineHours
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons with a written report'**
+  String get prLineHours;
+
+  /// PD-82 payroll (المرتبات) for management: prLineHoursCalc
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} per hour × {hours} hours ({lessons, plural, =1{1 lesson} other{{lessons} lessons}}{trials})'**
+  String prLineHoursCalc(String rate, String hours, int lessons, String trials);
+
+  /// PD-82 payroll (المرتبات) for management: prHoursTrials
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{, 1 subscribed trial} other{, {n} subscribed trials}}'**
+  String prHoursTrials(int n);
+
+  /// PD-82 payroll (المرتبات) for management: prLineGroupHours
+  ///
+  /// In en, this message translates to:
+  /// **'Group hours'**
+  String get prLineGroupHours;
+
+  /// PD-82 payroll (المرتبات) for management: prGroupHoursCalc
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} per hour × {hours} hours ({lessons, plural, =1{1 group lesson} other{{lessons} group lessons}}{trials}), paid once per lesson'**
+  String prGroupHoursCalc(
+    String rate,
+    String hours,
+    int lessons,
+    String trials,
+  );
+
+  /// PD-82 payroll (المرتبات) for management: prGroupHoursMixed
+  ///
+  /// In en, this message translates to:
+  /// **'Each group at its own rate × {hours} hours ({lessons, plural, =1{1 group lesson} other{{lessons} group lessons}}{trials}), paid once per lesson'**
+  String prGroupHoursMixed(String hours, int lessons, String trials);
+
+  /// PD-82 payroll (المرتبات) for management: prTierHours
+  ///
+  /// In en, this message translates to:
+  /// **'Hours by number of students'**
+  String get prTierHours;
+
+  /// PD-82 payroll (المرتبات) for management: prTierReason
+  ///
+  /// In en, this message translates to:
+  /// **'{students, plural, =1{1 student} other{{students} students}}, {price} an hour'**
+  String prTierReason(int students, String price);
+
+  /// PD-82 payroll (المرتبات) for management: prTierReasonHours
+  ///
+  /// In en, this message translates to:
+  /// **'{reason} · {hours} h · {lessons, plural, =1{1 lesson} other{{lessons} lessons}}'**
+  String prTierReasonHours(String reason, String hours, int lessons);
+
+  /// PD-82 payroll (المرتبات) for management: prLineKpi
+  ///
+  /// In en, this message translates to:
+  /// **'KPI bonus'**
+  String get prLineKpi;
+
+  /// PD-82 payroll (المرتبات) for management: prKpiFull
+  ///
+  /// In en, this message translates to:
+  /// **'Full-time'**
+  String get prKpiFull;
+
+  /// PD-82 payroll (المرتبات) for management: prKpiPart
+  ///
+  /// In en, this message translates to:
+  /// **'Part-time'**
+  String get prKpiPart;
+
+  /// PD-82 payroll (المرتبات) for management: prKpiHourly
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} per hour × {hours} hours'**
+  String prKpiHourly(String rate, String hours);
+
+  /// PD-82 payroll (المرتبات) for management: prNameRequest
+  ///
+  /// In en, this message translates to:
+  /// **'Requested by name'**
+  String get prNameRequest;
+
+  /// PD-82 payroll (المرتبات) for management: prNameRequestCalc
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} × {lessons, plural, =1{1 lesson} other{{lessons} lessons}}'**
+  String prNameRequestCalc(String rate, int lessons);
+
+  /// PD-82 payroll (المرتبات) for management: prSalesCommission
+  ///
+  /// In en, this message translates to:
+  /// **'Sales commission (new paid subscribers)'**
+  String get prSalesCommission;
+
+  /// PD-82 payroll (المرتبات) for management: prRenewal3m
+  ///
+  /// In en, this message translates to:
+  /// **'Renewals, 3 months'**
+  String get prRenewal3m;
+
+  /// PD-82 payroll (المرتبات) for management: prRenewal6m
+  ///
+  /// In en, this message translates to:
+  /// **'Renewals, 6 months'**
+  String get prRenewal6m;
+
+  /// PD-82 payroll (المرتبات) for management: prCrossSell
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-sale of another course'**
+  String get prCrossSell;
+
+  /// PD-82 payroll (المرتبات) for management: prAwardCalcUsd
+  ///
+  /// In en, this message translates to:
+  /// **'{times} × {rate} (USD {usd})'**
+  String prAwardCalcUsd(String times, String rate, String usd);
+
+  /// PD-82 payroll (المرتبات) for management: prAwardUnset
+  ///
+  /// In en, this message translates to:
+  /// **'Counted {times}, rate not set: 0'**
+  String prAwardUnset(String times);
+
+  /// PD-82 payroll (المرتبات) for management: prBonus
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus'**
+  String get prBonus;
+
+  /// PD-82 payroll (المرتبات) for management: prDeduction
+  ///
+  /// In en, this message translates to:
+  /// **'Deduction'**
+  String get prDeduction;
+
+  /// PD-82 payroll (المرتبات) for management: prFromDiscipline
+  ///
+  /// In en, this message translates to:
+  /// **'From lateness & apologies'**
+  String get prFromDiscipline;
+
+  /// PD-82 payroll (المرتبات) for management: prFromFile
+  ///
+  /// In en, this message translates to:
+  /// **'From the teacher file'**
+  String get prFromFile;
+
+  /// PD-82 payroll (المرتبات) for management: prLineAdvance
+  ///
+  /// In en, this message translates to:
+  /// **'Advance installment'**
+  String get prLineAdvance;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvanceSummary
+  ///
+  /// In en, this message translates to:
+  /// **'Advance {amount}, taken {taken}, remaining {remaining}'**
+  String prAdvanceSummary(String amount, String taken, String remaining);
+
+  /// PD-82 payroll (المرتبات) for management: prItemCalc
+  ///
+  /// In en, this message translates to:
+  /// **'{times} × {unit}{conv}'**
+  String prItemCalc(String times, String unit, String conv);
+
+  /// PD-82 payroll (المرتبات) for management: prConvTo
+  ///
+  /// In en, this message translates to:
+  /// **' = {egp}'**
+  String prConvTo(String egp);
+
+  /// PD-82 payroll (المرتبات) for management: prOriginalAmount
+  ///
+  /// In en, this message translates to:
+  /// **'{original} = {egp}'**
+  String prOriginalAmount(String original, String egp);
+
+  /// PD-82 payroll (المرتبات) for management: prKpiAdded
+  ///
+  /// In en, this message translates to:
+  /// **'KPIs were added'**
+  String get prKpiAdded;
+
+  /// PD-82 payroll (المرتبات) for management: prGrantAdded
+  ///
+  /// In en, this message translates to:
+  /// **'A grant was added'**
+  String get prGrantAdded;
+
+  /// PD-82 payroll (المرتبات) for management: prInputs
+  ///
+  /// In en, this message translates to:
+  /// **'Inputs'**
+  String get prInputs;
+
+  /// PD-82 payroll (المرتبات) for management: prKpiHit
+  ///
+  /// In en, this message translates to:
+  /// **'KPI achieved this month'**
+  String get prKpiHit;
+
+  /// PD-82 payroll (المرتبات) for management: prKpiHint
+  ///
+  /// In en, this message translates to:
+  /// **'No absence, lateness or apology, all reports written, no complaint.'**
+  String get prKpiHint;
+
+  /// PD-82 payroll (المرتبات) for management: prCountsTitle
+  ///
+  /// In en, this message translates to:
+  /// **'This month’s items'**
+  String get prCountsTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prCountsHint
+  ///
+  /// In en, this message translates to:
+  /// **'Type how many times each item applies. The system works out the amount and converts it to EGP.'**
+  String get prCountsHint;
+
+  /// PD-82 payroll (المرتبات) for management: prCountsEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'This department has no items yet. Items are set up on the web.'**
+  String get prCountsEmpty;
+
+  /// PD-82 payroll (المرتبات) for management: prPerUnit
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} per unit'**
+  String prPerUnit(String amount);
+
+  /// PD-82 payroll (المرتبات) for management: prCountOf
+  ///
+  /// In en, this message translates to:
+  /// **'Count: {name}'**
+  String prCountOf(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prCountMore
+  ///
+  /// In en, this message translates to:
+  /// **'One more: {name}'**
+  String prCountMore(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prCountLess
+  ///
+  /// In en, this message translates to:
+  /// **'One less: {name}'**
+  String prCountLess(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prAddLineStaff
+  ///
+  /// In en, this message translates to:
+  /// **'A line for this person only'**
+  String get prAddLineStaff;
+
+  /// PD-82 payroll (المرتبات) for management: prAddLineTitle
+  ///
+  /// In en, this message translates to:
+  /// **'A line for {name} only'**
+  String prAddLineTitle(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prAddBonus
+  ///
+  /// In en, this message translates to:
+  /// **'Add a bonus'**
+  String get prAddBonus;
+
+  /// PD-82 payroll (المرتبات) for management: prAddDeduction
+  ///
+  /// In en, this message translates to:
+  /// **'Add a deduction'**
+  String get prAddDeduction;
+
+  /// PD-82 payroll (المرتبات) for management: prLineName
+  ///
+  /// In en, this message translates to:
+  /// **'Name of the line'**
+  String get prLineName;
+
+  /// PD-82 payroll (المرتبات) for management: prLineKind
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get prLineKind;
+
+  /// PD-82 payroll (المرتبات) for management: prKindKpi
+  ///
+  /// In en, this message translates to:
+  /// **'KPI'**
+  String get prKindKpi;
+
+  /// PD-82 payroll (المرتبات) for management: prAmount
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get prAmount;
+
+  /// PD-82 payroll (المرتبات) for management: prCurrency
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get prCurrency;
+
+  /// PD-82 payroll (المرتبات) for management: prReason
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get prReason;
+
+  /// PD-82 payroll (المرتبات) for management: prAmountBad
+  ///
+  /// In en, this message translates to:
+  /// **'Type an amount above zero with at most two decimals.'**
+  String get prAmountBad;
+
+  /// PD-82 payroll (المرتبات) for management: prRemoveLine
+  ///
+  /// In en, this message translates to:
+  /// **'Remove: {name}'**
+  String prRemoveLine(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prSave
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get prSave;
+
+  /// PD-82 payroll (المرتبات) for management: prApprove
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get prApprove;
+
+  /// PD-82 payroll (المرتبات) for management: prMarkPaid
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as paid'**
+  String get prMarkPaid;
+
+  /// PD-82 payroll (المرتبات) for management: prUnapprove
+  ///
+  /// In en, this message translates to:
+  /// **'Take the approval back'**
+  String get prUnapprove;
+
+  /// PD-82 payroll (المرتبات) for management: prUnapproveHint
+  ///
+  /// In en, this message translates to:
+  /// **'The payslip goes back to a draft and the reason is kept in its history.'**
+  String get prUnapproveHint;
+
+  /// PD-82 payroll (المرتبات) for management: prSendWebHint
+  ///
+  /// In en, this message translates to:
+  /// **'Sending the payslip to the person as an image is done on the web.'**
+  String get prSendWebHint;
+
+  /// PD-82 payroll (المرتبات) for management: prStatsLabel
+  ///
+  /// In en, this message translates to:
+  /// **'This month’s lessons'**
+  String get prStatsLabel;
+
+  /// PD-82 payroll (المرتبات) for management: prStLessons
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons with reports'**
+  String get prStLessons;
+
+  /// PD-82 payroll (المرتبات) for management: prStHours
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get prStHours;
+
+  /// PD-82 payroll (المرتبات) for management: prStTrialYes
+  ///
+  /// In en, this message translates to:
+  /// **'Trials subscribed'**
+  String get prStTrialYes;
+
+  /// PD-82 payroll (المرتبات) for management: prStTrialNo
+  ///
+  /// In en, this message translates to:
+  /// **'Trials not subscribed'**
+  String get prStTrialNo;
+
+  /// PD-82 payroll (المرتبات) for management: prStAbsences
+  ///
+  /// In en, this message translates to:
+  /// **'Absences'**
+  String get prStAbsences;
+
+  /// PD-82 payroll (المرتبات) for management: prStLateness
+  ///
+  /// In en, this message translates to:
+  /// **'Lateness'**
+  String get prStLateness;
+
+  /// PD-82 payroll (المرتبات) for management: prStApologies
+  ///
+  /// In en, this message translates to:
+  /// **'Apologies'**
+  String get prStApologies;
+
+  /// PD-82 payroll (المرتبات) for management: prStDeductions
+  ///
+  /// In en, this message translates to:
+  /// **'Discipline deductions'**
+  String get prStDeductions;
+
+  /// PD-82 payroll (المرتبات) for management: prStUnpriced
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 decided deduction has no amount yet, so it is not in this pay.} other{{n} decided deductions have no amount yet, so they are not in this pay.}}'**
+  String prStUnpriced(int n);
+
+  /// PD-82 payroll (المرتبات) for management: prActivityTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Who changed what'**
+  String get prActivityTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prActCount
+  ///
+  /// In en, this message translates to:
+  /// **'{name} set “{item}” from {from} to {to}'**
+  String prActCount(String name, String item, String from, String to);
+
+  /// PD-82 payroll (المرتبات) for management: prActLineAdded
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added a line: {line} ({amount})'**
+  String prActLineAdded(String name, String line, String amount);
+
+  /// PD-82 payroll (المرتبات) for management: prActLineRemoved
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed a line: {line}'**
+  String prActLineRemoved(String name, String line);
+
+  /// PD-82 payroll (المرتبات) for management: prActBase
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed the base salary from {from} to {to}'**
+  String prActBase(String name, String from, String to);
+
+  /// PD-82 payroll (المرتبات) for management: prActKpi
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed the KPI tick'**
+  String prActKpi(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prActSubmitted
+  ///
+  /// In en, this message translates to:
+  /// **'{name} sent the department to the owner'**
+  String prActSubmitted(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prActResubmitted
+  ///
+  /// In en, this message translates to:
+  /// **'{name} sent it to the owner again'**
+  String prActResubmitted(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prActWithdrawn
+  ///
+  /// In en, this message translates to:
+  /// **'{name} took the department back'**
+  String prActWithdrawn(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prActReturnedDept
+  ///
+  /// In en, this message translates to:
+  /// **'{name} returned the department: {note}'**
+  String prActReturnedDept(String name, String note);
+
+  /// PD-82 payroll (المرتبات) for management: prActReturned
+  ///
+  /// In en, this message translates to:
+  /// **'{name} returned this payslip: {note}'**
+  String prActReturned(String name, String note);
+
+  /// PD-82 payroll (المرتبات) for management: prActApproved
+  ///
+  /// In en, this message translates to:
+  /// **'{name} approved it'**
+  String prActApproved(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prActUnapproved
+  ///
+  /// In en, this message translates to:
+  /// **'{name} took the approval back: {reason}'**
+  String prActUnapproved(String name, String reason);
+
+  /// PD-82 payroll (المرتبات) for management: prActPaid
+  ///
+  /// In en, this message translates to:
+  /// **'{name} marked it paid'**
+  String prActPaid(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prActItem
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed the department items'**
+  String prActItem(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prActOther
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed something'**
+  String prActOther(String name);
+
+  /// PD-82 payroll (المرتبات) for management: prAdvTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Advances'**
+  String get prAdvTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvHint
+  ///
+  /// In en, this message translates to:
+  /// **'An advance has an amount and a monthly installment. The installment is taken from each month’s payslip when it is approved.'**
+  String get prAdvHint;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No advances.'**
+  String get prAdvEmpty;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvAdd
+  ///
+  /// In en, this message translates to:
+  /// **'Add an advance'**
+  String get prAdvAdd;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvAmount
+  ///
+  /// In en, this message translates to:
+  /// **'Advance amount'**
+  String get prAdvAmount;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvInstallmentEgp
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly installment (EGP)'**
+  String get prAdvInstallmentEgp;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvStartMonth
+  ///
+  /// In en, this message translates to:
+  /// **'First month to take it (YYYY-MM)'**
+  String get prAdvStartMonth;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvNote
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get prAdvNote;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Still owed in advances'**
+  String get prAdvTotal;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvPaidOff
+  ///
+  /// In en, this message translates to:
+  /// **'Paid off'**
+  String get prAdvPaidOff;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvInstallmentLine
+  ///
+  /// In en, this message translates to:
+  /// **'Installment {amount} a month from {month}'**
+  String prAdvInstallmentLine(String amount, String month);
+
+  /// PD-82 payroll (المرتبات) for management: prAdvTakenIn
+  ///
+  /// In en, this message translates to:
+  /// **'Taken in {month}: {amount}'**
+  String prAdvTakenIn(String month, String amount);
+
+  /// PD-82 payroll (المرتبات) for management: prAdvChangeInstallment
+  ///
+  /// In en, this message translates to:
+  /// **'Change installment'**
+  String get prAdvChangeInstallment;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvNeedsSalary
+  ///
+  /// In en, this message translates to:
+  /// **'Record the employee’s salary first: an advance is taken from the payslip.'**
+  String get prAdvNeedsSalary;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvDelete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the advance'**
+  String get prAdvDelete;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvAmountHint
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers with up to two decimals. The installment is not more than the advance.'**
+  String get prAdvAmountHint;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvMonthBad
+  ///
+  /// In en, this message translates to:
+  /// **'Type the month as YYYY-MM.'**
+  String get prAdvMonthBad;
+
+  /// PD-82 payroll (المرتبات) for management: prAcademyTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Academy payroll'**
+  String get prAcademyTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prPeople
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get prPeople;
+
+  /// PD-82 payroll (المرتبات) for management: prTotalPayroll
+  ///
+  /// In en, this message translates to:
+  /// **'Total payroll'**
+  String get prTotalPayroll;
+
+  /// PD-82 payroll (المرتبات) for management: prDeptTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Department payroll'**
+  String get prDeptTotal;
+
+  /// PD-82 payroll (المرتبات) for management: prBaseTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Base salaries'**
+  String get prBaseTotal;
+
+  /// PD-82 payroll (المرتبات) for management: prItemsTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Items and extra lines'**
+  String get prItemsTotal;
+
+  /// PD-82 payroll (المرتبات) for management: prOtherTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Other (awards, advances…)'**
+  String get prOtherTotal;
+
+  /// PD-82 payroll (المرتبات) for management: prItemsTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Items this month'**
+  String get prItemsTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prItemsEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'This department has no items yet.'**
+  String get prItemsEmpty;
+
+  /// PD-82 payroll (المرتبات) for management: prCountWord
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get prCountWord;
+
+  /// PD-82 payroll (المرتبات) for management: prAmountEgp
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (EGP)'**
+  String get prAmountEgp;
+
+  /// PD-82 payroll (المرتبات) for management: prAdhoc
+  ///
+  /// In en, this message translates to:
+  /// **'One-person line'**
+  String get prAdhoc;
+
+  /// PD-82 payroll (المرتبات) for management: prHoursTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Teaching hours'**
+  String get prHoursTitle;
+
+  /// PD-82 payroll (المرتبات) for management: prHoursTaught
+  ///
+  /// In en, this message translates to:
+  /// **'Hours taught'**
+  String get prHoursTaught;
+
+  /// PD-82 payroll (المرتبات) for management: prHoursPaid
+  ///
+  /// In en, this message translates to:
+  /// **'Hours paid (lessons with a report)'**
+  String get prHoursPaid;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvOutstanding
+  ///
+  /// In en, this message translates to:
+  /// **'Advances still owed'**
+  String get prAdvOutstanding;
+
+  /// PD-82 payroll (المرتبات) for management: prAdvDeducted
+  ///
+  /// In en, this message translates to:
+  /// **'Advances taken this month'**
+  String get prAdvDeducted;
+
+  /// PD-82 payroll (المرتبات) for management: prNoRateWarn
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 payslip is left out of the total: no exchange rate.} other{{n} payslips are left out of the total: no exchange rate.}}'**
+  String prNoRateWarn(int n);
+
+  /// PD-82 payroll (المرتبات) for management: prByDept
+  ///
+  /// In en, this message translates to:
+  /// **'By department'**
+  String get prByDept;
+
+  /// PD-82 payroll (المرتبات) for management: prHoursUnit
+  ///
+  /// In en, this message translates to:
+  /// **'h'**
+  String get prHoursUnit;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
