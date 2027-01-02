@@ -118,7 +118,7 @@ class _ChildCard extends ConsumerWidget {
                     TextButton.icon(
                       key: ValueKey('ci-pause-open-${child.learnerId}'),
                       onPressed: () async {
-                        final done = await showInfoSheet<bool>(context, (_) => _PauseSheet(child: child, repository: repo));
+                        final done = await showInfoSheet<bool>(context, (_) => PauseSheet(learnerId: child.learnerId, learnerName: child.learnerName, repository: repo));
                         if (done == true) _refresh(ref);
                       },
                       icon: const Icon(Icons.pause_circle_outline),
@@ -218,17 +218,19 @@ Future<void> _guarded(BuildContext context, Future<void> Function() run) async {
   }
 }
 
-class _PauseSheet extends StatefulWidget {
-  const _PauseSheet({required this.child, required this.repository});
+/// Pause one student's package (`POST /learners/:id/suspensions`). Also used from the management schedule.
+class PauseSheet extends StatefulWidget {
+  const PauseSheet({super.key, required this.learnerId, required this.learnerName, required this.repository});
 
-  final PanelChild child;
+  final String learnerId;
+  final String learnerName;
   final ChatInfoRepository repository;
 
   @override
-  State<_PauseSheet> createState() => _PauseSheetState();
+  State<PauseSheet> createState() => _PauseSheetState();
 }
 
-class _PauseSheetState extends State<_PauseSheet> {
+class _PauseSheetState extends State<PauseSheet> {
   String _reason = 'exams';
   DateTime _from = DateTime.now();
   DateTime? _until;
@@ -252,7 +254,7 @@ class _PauseSheetState extends State<_PauseSheet> {
     if (until == null || !until.isAfter(_from)) return;
     setState(() => _busy = true);
     try {
-      await widget.repository.pause(widget.child.learnerId,
+      await widget.repository.pause(widget.learnerId,
           reason: _reason, note: _note.text, startsOn: calendarDay(_from), returnOn: calendarDay(until));
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
@@ -274,7 +276,7 @@ class _PauseSheetState extends State<_PauseSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${l10n.ciPauseTitle}: ${widget.child.learnerName}', style: Theme.of(context).textTheme.titleLarge),
+          Text('${l10n.ciPauseTitle}: ${widget.learnerName}', style: Theme.of(context).textTheme.titleLarge),
           InfoNote(l10n.ciPauseHint),
           ListTile(
             contentPadding: EdgeInsets.zero,
