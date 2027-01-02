@@ -1,5 +1,6 @@
 import '../../../shared/models/conversation.dart';
 import '../../conversations/domain/management_feed.dart';
+import '../../sales_payments/domain/admin_web_paths.dart';
 
 /// One number the dashboard returned (`GET /dashboard/<section>` tile). Draws only what the server says; a tile the
 /// server left out is absent in the app too, never a zero.
@@ -93,7 +94,7 @@ abstract final class HomeTarget {
 enum ManageWebPage {
   hiring('/hiring', {'stage': 'management_meeting'}),
   needsAction('/teachers/needs-action', {}),
-  instalments('/instalments', {}),
+  instalments(instalmentsAdminWebPage, {}),
   receipts('/payments', {}),
   unsupervised('/organization', {'tab': 'children', 'filter': 'unassigned'});
 
