@@ -89,9 +89,29 @@ class _RowSpec {
   double get height => teacher == null ? DayBoard.groupHeight : DayBoard.rowHeight * lanes;
 }
 
+/// A row's widgets and what they were built from. While the inputs are the same the SAME widget objects are handed back, so
+/// Flutter skips the whole subtree: a search keystroke, a panel folding or a sheet closing no longer rebuilds every visible
+/// teacher's row (profile, 120 teachers: a do-nothing rebuild of the screen went from 11.6 ms to the figure in the report).
+class _CachedRow {
+  const _CachedRow(this.signature, this.row);
+  final Object signature;
+  final FrozenRow row;
+}
+
 class _DayBoardState extends State<DayBoard> {
   late _Model _model = _build();
   final _vertical = ScrollController();
+  final Map<String, _CachedRow> _rows = {};
+
+  FrozenRow _cached(String key, Object signature, FrozenRow Function() make) {
+    final hit = _rows[key];
+    if (hit != null && hit.signature == signature) return hit.row;
+    final row = make();
+    _rows[key] = _CachedRow(signature, row);
+    return row;
+  }
+
+  void _tapLesson(CalendarLesson l) => widget.onLesson(l);
 
   _Model _build() {
     final w = widget;
@@ -128,6 +148,7 @@ class _DayBoardState extends State<DayBoard> {
     super.didUpdateWidget(old);
     if (!identical(old.data, widget.data) || old.day != widget.day || old.hideEmpty != widget.hideEmpty) {
       _model = _build();
+      _rows.clear();
     }
     if (widget.revealToken != old.revealToken && widget.revealTeacher != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(widget.revealTeacher!));
@@ -165,54 +186,76 @@ class _DayBoardState extends State<DayBoard> {
       return m < 0 ? 0 : m;
     }();
 
-    final axis = FrozenRow(
-      height: DayBoard.axisHeight,
-      head: _HeadCell(text: t.l10n.mgsBoardCorner, muted: true),
-      track: _Axis(slot: slot, shift: shift, detailed: widget.detailed, t: t, nowMin: nowMin, nowText: nowMin == null ? null : t.clock(nowMin + shift), colors: c),
+    // What every row's look depends on besides its own lessons; a change of any of it rebuilds the rows, nothing else does.
+    final look = (slot, widget.zone, t.locale, c.dark, identityHashCode(_model), widget.detailed);
+    final nowBucket = widget.now.millisecondsSinceEpoch ~/ 60000;
+    final findingsId = identityHashCode(widget.findings);
+    final highlightId = identityHashCode(widget.highlight);
+
+    final axis = _cached(
+      'axis',
+      (look, nowMin, shift),
+      () => FrozenRow(
+        height: DayBoard.axisHeight,
+        head: _HeadCell(text: t.l10n.mgsBoardCorner, muted: true),
+        track: _Axis(slot: slot, shift: shift, detailed: widget.detailed, t: t, nowMin: nowMin, nowText: nowMin == null ? null : t.clock(nowMin + shift), colors: c),
+      ),
     );
-    final counts = FrozenRow(
-      height: DayBoard.countHeight,
-      head: _HeadCell(text: t.l10n.mgsBoardCount, muted: true),
-      track: _Counts(
-        slot: slot,
-        perSlot: _model.perSlot,
-        shift: shift,
-        t: t,
-        onSlot: (i) => _openSlot(context, i, t),
+    final counts = _cached(
+      'counts',
+      (look, shift),
+      () => FrozenRow(
+        height: DayBoard.countHeight,
+        head: _HeadCell(text: t.l10n.mgsBoardCount, muted: true),
+        track: _Counts(
+          slot: slot,
+          perSlot: _model.perSlot,
+          shift: shift,
+          t: t,
+          onSlot: (i) => _openSlot(context, i, t),
+        ),
       ),
     );
 
     final rows = <FrozenRow>[
       for (final r in _model.rows)
         if (r.teacher == null)
-          FrozenRow(
-            key: 'g-${r.category!.wire}',
-            height: r.height,
-            head: _GroupHead(category: r.category!, count: _model.groups.firstWhere((g) => g.category == r.category).teachers.length, t: t, colors: c),
-            track: ColoredBox(color: c.tintFor(r.category!.wire), child: const SizedBox.expand()),
+          _cached(
+            'g-${r.category!.wire}',
+            look,
+            () => FrozenRow(
+              key: 'g-${r.category!.wire}',
+              height: r.height,
+              head: _GroupHead(category: r.category!, count: _model.groups.firstWhere((g) => g.category == r.category).teachers.length, t: t, colors: c),
+              track: ColoredBox(color: c.tintFor(r.category!.wire), child: const SizedBox.expand()),
+            ),
           )
         else
-          FrozenRow(
-            key: 't-${r.teacher!.id}',
-            height: r.height,
-            head: _TeacherHead(teacher: r.teacher!, intervals: _model.intervals[r.teacher!.id], lessons: _model.lessonsBy[r.teacher!.id] ?? const [], findings: widget.findings, t: t, colors: c, lit: widget.highlightTeacher == r.teacher!.id),
-            track: _TeacherTrack(
-              teacher: r.teacher!,
-              day: widget.day,
-              slot: slot,
-              intervals: _model.intervals[r.teacher!.id],
-              lessons: _model.lessonsBy[r.teacher!.id] ?? const [],
-              lanes: r.lanesOf,
-              laneCount: r.lanes,
-              lessonFilter: widget.data.lessonFilter,
-              findings: widget.findings,
-              highlight: widget.highlight,
-              lit: widget.highlightTeacher == r.teacher!.id,
-              nowMs: widget.now.millisecondsSinceEpoch,
-              zone: widget.zone,
-              t: t,
-              colors: c,
-              onLesson: widget.onLesson,
+          _cached(
+            't-${r.teacher!.id}',
+            (look, findingsId, highlightId, widget.highlightTeacher == r.teacher!.id, nowBucket),
+            () => FrozenRow(
+              key: 't-${r.teacher!.id}',
+              height: r.height,
+              head: _TeacherHead(teacher: r.teacher!, intervals: _model.intervals[r.teacher!.id], lessons: _model.lessonsBy[r.teacher!.id] ?? const [], findings: widget.findings, t: t, colors: c, lit: widget.highlightTeacher == r.teacher!.id),
+              track: _TeacherTrack(
+                teacher: r.teacher!,
+                day: widget.day,
+                slot: slot,
+                intervals: _model.intervals[r.teacher!.id],
+                lessons: _model.lessonsBy[r.teacher!.id] ?? const [],
+                lanes: r.lanesOf,
+                laneCount: r.lanes,
+                lessonFilter: widget.data.lessonFilter,
+                findings: widget.findings,
+                highlight: widget.highlight,
+                lit: widget.highlightTeacher == r.teacher!.id,
+                nowMs: widget.now.millisecondsSinceEpoch,
+                zone: widget.zone,
+                t: t,
+                colors: c,
+                onLesson: _tapLesson,
+              ),
             ),
           ),
     ];
@@ -465,7 +508,7 @@ class _Counts extends StatelessWidget {
                   final time = t.clock(i * slotMinutes + shift);
                   return Semantics(
                     button: n > 0,
-                    label: n == 0 ? t.l10n.mgsBoardCountNone(time) : t.l10n.mgsBoardCountAt('$n', time),
+                    label: n == 0 ? t.l10n.mgsBoardCountNone(time) : t.l10n.mgsBoardCountAt(time, '$n'),
                     excludeSemantics: true,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,

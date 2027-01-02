@@ -15355,6 +15355,24 @@ abstract class L10n {
   /// **'No match'**
   String get mgsSearchNone;
 
+  /// No description provided for @mgsHeaderFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the schedule controls'**
+  String get mgsHeaderFold;
+
+  /// No description provided for @mgsHeaderOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the schedule controls'**
+  String get mgsHeaderOpen;
+
+  /// No description provided for @mgsSearchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the search'**
+  String get mgsSearchClear;
+
   /// No description provided for @mgsSavedViews.
   ///
   /// In en, this message translates to:

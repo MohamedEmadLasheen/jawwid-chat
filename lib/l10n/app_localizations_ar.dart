@@ -9116,6 +9116,15 @@ class L10nAr extends L10n {
   String get mgsSearchNone => 'لا نتائج';
 
   @override
+  String get mgsHeaderFold => 'إخفاء أدوات الجدول';
+
+  @override
+  String get mgsHeaderOpen => 'عرض أدوات الجدول';
+
+  @override
+  String get mgsSearchClear => 'مسح البحث';
+
+  @override
   String get mgsSavedViews => 'فلاتر محفوظة';
 
   @override

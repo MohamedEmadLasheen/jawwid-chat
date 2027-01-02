@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jawwid_chat/app/router.dart';
 import 'package:jawwid_chat/design/theme.dart';
@@ -57,9 +58,9 @@ CalendarWindow sample() => windowOf(
   lessons: [lesson('t1', '14:00', '14:30'), lesson('t1', '15:00', '15:30', anonymous: true), lesson('t2', '16:00', '16:30')],
 );
 
-Widget harness(FakeScheduleRepo repo, {Locale locale = const Locale('en'), ThemeMode mode = ThemeMode.light, double scale = 1.0, Size size = const Size(390, 844)}) {
+Widget harness(FakeScheduleRepo repo, {Locale locale = const Locale('en'), ThemeMode mode = ThemeMode.light, double scale = 1.0, Size size = const Size(390, 844), List<Override> overrides = const []}) {
   return ProviderScope(
-    overrides: [scheduleRepositoryProvider.overrideWithValue(repo), scheduleViewsRepositoryProvider.overrideWithValue(_NoViews())],
+    overrides: [scheduleRepositoryProvider.overrideWithValue(repo), scheduleViewsRepositoryProvider.overrideWithValue(_NoViews()), ...overrides],
     child: MediaQuery(
       data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
       child: MaterialApp(
