@@ -74,6 +74,24 @@ class ChatFilterBar extends StatelessWidget {
   }
 }
 
+/// The same pill, for the management list's own filter row (`ManagementFilterBar`).
+class ChatFilterPill extends StatelessWidget {
+  const ChatFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) =>
+      _FilterChip(label: label, selected: selected, onTap: onTap);
+}
+
 /// Hand-rolled rather than `FilterChip`, for one reason: the selected state must be
 /// unmistakable at a glance, and Material's default selected chip differs from its
 /// unselected one by a tint most people do not notice. This one changes fill, text colour

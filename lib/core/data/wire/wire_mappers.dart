@@ -342,7 +342,27 @@ abstract final class WireMappers {
           (lastText is String && lastMessage?['deleted'] != true) ? lastText : lastMessagePreview,
       lastMessageKind: lastKind,
       labels: isStaff ? _labels(json['labels']) : const [],
-      heldCount: isStaff ? ((json['shieldHeld'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30) : 0,
+      isFavorite: isStaff && viewerState?['favorite'] == true,
+      isViewerArchived: isStaff && viewerState?['archived'] == true,
+      isServerArchived: isStaff && archivedAt != null,
+      needsReply: isStaff && json['needsReply'] == true,
+      waitingOnUs: isStaff && json['state'] == 'waiting_on_jawwid',
+      supervisor: isStaff ? _supervisor(json['supervisor']) : null,
+      lastAuthorName: isStaff
+          ? _lastAuthorName(lastMessage, json['members'], viewerActorId)
+          : null,
+      lastFromViewer:
+          isStaff &&
+          viewerActorId.isNotEmpty &&
+          lastMessage?['authorId'] == viewerActorId,
+      summonsPending:
+          isStaff &&
+          viewerState?['mention'] is Map &&
+          (viewerState!['mention']! as Map)['kind'] == 'summons' &&
+          (viewerState['mention']! as Map)['state'] == 'pending',
+      heldCount: isStaff
+          ? ((json['shieldHeld'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30)
+          : 0,
       // Server-derived, per actor. Absent is treated as zero: the list route
       // always sends it, and a create/sync response that omits it is not
       // describing a badge.
@@ -471,9 +491,48 @@ abstract final class WireMappers {
     if (raw is! List) return const [];
     return [
       for (final l in raw)
-        if (l is Map && l['id'] is String && l['name'] is String && (l['name'] as String).trim().isNotEmpty)
-          ConversationLabel(id: l['id'] as String, name: (l['name'] as String).trim(), color: l['color']?.toString() ?? '1'),
+        if (l is Map &&
+            l['id'] is String &&
+            l['name'] is String &&
+            (l['name'] as String).trim().isNotEmpty)
+          ConversationLabel(
+            id: l['id'] as String,
+            name: (l['name'] as String).trim(),
+            color: l['color']?.toString() ?? '1',
+            ownerId: l['ownerId'] is String ? l['ownerId'] as String : null,
+          ),
     ];
+  }
+
+  static ConversationSupervisor? _supervisor(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _nonEmpty(raw['id']);
+    final name = _nonEmpty(raw['name']);
+    return id == null || name == null
+        ? null
+        : ConversationSupervisor(id: id, name: name);
+  }
+
+  /// The name of whoever wrote the newest message, for a row ("name: text"): a member of the chat by id; null for a
+  /// system message, the viewer's own message (the row says "you") or an author the payload does not name.
+  static String? _lastAuthorName(
+    Map<Object?, Object?>? last,
+    Object? members,
+    String viewerActorId,
+  ) {
+    if (last == null || last['type'] == 'system' || last['deleted'] == true)
+      return null;
+    final authorId = last['authorId'];
+    if (authorId is! String ||
+        authorId.isEmpty ||
+        authorId == viewerActorId ||
+        members is! List)
+      return null;
+    for (final m in members) {
+      if (m is Map && m['actorId'] == authorId)
+        return _nonEmpty(m['displayName']);
+    }
+    return null;
   }
 
   static ConversationCover? _cover(Object? raw) {
@@ -481,7 +540,11 @@ abstract final class WireMappers {
     final supervisor = _nonEmpty(raw['supervisorName']);
     final cover = _nonEmpty(raw['coverName']);
     if (supervisor == null || cover == null) return null;
-    return ConversationCover(supervisorName: supervisor, coverName: cover);
+    return ConversationCover(
+      supervisorName: supervisor,
+      coverName: cover,
+      coverId: _nonEmpty(raw['coverId']),
+    );
   }
 
   /// Whether the one other member of a 1:1 is flagged `verified` by the server.

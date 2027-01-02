@@ -4242,6 +4242,261 @@ class L10nAr extends L10n {
   String get filterStarred => 'المميّزة بنجمة';
 
   @override
+  String get mgmtFilterWaiting => 'تنتظر ردّنا';
+
+  @override
+  String get mgmtFilterJoined => 'انضممت إليها';
+
+  @override
+  String get mgmtFilterArchived => 'المؤرشفة';
+
+  @override
+  String get mgmtFilterArchive => 'الأرشيف';
+
+  @override
+  String get mgmtFilterLabel => 'تصفية المحادثات';
+
+  @override
+  String get mgmtFilterEmpty => 'لا توجد محادثات في هذا العرض.';
+
+  @override
+  String get mgmtSupervisorTabs => 'المشرفون';
+
+  @override
+  String mgmtTabUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count غير مقروءة',
+      many: '$count غير مقروءة',
+      few: '$count غير مقروءة',
+      two: 'غير مقروءتان',
+      one: 'غير مقروءة واحدة',
+      zero: 'لا غير مقروءة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mgmtLabelFilter => 'تصفية حسب التصنيف';
+
+  @override
+  String mgmtWaitedLabel(String age) {
+    return 'تنتظر منذ $age';
+  }
+
+  @override
+  String mgmtWaitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دقيقة',
+      many: '$count دقيقة',
+      few: '$count دقائق',
+      two: 'دقيقتان',
+      one: 'دقيقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mgmtWaitHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      many: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتان',
+      one: 'ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mgmtWaitDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+      many: '$count يومًا',
+      few: '$count أيام',
+      two: 'يومان',
+      one: 'يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mgmtRowYou => 'أنت';
+
+  @override
+  String get mgmtRowMentioned => 'إشارة إليك';
+
+  @override
+  String mgmtRowCoveringFor(String name) {
+    return 'تغطية عن $name';
+  }
+
+  @override
+  String get mgmtRowCovering => 'تغطية';
+
+  @override
+  String mgmtRowListDraftFrom(String name) {
+    return 'مسودة من $name:';
+  }
+
+  @override
+  String get mgmtActionPin => 'تثبيت المحادثة';
+
+  @override
+  String get mgmtActionUnpin => 'إلغاء التثبيت';
+
+  @override
+  String get mgmtActionLabels => 'التصنيفات…';
+
+  @override
+  String get mgmtActions => 'خيارات المحادثة';
+
+  @override
+  String get mgmtActionFailed => 'تعذّر الحفظ. حاول مرة أخرى.';
+
+  @override
+  String get labelsTitle => 'التصنيفات';
+
+  @override
+  String get labelsHint =>
+      'تُشارَك التصنيفات كما تحدّدها الأكاديمية فقط: المشرف وبديله والمدير والمشرف العام. لا تراها الأسر ولا المعلمون.';
+
+  @override
+  String get labelsNone => 'لا توجد تصنيفات بعد.';
+
+  @override
+  String get labelsNewTitle => 'تصنيف جديد';
+
+  @override
+  String get labelsNameLabel => 'اسم التصنيف';
+
+  @override
+  String get labelsColorLabel => 'اللون';
+
+  @override
+  String labelsColorOption(String n) {
+    return 'اللون $n';
+  }
+
+  @override
+  String get labelsAdd => 'إضافة';
+
+  @override
+  String get labelsRename => 'إعادة تسمية';
+
+  @override
+  String get labelsRecolor => 'تغيير اللون';
+
+  @override
+  String get labelsDelete => 'حذف التصنيف';
+
+  @override
+  String labelsChipMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatsOfflineBanner =>
+      'غير متصل بالتحديثات الفورية. تُعرض آخر نسخة محفوظة.';
+
+  @override
+  String handoverMine(String name) {
+    return '$name يتولى محادثاتك.';
+  }
+
+  @override
+  String handoverHolding(String name) {
+    return 'أنت تتولى محادثات $name.';
+  }
+
+  @override
+  String get handoverTakeBack => 'استرداد محادثاتي';
+
+  @override
+  String get handoverEnd => 'إنهاء التسليم';
+
+  @override
+  String get handoverOpen => 'تسليم المحادثات';
+
+  @override
+  String get handoverTitle => 'تسليم المحادثات';
+
+  @override
+  String get handoverHint =>
+      'يتولى البديل كل مجموعات المشرف ومحادثاته الخاصة مع أولياء الأمور. في المجموعات يظهر باسم المشرف، وفي المحادثات الخاصة يكتب باسمه هو. يبقى للمشرف وصول كامل. ينتهي التسليم عندما يسترد المشرف محادثاته أو ينهيه مديره.';
+
+  @override
+  String get handoverPrimary => 'المشرف';
+
+  @override
+  String get handoverSubstitute => 'البديل';
+
+  @override
+  String get handoverChoose => 'اختر…';
+
+  @override
+  String get handoverGo => 'تسليم';
+
+  @override
+  String get handoverNow => 'من يتولى المحادثات الآن';
+
+  @override
+  String get handoverNone => 'لا أحد يتولى محادثات أحد حاليًا.';
+
+  @override
+  String get handoverNothing => 'لا توجد محادثات يمكنك تسليمها.';
+
+  @override
+  String handoverLine(String sub, String primary) {
+    return '$sub يتولى محادثات $primary';
+  }
+
+  @override
+  String coverAwayBanner(String backup) {
+    return 'أنت في غياب. $backup يغطي أسرك.';
+  }
+
+  @override
+  String coverScheduledBanner(String backup) {
+    return '$backup سيغطي أسرك.';
+  }
+
+  @override
+  String coverCoveringBanner(String name) {
+    return 'أنت تغطي أسر $name.';
+  }
+
+  @override
+  String get coverExtend => 'تمديد';
+
+  @override
+  String get coverEndNow => 'إنهاء التغطية الآن';
+
+  @override
+  String get archiveTabDead => 'لا أحد متاح للرد';
+
+  @override
+  String get archiveTabIdle => 'بلا رسائل منذ 30 يومًا';
+
+  @override
+  String get archiveTabsLabel => 'أقسام الأرشيف';
+
+  @override
+  String get archiveSectionEmpty => 'لا توجد محادثات في هذا القسم.';
+
+  @override
   String get trialBadge => 'تجريبية';
 
   @override

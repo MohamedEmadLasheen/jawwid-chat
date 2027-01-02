@@ -81,22 +81,44 @@ void main() {
     );
   }
 
-  testWidgets('two labelled sections, each holding only its own rows', (tester) async {
-    final archive = _Archive([row('d1', ArchiveKind.dead), row('i1', ArchiveKind.idle), row('i2', ArchiveKind.idle)]);
-    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: archive));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'two tabs side by side with their counts, each holding only its own rows',
+    (tester) async {
+      final archive = _Archive([
+        row('d1', ArchiveKind.dead),
+        row('i1', ArchiveKind.idle),
+        row('i2', ArchiveKind.idle),
+      ]);
+      await tester.pumpWidget(
+        harness(const ChatArchiveScreen(), archive: archive),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('لا أحد متاح للرد (1)'), findsOneWidget);
-    expect(find.text('بلا رسائل منذ 30 يومًا (2)'), findsOneWidget);
-    expect(
-      find.descendant(of: find.byKey(const ValueKey('archive-section-dead')), matching: find.byType(ConversationTile)),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: find.byKey(const ValueKey('archive-section-idle')), matching: find.byType(ConversationTile)),
-      findsNWidgets(2),
-    );
-  });
+      // Both tabs are there at once, with their counts; never two lists stacked one under the other.
+      expect(find.byKey(const ValueKey('archive-tabs')), findsOneWidget);
+      expect(find.text('لا أحد متاح للرد 1'), findsOneWidget);
+      expect(find.text('بلا رسائل منذ 30 يومًا 2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('archive-section-idle')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('archive-section-dead')),
+          matching: find.byType(ConversationTile),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('archive-tab-idle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('archive-section-dead')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('archive-section-idle')),
+          matching: find.byType(ConversationTile),
+        ),
+        findsNWidgets(2),
+      );
+    },
+  );
 
   testWidgets('a row opens the chat', (tester) async {
     String? opened;
@@ -118,18 +140,33 @@ void main() {
     expect(find.byKey(const ValueKey('archive-delete-d1')), findsNothing);
   });
 
-  testWidgets('both sections show with their counts when one or both are empty', (tester) async {
-    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: _Archive([row('d1', ArchiveKind.dead)])));
+  testWidgets('both tabs show with their counts when one or both are empty', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      harness(
+        const ChatArchiveScreen(),
+        archive: _Archive([row('d1', ArchiveKind.dead)]),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('لا أحد متاح للرد (1)'), findsOneWidget);
-    expect(find.text('بلا رسائل منذ 30 يومًا (0)'), findsOneWidget);
+    expect(find.text('لا أحد متاح للرد 1'), findsOneWidget);
+    expect(find.text('بلا رسائل منذ 30 يومًا 0'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('archive-tab-idle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('archive-section-empty')), findsOneWidget);
   });
 
-  testWidgets('both sections show even when the whole archive is empty', (tester) async {
-    await tester.pumpWidget(harness(const ChatArchiveScreen(), archive: _Archive([])));
+  testWidgets('both tabs show even when the whole archive is empty', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      harness(const ChatArchiveScreen(), archive: _Archive([])),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('لا أحد متاح للرد (0)'), findsOneWidget);
-    expect(find.text('بلا رسائل منذ 30 يومًا (0)'), findsOneWidget);
+    expect(find.text('لا أحد متاح للرد 0'), findsOneWidget);
+    expect(find.text('بلا رسائل منذ 30 يومًا 0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('archive-section-empty')), findsOneWidget);
   });
 
   group('Delete permanently from inside the open chat', () {

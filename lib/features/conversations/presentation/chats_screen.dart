@@ -18,6 +18,7 @@ import '../../../shared/utils/app_clock.dart';
 import '../../../shared/utils/relative_time.dart';
 import '../../../shared/utils/search_fold.dart';
 import '../../../shared/utils/text_direction.dart';
+import '../../management/application/role_tabs_flag.dart';
 import '../../messages/application/chat_activity.dart';
 import '../../messages/application/drafts_controller.dart';
 import '../../messages/application/search_providers.dart';
@@ -28,15 +29,21 @@ import '../../notifications/presentation/notification_center_screen.dart';
 import '../../staff_groups/application/staff_groups_providers.dart';
 import '../../stories/application/stories_controller.dart';
 import '../../stories/presentation/stories_rail.dart';
+import '../application/chat_archive_controller.dart';
 import '../application/conversations_controller.dart';
+import '../application/management_chat_providers.dart';
 import '../application/open_direct_controller.dart';
 import '../application/people_search_provider.dart';
 import '../data/people_search_repository.dart';
 import '../domain/chat_feed.dart';
 import '../domain/conversation_list.dart';
+import '../domain/management_feed.dart';
+import 'chat_archive_screen.dart' show ArchiveTabsBody;
 import 'chat_filter_bar.dart';
 import 'chat_search_field.dart';
 import 'conversation_tile.dart';
+import 'handover_sheet.dart';
+import 'management_chat_widgets.dart';
 
 /// Chats — the whole signed-in product, in one place.
 ///
@@ -56,7 +63,17 @@ class ChatsScreen extends ConsumerStatefulWidget {
     this.onOpenStory,
     this.onOpenMessage,
     this.initialFilter = ChatFilter.all,
+    this.management,
+    this.initialView = MgmtView.all,
   });
+
+  /// Whether this is the MANAGEMENT list (supervisor tabs, the full filter set, labels, the server archive, handover and
+  /// the banners). Null: on for a management account while the role-tabs flag ([kRoleTabs]) is on, off for everyone else,
+  /// so a parent's and a teacher's list is exactly what it was. A test may force it.
+  final bool? management;
+
+  /// The management view the screen opens on (tests).
+  final MgmtView initialView;
 
   /// Overridable so widget tests can observe navigation without a router.
   final void Function(String conversationId)? onOpenConversation;
@@ -84,6 +101,13 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   SearchKind? _kind;
   DateTime? _day;
   bool _showFilters = false;
+
+  // Management list only.
+  late MgmtView _view = widget.initialView;
+  bool _starredOpen = false;
+  String? _supervisor;
+  String? _labelId;
+  bool _archivedLoaded = false;
 
   @override
   void dispose() {
@@ -128,6 +152,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     // The chats holding an unsent draft rise (just below the pinned ones), the draft written last on top.
     final drafts = ref.watch(draftPreviewsProvider);
     final role = ref.watch(currentRoleProvider);
+    if (widget.management ?? (kRoleTabs && role == UserRole.sales))
+      return _buildManagement(context, state, drafts);
 
     final sections = state.value ?? const <ConversationSection>[];
     // PD-32: Starred lives here now, for every role, behind the Settings row's old gate.
@@ -232,6 +258,199 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       ),
     );
   }
+
+  /// The management list: the same feed, drawn the way the web draws it for staff (`ConversationList.tsx`).
+  Widget _buildManagement(
+    BuildContext context,
+    AsyncValue<List<ConversationSection>> state,
+    Map<String, DraftPreview> drafts,
+  ) {
+    final l10n = L10n.of(context);
+    final tokens = JawwidTokens.of(context);
+    final viewerId = ref.watch(principalIdProvider);
+    final tabs =
+        ref.watch(supervisorTabsProvider).value ?? const <SupervisorTab>[];
+    final canHandOver =
+        (ref.watch(handoverCandidatesProvider).value?.primaries ?? const [])
+            .isNotEmpty;
+    final starredAvailable = ref
+        .watch(messageMarksRepositoryProvider)
+        .isAvailable;
+
+    // Every chat the viewer has, archived by her included: the filters decide what shows (the archive of her own is a view).
+    if (!_archivedLoaded) {
+      _archivedLoaded = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted)
+          ref
+              .read(conversationsControllerProvider.notifier)
+              .setIncludeArchived(true);
+      });
+    }
+    final all = [
+      for (final section in state.value ?? const <ConversationSection>[])
+        ...section.conversations,
+    ];
+    final activeSupervisor =
+        _supervisor != null && tabs.any((t) => t.id == _supervisor)
+        ? _supervisor
+        : null;
+    final feed = ManagementFeed.build(
+      conversations: all,
+      viewerId: viewerId,
+      view: _view,
+      activeSupervisor: activeSupervisor,
+      labelId: _labelId,
+      query: _query,
+      draftsWrittenAt: {
+        for (final e in drafts.entries) e.key: e.value.writtenAt,
+      },
+    );
+    final activeLabel =
+        _labelId != null && feed.usedLabels.any((l) => l.id == _labelId)
+        ? _labelId
+        : null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.tabChats),
+        titleTextStyle: Theme.of(context).textTheme.titleLarge
+            ?.copyWith(fontWeight: FontWeight.w700),
+        actions: [
+          if (canHandOver)
+            IconButton(
+              key: const ValueKey('open-handover'),
+              tooltip: l10n.handoverOpen,
+              icon: const Icon(Icons.swap_horiz),
+              onPressed: () => showHandoverSheet(context),
+            ),
+          const _NewStaffGroupButton(),
+          const NotificationBell(),
+        ],
+      ),
+      body: Column(
+        children: [
+          const ManagementBanners(),
+          ColoredBox(
+            color: tokens.colorSurfaceDefault,
+            child: Column(
+              children: [
+                ChatSearchField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _query = value),
+                  onClear: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                    FocusScope.of(context).unfocus();
+                  },
+                  onFilters:
+                      ref.watch(messageSearchRepositoryProvider).isAvailable
+                      ? () => setState(() {
+                          _showFilters = !_showFilters;
+                          if (!_showFilters) {
+                            _kind = null;
+                            _day = null;
+                          }
+                        })
+                      : null,
+                  filtersActive: _showFilters || _kind != null || _day != null,
+                ),
+                if (_showFilters || _kind != null || _day != null)
+                  SearchFilterBar(
+                    kind: _kind,
+                    day: _day,
+                    onKind: (kind) => setState(() => _kind = kind),
+                    onPickDate: () async {
+                      final day = await pickSearchDay(context, initial: _day);
+                      if (day != null && mounted) setState(() => _day = day);
+                    },
+                    onClearDate: () => setState(() => _day = null),
+                  ),
+                SupervisorTabsBar(
+                  tabs: tabs,
+                  active: activeSupervisor,
+                  unread: feed.supervisorUnread,
+                  held: feed.supervisorHeld,
+                  onSelect: (id) => setState(() {
+                    _supervisor = id;
+                    _labelId = null;
+                  }),
+                ),
+                ManagementFilterBar(
+                  selected: _view,
+                  counts: feed.counts,
+                  starredAvailable: starredAvailable,
+                  starredSelected: _starredOpen,
+                  onStarred: () => setState(() => _starredOpen = true),
+                  onSelected: (view) => setState(() {
+                    _view = view;
+                    _starredOpen = false;
+                  }),
+                ),
+                LabelFilterRow(
+                  labels: feed.usedLabels,
+                  active: activeLabel,
+                  onSelect: (id) => setState(() => _labelId = id),
+                ),
+                const SizedBox(height: Spacing.spacing2),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: tokens.colorBorderSubtle),
+          Expanded(
+            child: _starredOpen && starredAvailable
+                ? StarredMessagesList(onOpen: _open)
+                : _view == MgmtView.archive
+                ? _ManagementArchive(query: _query, onOpen: _open)
+                : switch (state) {
+                    AsyncLoading() when all.isEmpty => JawwidLoadingView(
+                      label: l10n.tabChats,
+                    ),
+                    AsyncError(:final error) when all.isEmpty => _ErrorState(
+                      error: error,
+                    ),
+                    _ => _Feed(
+                      conversations: feed.rows,
+                      messageKind: _kind,
+                      messageDay: _day,
+                      all: all,
+                      filter: ChatFilter.all,
+                      query: _query,
+                      role: UserRole.sales,
+                      onOpen: _open,
+                      onOpenMessage: _openAt,
+                      onOpenStory: _openStory,
+                      management: ManagementRowInfo(viewerId: viewerId),
+                    ),
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The server's archive as a view of the management list: its two tabs, the chats held back from the main list.
+class _ManagementArchive extends ConsumerWidget {
+  const _ManagementArchive({required this.query, required this.onOpen});
+
+  final String query;
+  final void Function(String conversationId) onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = L10n.of(context);
+    final state = ref.watch(chatArchiveControllerProvider);
+    return switch (state) {
+      AsyncLoading() => JawwidLoadingView(label: l10n.chatArchiveTitle),
+      AsyncError(:final error) => _ErrorState(error: error),
+      AsyncData(:final value) => ArchiveTabsBody(
+        rows: value,
+        onOpen: onOpen,
+        query: query,
+      ),
+    };
+  }
 }
 
 /// The scrolling half of the screen: stories, then conversations.
@@ -247,7 +466,11 @@ class _Feed extends ConsumerWidget {
     required this.onOpenStory,
     this.messageKind,
     this.messageDay,
+    this.management,
   });
+
+  /// Management accounts only (see [ChatsScreen.management]): the extra facts on each row and the management actions.
+  final ManagementRowInfo? management;
 
   /// A message filter in force (type and/or day): the feed shows only matching messages.
   final SearchKind? messageKind;
@@ -313,7 +536,12 @@ class _Feed extends ConsumerWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(top: Spacing.spacing6),
-                child: _EmptyState(filter: filter, query: query, role: role),
+                child: _EmptyState(
+                  filter: filter,
+                  query: query,
+                  role: role,
+                  management: management != null,
+                ),
               ),
             )
           else if (conversations.isEmpty && people.isEmpty)
@@ -335,7 +563,12 @@ class _Feed extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const SizedBox(height: Spacing.spacing9),
-                    _EmptyState(filter: filter, query: query, role: role),
+                    _EmptyState(
+                      filter: filter,
+                      query: query,
+                      role: role,
+                      management: management != null,
+                    ),
                   ],
                 ),
               ),
@@ -352,11 +585,28 @@ class _Feed extends ConsumerWidget {
                     conversation: conversation,
                     now: now,
                     draftPreview: drafts[conversation.id],
-                    activity: summarizeActivity(ref.watch(chatActivityProvider.select((all) => all[conversation.id]))),
+                    activity: summarizeActivity(
+                      ref.watch(
+                        chatActivityProvider.select(
+                          (all) => all[conversation.id],
+                        ),
+                      ),
+                    ),
+                    management: management,
                     onTap: () => onOpen(conversation.id),
-                    onLongPress: () => _showActions(context, ref, conversation),
+                    onLongPress: () => management != null
+                        ? showManagementChatActions(context, ref, conversation)
+                        : _showActions(context, ref, conversation),
                     // The web has no long-press: a visible menu button opens the same actions.
-                    onMenu: kIsWeb ? () => _showActions(context, ref, conversation) : null,
+                    onMenu: kIsWeb || management != null
+                        ? () => management != null
+                              ? showManagementChatActions(
+                                  context,
+                                  ref,
+                                  conversation,
+                                )
+                              : _showActions(context, ref, conversation)
+                        : null,
                   ),
                 );
               },
@@ -807,11 +1057,15 @@ class _EmptyState extends StatelessWidget {
     required this.filter,
     required this.query,
     required this.role,
+    this.management = false,
   });
 
   final ChatFilter filter;
   final String query;
   final UserRole? role;
+
+  /// The management list: one plain sentence for every view that holds nothing.
+  final bool management;
 
   @override
   Widget build(BuildContext context) {
@@ -826,6 +1080,12 @@ class _EmptyState extends StatelessWidget {
         body: l10n.searchEmptyBody,
       );
     }
+
+    if (management)
+      return JawwidEmptyView(
+        icon: Icons.chat_bubble_outline,
+        title: l10n.mgmtFilterEmpty,
+      );
 
     return switch (filter) {
       ChatFilter.unread => JawwidEmptyView(

@@ -8,8 +8,10 @@ import '../../../core/cache/cached_reads.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/network/error_mapper.dart';
 import '../../../shared/models/conversation.dart';
+import '../../labels/application/labels_controller.dart';
 import '../../staff_groups/application/staff_groups_providers.dart';
 import '../domain/conversation_list.dart';
+import 'management_chat_providers.dart';
 
 /// The chat list, sectioned for the signed-in role.
 ///
@@ -163,6 +165,93 @@ class ConversationsController extends AsyncNotifier<List<ConversationSection>>
             .read(conversationRepositoryProvider)
             .setArchived(conversationId, archived),
       );
+
+  /// STAFF: the viewer's own favourite (`POST /conversations/:id/preferences {favorite}`), applied at once and rolled back
+  /// if the server refuses. Not the pin.
+  Future<void> setFavorite(String conversationId, bool favorite) => _optimistic(
+    conversationId,
+    (c) => c.copyWith(isFavorite: favorite),
+    () => ref
+        .read(managementChatRepositoryProvider)
+        .setFavorite(conversationId, favorite),
+  );
+
+  /// STAFF: puts exactly [labelIds] on a chat (`PUT /conversations/:id/labels`), saved at once. The chips on the row show
+  /// what the SERVER says the chat holds afterwards; [optimistic] is what they show meanwhile (from the labels already
+  /// known), and it is put back if the server refuses. [ownerId]: work with a supervisor's labels the viewer covers.
+  Future<void> setLabels(
+    String conversationId,
+    List<String> labelIds, {
+    required List<ConversationLabel> optimistic,
+    String? ownerId,
+  }) async {
+    final snapshot = _conversations;
+    _conversations = [
+      for (final c in _conversations)
+        c.id == conversationId ? c.copyWith(labels: optimistic) : c,
+    ];
+    state = AsyncData(_sectioned());
+    try {
+      final saved = await ref
+          .read(labelsRepositoryProvider)
+          .setForConversation(conversationId, labelIds, ownerId: ownerId);
+      _conversations = [
+        for (final c in _conversations)
+          c.id == conversationId
+              ? c.copyWith(
+                  labels: [
+                    for (final l in saved)
+                      ConversationLabel(
+                        id: l.id,
+                        name: l.name,
+                        color: l.color,
+                        ownerId: l.ownerId,
+                      ),
+                  ],
+                )
+              : c,
+      ];
+      state = AsyncData(_sectioned());
+    } catch (error) {
+      _conversations = snapshot;
+      state = AsyncData(_sectioned());
+      throw ErrorMapper.map(error);
+    }
+  }
+
+  /// A label was renamed, recoloured or deleted: every row that carries it shows the change at once.
+  void relabel(
+    String labelId, {
+    String? name,
+    String? color,
+    bool remove = false,
+  }) {
+    var touched = false;
+    _conversations = [
+      for (final c in _conversations)
+        if (c.labels.any((l) => l.id == labelId))
+          () {
+            touched = true;
+            return c.copyWith(
+              labels: [
+                for (final l in c.labels)
+                  if (l.id != labelId)
+                    l
+                  else if (!remove)
+                    ConversationLabel(
+                      id: l.id,
+                      name: name ?? l.name,
+                      color: color ?? l.color,
+                      ownerId: l.ownerId,
+                    ),
+              ],
+            );
+          }()
+        else
+          c,
+    ];
+    if (touched) state = AsyncData(_sectioned());
+  }
 
   /// PD-91 "Mark as unread" / "Mark as read", applied at once and rolled back if the server refuses.
   ///

@@ -10,8 +10,10 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/archived_conversation.dart';
 import '../../../shared/models/conversation.dart';
 import '../../../shared/utils/app_clock.dart';
+import '../../../shared/utils/search_text.dart';
 import '../application/chat_archive_controller.dart';
 import '../application/conversations_controller.dart' show asAppError;
+import 'chat_filter_bar.dart' show ChatFilterPill;
 import 'conversation_tile.dart';
 
 /// The staff archive (WhatsApp's "Archived"): chats the main list holds back, in two clearly labelled sections.
@@ -78,31 +80,128 @@ class _Sections extends ConsumerWidget {
   final void Function(String conversationId) onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ArchiveTabsBody(rows: rows, onOpen: onOpen);
+}
+
+/// The server's archive in two TABS side by side (owner, 2026-12-22: never stacked, so nothing is reached by scrolling to
+/// the bottom): chats nobody can answer, and chats still between two live members that were idle for 30 days. Each tab
+/// says how many it holds, also when it is empty. [query] narrows the rows by the chat's name, as the list's search does.
+class ArchiveTabsBody extends ConsumerStatefulWidget {
+  const ArchiveTabsBody({
+    super.key,
+    required this.rows,
+    required this.onOpen,
+    this.query = '',
+  });
+
+  final List<ArchivedConversation> rows;
+  final void Function(String conversationId) onOpen;
+  final String query;
+
+  @override
+  ConsumerState<ArchiveTabsBody> createState() => _ArchiveTabsBodyState();
+}
+
+class _ArchiveTabsBodyState extends ConsumerState<ArchiveTabsBody> {
+  ArchiveKind _tab = ArchiveKind.dead;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final now = AppClock.now();
-    final dead = [for (final r in rows) if (r.kind == ArchiveKind.dead) r];
-    final idle = [for (final r in rows) if (r.kind == ArchiveKind.idle) r];
+    final needle = widget.query.trim();
+    final rows = [
+      for (final r in widget.rows)
+        if (needle.isEmpty || SearchText.matches(r.conversation.title, needle))
+          r,
+    ];
+    DateTime newest(ArchivedConversation r) =>
+        r.conversation.lastMessageAt ?? r.conversation.updatedAt;
+    List<ArchivedConversation> of(ArchiveKind k) =>
+        [
+          for (final r in rows)
+            if (r.kind == k) r,
+        ]..sort((a, b) {
+          final byTime = newest(b).compareTo(newest(a));
+          return byTime != 0
+              ? byTime
+              : a.conversation.id.compareTo(b.conversation.id);
+        });
+    final dead = of(ArchiveKind.dead);
+    final idle = of(ArchiveKind.idle);
+    final shown = _tab == ArchiveKind.dead ? dead : idle;
+    final title = _tab == ArchiveKind.dead
+        ? l10n.chatArchiveDeadTitle
+        : l10n.chatArchiveIdleTitle;
+    final body = _tab == ArchiveKind.dead
+        ? l10n.chatArchiveDeadBody
+        : l10n.chatArchiveIdleBody;
 
-    Widget section(Key key, String title, String body, List<ArchivedConversation> items) => SliverMainAxisGroup(
-          key: key,
-          slivers: [
-            SliverToBoxAdapter(child: _SectionHeader(title: title, body: body, count: items.length)),
-            SliverList.separated(
-              itemCount: items.length,
-              separatorBuilder: (context, index) => const Divider(height: 1),
-              itemBuilder: (context, index) => _ArchivedRow(row: items[index], now: now, onOpen: onOpen),
-            ),
-          ],
-        );
+    Widget tab(ArchiveKind kind, String label, int count) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.spacing1),
+        child: ChatFilterPill(
+          key: ValueKey('archive-tab-${kind.name}'),
+          label: '$label $count',
+          selected: _tab == kind,
+          onTap: () => setState(() => _tab = kind),
+        ),
+      ),
+    );
 
     return RefreshIndicator(
       onRefresh: () => ref.read(chatArchiveControllerProvider.notifier).refresh(),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          section(const ValueKey('archive-section-dead'), l10n.chatArchiveDeadTitle, l10n.chatArchiveDeadBody, dead),
-          section(const ValueKey('archive-section-idle'), l10n.chatArchiveIdleTitle, l10n.chatArchiveIdleBody, idle),
+          SliverToBoxAdapter(
+            child: Padding(
+              key: const ValueKey('archive-tabs'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: Spacing.spacing4,
+                vertical: Spacing.spacing3,
+              ),
+              // Two tabs always fit side by side, even on a phone: they share the row instead of scrolling it.
+              child: Row(
+                children: [
+                  tab(ArchiveKind.dead, l10n.archiveTabDead, dead.length),
+                  tab(ArchiveKind.idle, l10n.archiveTabIdle, idle.length),
+                ],
+              ),
+            ),
+          ),
+          SliverMainAxisGroup(
+            key: ValueKey('archive-section-${_tab.name}'),
+            slivers: [
+              SliverToBoxAdapter(
+                child: _SectionHeader(
+                  title: title,
+                  body: body,
+                  count: shown.length,
+                ),
+              ),
+              if (shown.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Spacing.spacing5),
+                    child: Text(
+                      l10n.archiveSectionEmpty,
+                      key: const ValueKey('archive-section-empty'),
+                    ),
+                  ),
+                ),
+              SliverList.separated(
+                itemCount: shown.length,
+                separatorBuilder: (context, index) => const Divider(height: 1),
+                itemBuilder: (context, index) => _ArchivedRow(
+                  row: shown[index],
+                  now: now,
+                  onOpen: widget.onOpen,
+                ),
+              ),
+            ],
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: Spacing.spacing5)),
         ],
       ),
