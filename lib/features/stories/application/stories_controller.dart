@@ -6,12 +6,30 @@ import '../../../core/data/repositories.dart';
 import '../../../core/data/wire/wire_vocab.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../shared/models/story.dart';
+import '../../../shared/models/user_role.dart';
 
 /// The code this controller reports when no story backend is registered in this build.
 ///
 /// Distinct from "you have no stories", which is an empty list and a perfectly normal
 /// answer. Mirrors `callsNotAvailableCode` — the same distinction the Calls tab draws.
 const storiesNotAvailableCode = 'stories_not_available';
+
+/// Whether the signed-in account is a management account (the app's `sales` role: super admin, managers,
+/// supervisors), who have no stories. A build or test with no session wired has no role, so it is not one.
+bool _isManagement(UserRole? Function() role) {
+  try {
+    return role() == UserRole.sales;
+  } on UnimplementedError {
+    return false;
+  } on ProviderException catch (error) {
+    Object? cause = error;
+    while (cause is ProviderException) {
+      cause = cause.exception;
+    }
+    if (cause is UnimplementedError) return false;
+    rethrow;
+  }
+}
 
 /// The reader's story feed.
 ///
@@ -50,6 +68,8 @@ class StoriesController extends AsyncNotifier<List<Story>>
   }
 
   Future<List<Story>> _load() async {
+    // Management accounts have no stories at all: nothing is fetched for them.
+    if (_isManagement(() => ref.read(currentRoleProvider))) return const [];
     final StoryRepository repository;
     try {
       repository = ref.read(storyRepositoryProvider);
@@ -186,6 +206,8 @@ enum StoryRailDisplay {
 
 /// Which of the three the rail is in.
 final storyRailDisplayProvider = Provider<StoryRailDisplay>((ref) {
+  // Super admin, managers and supervisors (the app's `sales` role) get no stories row, not even the quiet empty strip.
+  if (_isManagement(() => ref.watch(currentRoleProvider))) return StoryRailDisplay.hidden;
   return switch (ref.watch(storiesControllerProvider)) {
     AsyncData(:final value) =>
       value.isEmpty ? StoryRailDisplay.empty : StoryRailDisplay.stories,

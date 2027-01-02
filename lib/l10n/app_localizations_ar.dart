@@ -6719,4 +6719,34 @@ class L10nAr extends L10n {
   String groupTeacherNoteFor(String name) {
     return 'ملاحظة المعلم عن $name';
   }
+
+  @override
+  String get tabHome => 'الرئيسية';
+
+  @override
+  String get tabPayroll => 'المرتبات';
+
+  @override
+  String get tabAcademy => 'الأكاديمية';
+
+  @override
+  String get tabOperations => 'العمليات';
+
+  @override
+  String get tabSales => 'المبيعات';
+
+  @override
+  String get tabTeachers => 'المعلمون';
+
+  @override
+  String get tabMyStudents => 'طلابي';
+
+  @override
+  String get tabMyTasks => 'مهامي';
+
+  @override
+  String get manageSoonTitle => 'قريباً';
+
+  @override
+  String get manageSoonBody => 'هذه الصفحة قيد الإعداد وستصل قريباً.';
 }

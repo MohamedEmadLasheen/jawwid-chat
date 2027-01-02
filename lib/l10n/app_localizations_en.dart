@@ -6620,4 +6620,35 @@ class L10nEn extends L10n {
   String groupTeacherNoteFor(String name) {
     return 'Teacher\'s note about $name';
   }
+
+  @override
+  String get tabHome => 'Home';
+
+  @override
+  String get tabPayroll => 'Payroll';
+
+  @override
+  String get tabAcademy => 'Academy';
+
+  @override
+  String get tabOperations => 'Operations';
+
+  @override
+  String get tabSales => 'Sales';
+
+  @override
+  String get tabTeachers => 'Teachers';
+
+  @override
+  String get tabMyStudents => 'My students';
+
+  @override
+  String get tabMyTasks => 'My tasks';
+
+  @override
+  String get manageSoonTitle => 'Coming soon';
+
+  @override
+  String get manageSoonBody =>
+      'This page is being prepared and will arrive soon.';
 }
