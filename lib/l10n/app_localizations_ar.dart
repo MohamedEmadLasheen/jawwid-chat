@@ -12291,11 +12291,41 @@ class L10nAr extends L10n {
   String get smAddPackage => 'إضافة باقة';
 
   @override
-  String get smSubjectNoTimes =>
-      'لا مواعيد أسبوعية لهذه المادة بعد. حدّدها من الويب ثم أضف باقتها.';
+  String get smSubjectChange => 'تغيير المعلم أو المشرف';
 
   @override
-  String get smSubjectChange => 'تغيير المعلم أو المشرف';
+  String get smSetTimes => 'تحديد المواعيد';
+
+  @override
+  String get smSubjectNoTimesYet =>
+      'هذه المادة بلا مواعيد أسبوعية بعد. أضفها مع الباقة.';
+
+  @override
+  String get smSubjectTimes => 'المواعيد الأسبوعية';
+
+  @override
+  String get smSubjectTimesHint =>
+      'الحصص والمجموعة وتقارير المعلم تتبع هذه الأيام والساعات. لا تُحفظ الباقة بدون موعد واحد على الأقل.';
+
+  @override
+  String get smAddSubject => 'إضافة مادة';
+
+  @override
+  String get smAddSubjectHint =>
+      'لكل مادة مقررها ومعلمها وباقتها وحصصها. لا تُحتسب عمولة على المادة المضافة.';
+
+  @override
+  String get smSubjectCourse => 'المقرر';
+
+  @override
+  String get smChoose => 'اختر…';
+
+  @override
+  String get smSubjectSameChat => 'استخدام محادثة الطالب الحالية (نفس المعلم)';
+
+  @override
+  String get smSubjectSameChatHint =>
+      'لمعلم الطالب نفسه فقط. وإلا تُنشأ للمادة محادثتها الخاصة.';
 
   @override
   String get smNoCourse => 'بلا مقرر';

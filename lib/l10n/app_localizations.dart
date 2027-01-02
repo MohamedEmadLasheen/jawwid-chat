@@ -20370,17 +20370,71 @@ abstract class L10n {
   /// **'Add package'**
   String get smAddPackage;
 
-  /// No description provided for @smSubjectNoTimes.
-  ///
-  /// In en, this message translates to:
-  /// **'This subject has no weekly times yet. Set them on the web, then add its package.'**
-  String get smSubjectNoTimes;
-
   /// No description provided for @smSubjectChange.
   ///
   /// In en, this message translates to:
   /// **'Change teacher or supervisor'**
   String get smSubjectChange;
+
+  /// No description provided for @smSetTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the times'**
+  String get smSetTimes;
+
+  /// No description provided for @smSubjectNoTimesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'This subject has no weekly times yet. Add them with the package.'**
+  String get smSubjectNoTimesYet;
+
+  /// No description provided for @smSubjectTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly times'**
+  String get smSubjectTimes;
+
+  /// No description provided for @smSubjectTimesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The lessons, the group and the teacher\'s reports follow these days and hours. A package is not saved without at least one.'**
+  String get smSubjectTimesHint;
+
+  /// No description provided for @smAddSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a subject'**
+  String get smAddSubject;
+
+  /// No description provided for @smAddSubjectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A subject has its own course, teacher, package and lessons. No commission is made on an added subject.'**
+  String get smAddSubjectHint;
+
+  /// No description provided for @smSubjectCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Course'**
+  String get smSubjectCourse;
+
+  /// No description provided for @smChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose…'**
+  String get smChoose;
+
+  /// No description provided for @smSubjectSameChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the student\'s current chat (same teacher)'**
+  String get smSubjectSameChat;
+
+  /// No description provided for @smSubjectSameChatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for the student\'s own teacher. Otherwise the subject gets its own chat.'**
+  String get smSubjectSameChatHint;
 
   /// No description provided for @smNoCourse.
   ///

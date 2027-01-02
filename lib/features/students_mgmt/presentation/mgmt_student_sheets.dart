@@ -8,6 +8,7 @@ import '../../chat_info/data/chat_info_repository.dart';
 import '../../chat_info/domain/chat_info_models.dart' show TeacherCandidate;
 import '../../chat_info/presentation/info_common.dart';
 import '../data/students_mgmt_repository.dart';
+import 'subject_times_editor.dart';
 
 /// The write sheets of the management student page. Each one sends what the Admin Web's dialog sends, shows the
 /// server's refusal in its own words, and pops `true` when the server accepted. Whether a sheet is OFFERED at all is the
@@ -443,12 +444,16 @@ class _EnterPackageSheetState extends State<EnterPackageSheet> with _Writes<Ente
   }
 }
 
-/// Add a package to a subject (`POST /learner-subjects/:id/packages`), keeping the subject's weekly times. A subject with
-/// none cannot take one from here: its times are set on the web (the server refuses it as well).
+/// Add a package to a subject (`POST /learner-subjects/:id/packages`) and, with it, set its weekly times (PD-102): the
+/// subject's current times come filled in and can be changed; with none they are asked for, and a package is not saved
+/// without at least one. Clashes with the student's other subjects are caught here, as on the web.
 class SubjectPackageSheet extends StatefulWidget {
-  const SubjectPackageSheet({super.key, required this.subject, required this.repository});
+  const SubjectPackageSheet({super.key, required this.subject, required this.repository, this.subjects = const []});
   final StudentSubjectRow subject;
   final StudentsMgmtRepository repository;
+
+  /// All the student's subjects, for the clash check.
+  final List<StudentSubjectRow> subjects;
 
   @override
   State<SubjectPackageSheet> createState() => _SubjectPackageSheetState();
@@ -457,6 +462,7 @@ class SubjectPackageSheet extends StatefulWidget {
 class _SubjectPackageSheetState extends State<SubjectPackageSheet> with _Writes<SubjectPackageSheet> {
   final _lessons = TextEditingController();
   final _note = TextEditingController();
+  late final SubjectTimesDraft _times = SubjectTimesDraft(times: widget.subject.times, duration: widget.subject.durationMinutes);
   int? _plan;
   DateTime? _starts;
   bool _tried = false;
@@ -465,6 +471,115 @@ class _SubjectPackageSheetState extends State<SubjectPackageSheet> with _Writes<
   void dispose() {
     _lessons.dispose();
     _note.dispose();
+    _times.dispose();
+    super.dispose();
+  }
+
+  int? get _n {
+    final n = int.tryParse(_lessons.text.trim());
+    return n != null && n >= 1 && n <= 1000 ? n : null;
+  }
+
+  bool get _clash => clashWithOthers(_times.times, _times.durationBad ? 30 : _times.minutes, widget.subjects, widget.subject.id) != null;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final hasTimes = widget.subject.times.isNotEmpty;
+    final name = widget.subject.courseName ?? l10n.smNoCourse;
+    return _Frame(
+      title: '${hasTimes ? l10n.smAddPackage : l10n.smSetTimes}: $name',
+      hint: hasTimes ? null : l10n.smSubjectNoTimesYet,
+      error: error,
+      busy: busy,
+      actionKey: const ValueKey('sm-subj-pkg-save'),
+      actionLabel: l10n.smSave,
+      onAction: () {
+        setState(() => _tried = true);
+        if (_n == null || !_times.ok || _clash) return;
+        run(() => widget.repository.addSubjectPackage(widget.subject.id, lessons: _n!, planMonths: _plan, startsOn: _starts == null ? null : calendarDay(_starts!), note: _note.text, times: _times.times, durationMinutes: _times.minutes));
+      },
+      children: [
+        TextField(key: const ValueKey('sm-subj-pkg-lessons'), controller: _lessons, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.smLessons, errorText: _tried && _n == null ? l10n.smInvalidLessons : null)),
+        _PlanAndStart(plan: _plan, starts: _starts, onPlan: (v) => setState(() => _plan = v), onStarts: (v) => setState(() => _starts = v)),
+        SubjectTimesFields(draft: _times, tried: _tried, otherSubjects: widget.subjects, ownId: widget.subject.id, title: name, onChanged: () => setState(() {})),
+        TextField(controller: _note, maxLength: 500, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: l10n.ciNote)),
+      ],
+    );
+  }
+}
+
+/// The plan length and the start day of a package: two rows that open the searchable picker and the date picker.
+class _PlanAndStart extends StatelessWidget {
+  const _PlanAndStart({required this.plan, required this.starts, required this.onPlan, required this.onStarts});
+  final int? plan;
+  final DateTime? starts;
+  final ValueChanged<int?> onPlan;
+  final ValueChanged<DateTime> onStarts;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Column(children: [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.smPlanMonths),
+        subtitle: Text(plan == null ? '—' : l10n.smPlanOf(plan!)),
+        trailing: const Icon(Icons.arrow_drop_down),
+        onTap: () async {
+          final p = await showSearchablePicker<int?>(context, title: l10n.smPlanMonths, selected: plan, options: [const PickerOption(value: null, label: '—'), for (final m in [1, 3, 6, 12]) PickerOption(value: m, label: l10n.smPlanOf(m))]);
+          if (p != null) onPlan(p.value);
+        },
+      ),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.smStartsOnField),
+        subtitle: Text(starts == null ? '—' : dayLabel(context, calendarDay(starts!))),
+        trailing: const Icon(Icons.event_outlined),
+        onTap: () async {
+          final now = DateTime.now();
+          final d = await showDatePicker(context: context, initialDate: starts ?? now, firstDate: now.subtract(const Duration(days: 7)), lastDate: now.add(const Duration(days: 365)));
+          if (d != null) onStarts(d);
+        },
+      ),
+    ]);
+  }
+}
+
+/// Add a subject (PD-97): the course, the teacher, another supervisor if wanted, its first package and its weekly times,
+/// saved together by `POST /learners/:id/subjects`. No commission is made on an added subject (the server's rule). "Same
+/// chat" is offered only when the chosen teacher is the student's own and the student's main subject has a chat.
+class AddSubjectSheet extends StatefulWidget {
+  const AddSubjectSheet({super.key, required this.learnerId, required this.studentTeacherId, required this.subjects, required this.repository, required this.info});
+  final String learnerId;
+  final String? studentTeacherId;
+  final List<StudentSubjectRow> subjects;
+  final StudentsMgmtRepository repository;
+  final ChatInfoRepository info;
+
+  @override
+  State<AddSubjectSheet> createState() => _AddSubjectSheetState();
+}
+
+class _AddSubjectSheetState extends State<AddSubjectSheet> with _Writes<AddSubjectSheet> {
+  late final Future<List<Object>> _options = Future.wait<Object>([widget.repository.courses(), widget.info.teacherCandidates(), widget.repository.list(const StudentQuery())]);
+  final _lessons = TextEditingController();
+  final _note = TextEditingController();
+  final SubjectTimesDraft _times = SubjectTimesDraft();
+  String? _course;
+  String? _courseName;
+  String? _teacher;
+  String? _supervisor;
+  bool _sameChat = false;
+  int? _plan;
+  DateTime? _starts;
+  bool _tried = false;
+
+  @override
+  void dispose() {
+    _lessons.dispose();
+    _note.dispose();
+    _times.dispose();
     super.dispose();
   }
 
@@ -476,42 +591,105 @@ class _SubjectPackageSheetState extends State<SubjectPackageSheet> with _Writes<
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return _Frame(
-      title: '${l10n.smAddPackage}: ${widget.subject.courseName ?? l10n.smNoCourse}',
-      error: error,
-      busy: busy,
-      actionKey: const ValueKey('sm-subj-pkg-save'),
-      actionLabel: l10n.smSave,
-      onAction: () {
-        setState(() => _tried = true);
-        if (_n == null) return;
-        run(() => widget.repository.addSubjectPackage(widget.subject.id, lessons: _n!, planMonths: _plan, startsOn: _starts == null ? null : calendarDay(_starts!), note: _note.text));
+    return FutureBuilder<List<Object>>(
+      future: _options,
+      builder: (context, snap) {
+        if (snap.hasError) return Padding(padding: const EdgeInsets.all(Spacing.spacing4), child: InfoNote(refusalText(snap.error!, l10n), error: true));
+        if (!snap.hasData) return const Padding(padding: EdgeInsets.all(Spacing.spacing6), child: Center(child: CircularProgressIndicator()));
+        final courses = snap.data![0] as List<NamedRef>;
+        final teachers = (snap.data![1] as List<TeacherCandidate>).where((t) => t.pickable).toList();
+        final supervisors = (snap.data![2] as StudentList).supervisors;
+        final teacherName = teachers.where((t) => t.id == _teacher).map((t) => t.name).firstOrNull;
+        final supervisorName = supervisors.where((x) => x.id == _supervisor).map((x) => x.name).firstOrNull;
+        final canShareChat = _teacher != null && _teacher == widget.studentTeacherId && widget.subjects.any((s) => s.isPrimary && s.hasChat);
+        final clash = clashWithOthers(_times.times, _times.durationBad ? 30 : _times.minutes, widget.subjects, null) != null;
+        String? need(bool missing) => _tried && missing ? l10n.smRequired : null;
+        return _Frame(
+          title: l10n.smAddSubject,
+          hint: l10n.smAddSubjectHint,
+          error: error,
+          busy: busy,
+          actionKey: const ValueKey('sm-add-subject-save'),
+          actionLabel: l10n.smSave,
+          onAction: () {
+            setState(() => _tried = true);
+            if (_course == null || _teacher == null || _n == null || !_times.ok || clash) return;
+            run(() => widget.repository.addSubject(
+                  widget.learnerId,
+                  NewSubject(
+                    courseId: _course!,
+                    teacherId: _teacher!,
+                    supervisorId: _supervisor,
+                    sameChat: canShareChat && _sameChat,
+                    lessons: _n!,
+                    planMonths: _plan,
+                    startsOn: _starts == null ? null : calendarDay(_starts!),
+                    note: _note.text,
+                    times: _times.times,
+                    durationMinutes: _times.minutes,
+                  ),
+                ));
+          },
+          children: [
+            ListTile(
+              key: const ValueKey('sm-add-subject-course'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.smSubjectCourse),
+              subtitle: Text(_courseName ?? l10n.smChoose, style: need(_course == null) == null ? null : TextStyle(color: Theme.of(context).colorScheme.error)),
+              trailing: const Icon(Icons.arrow_drop_down),
+              onTap: () async {
+                final p = await showSearchablePicker<String>(context, title: l10n.smSubjectCourse, selected: _course, options: [for (final c in courses) PickerOption(value: c.id, label: c.name)]);
+                if (p != null) {
+                  setState(() {
+                    _course = p.value;
+                    _courseName = courses.firstWhere((c) => c.id == p.value).name;
+                  });
+                }
+              },
+            ),
+            ListTile(
+              key: const ValueKey('sm-add-subject-teacher'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.smSubjectTeacher),
+              subtitle: Text(teacherName ?? l10n.smChoose, style: need(_teacher == null) == null ? null : TextStyle(color: Theme.of(context).colorScheme.error)),
+              trailing: const Icon(Icons.arrow_drop_down),
+              onTap: () async {
+                final p = await showSearchablePicker<String>(context, title: l10n.smSubjectTeacher, selected: _teacher, options: [for (final t in teachers) PickerOption(value: t.id, label: t.name)]);
+                if (p != null) {
+                  setState(() {
+                    _teacher = p.value;
+                    if (p.value != widget.studentTeacherId) _sameChat = false;
+                  });
+                }
+              },
+            ),
+            ListTile(
+              key: const ValueKey('sm-add-subject-supervisor'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.smSupervisorFilter),
+              subtitle: Text(supervisorName ?? l10n.smNoSupervisor),
+              trailing: const Icon(Icons.arrow_drop_down),
+              onTap: () async {
+                final p = await showSearchablePicker<String?>(context, title: l10n.smSupervisorFilter, selected: _supervisor, options: [PickerOption(value: null, label: l10n.smNoSupervisor), for (final s in supervisors) PickerOption(value: s.id, label: s.name)]);
+                if (p != null) setState(() => _supervisor = p.value);
+              },
+            ),
+            if (canShareChat)
+              CheckboxListTile(
+                key: const ValueKey('sm-add-subject-samechat'),
+                contentPadding: EdgeInsets.zero,
+                value: _sameChat,
+                onChanged: (v) => setState(() => _sameChat = v ?? false),
+                title: Text(l10n.smSubjectSameChat),
+                subtitle: Text(l10n.smSubjectSameChatHint),
+              ),
+            TextField(key: const ValueKey('sm-add-subject-lessons'), controller: _lessons, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.smLessons, errorText: _tried && _n == null ? l10n.smInvalidLessons : null)),
+            _PlanAndStart(plan: _plan, starts: _starts, onPlan: (v) => setState(() => _plan = v), onStarts: (v) => setState(() => _starts = v)),
+            SubjectTimesFields(draft: _times, tried: _tried, otherSubjects: widget.subjects, ownId: null, title: _courseName ?? l10n.smSubjectCourse, onChanged: () => setState(() {})),
+            TextField(controller: _note, maxLength: 500, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: l10n.ciNote)),
+          ],
+        );
       },
-      children: [
-        TextField(key: const ValueKey('sm-subj-pkg-lessons'), controller: _lessons, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: l10n.smLessons, errorText: _tried && _n == null ? l10n.smInvalidLessons : null)),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.smPlanMonths),
-          subtitle: Text(_plan == null ? '—' : l10n.smPlanOf(_plan!)),
-          trailing: const Icon(Icons.arrow_drop_down),
-          onTap: () async {
-            final p = await showSearchablePicker<int?>(context, title: l10n.smPlanMonths, selected: _plan, options: [const PickerOption(value: null, label: '—'), for (final m in [1, 3, 6, 12]) PickerOption(value: m, label: l10n.smPlanOf(m))]);
-            if (p != null) setState(() => _plan = p.value);
-          },
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.smStartsOnField),
-          subtitle: Text(_starts == null ? '—' : dayLabel(context, calendarDay(_starts!))),
-          trailing: const Icon(Icons.event_outlined),
-          onTap: () async {
-            final now = DateTime.now();
-            final d = await showDatePicker(context: context, initialDate: _starts ?? now, firstDate: now.subtract(const Duration(days: 7)), lastDate: now.add(const Duration(days: 365)));
-            if (d != null) setState(() => _starts = d);
-          },
-        ),
-        TextField(controller: _note, maxLength: 500, minLines: 1, maxLines: 3, decoration: InputDecoration(labelText: l10n.ciNote)),
-      ],
     );
   }
 }

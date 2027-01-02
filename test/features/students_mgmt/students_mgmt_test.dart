@@ -12,6 +12,7 @@ import 'package:jawwid_chat/features/chat_info/domain/chat_info_models.dart' sho
 import 'package:jawwid_chat/features/chat_info/data/chat_info_repository.dart' show chatInfoRepositoryProvider;
 import 'package:jawwid_chat/features/students_mgmt/data/students_mgmt_repository.dart';
 import 'package:jawwid_chat/features/students_mgmt/presentation/mgmt_student_screen.dart';
+import 'package:jawwid_chat/features/students_mgmt/presentation/subject_times_editor.dart' show clashWithOthers;
 import 'package:jawwid_chat/features/students_mgmt/presentation/student_page_entry.dart';
 import 'package:jawwid_chat/features/students_mgmt/presentation/students_list.dart';
 import 'package:jawwid_chat/app/app.dart';
@@ -100,8 +101,20 @@ class FakeStudents implements StudentsMgmtRepository {
   Future<void> updateSubject(String subjectId, {String? teacherId, bool setSupervisor = false, String? supervisorId}) async =>
       _w('subject:$subjectId', {'teacher': teacherId, 'setSupervisor': setSupervisor, 'supervisor': supervisorId});
   @override
-  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note}) async =>
-      _w('subjectPackage:$subjectId', {'lessons': lessons});
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note, List<WeeklyTime>? times, int? durationMinutes}) async =>
+      _w('subjectPackage:$subjectId', {'lessons': lessons, 'times': [for (final t in times ?? const <WeeklyTime>[]) '${t.weekday} ${t.time}'], 'minutes': durationMinutes});
+  @override
+  Future<void> addSubject(String learnerId, NewSubject subject) async => _w('addSubject:$learnerId', {
+        'course': subject.courseId,
+        'teacher': subject.teacherId,
+        'supervisor': subject.supervisorId,
+        'sameChat': subject.sameChat,
+        'lessons': subject.lessons,
+        'times': [for (final t in subject.times) '${t.weekday} ${t.time}'],
+        'minutes': subject.durationMinutes,
+      });
+  @override
+  Future<List<NamedRef>> courses() async => const [NamedRef(id: 'c-ar', name: 'Arabic course'), NamedRef(id: 'c-math', name: 'Math course')];
   @override
   Future<void> subjectExtraLessons(String subjectId, {required int lessons, required String reason}) async => _w('subjectExtra:$subjectId', {'lessons': lessons, 'reason': reason});
 
@@ -526,20 +539,97 @@ void main() {
         const StudentSubjectRow(id: 'b', isPrimary: false, courseName: 'Math', teacherName: 'Teacher Four'),
       ];
 
-      testWidgets('subjects are listed main first; actions only on added subjects, on the flags; no times means no package button', (tester) async {
+      testWidgets('subjects are listed main first; actions only on added subjects, on the flags; no times: "set the times"', (tester) async {
         final repo = FakeStudents(student: _student(), sub: sub)..subjectRows = subjects;
         await open(tester, supervisorUser, repo);
         await tapKey(tester, 'sm-tab-subscription');
         expect(find.byKey(const ValueKey('sm-subject-p')), findsOneWidget);
         expect(find.byKey(const ValueKey('sm-subject-package-p')), findsNothing);
         expect(find.byKey(const ValueKey('sm-subject-package-a')), findsOneWidget);
-        expect(find.byKey(const ValueKey('sm-subject-package-b')), findsNothing);
-        expect(find.byKey(const ValueKey('sm-subject-notimes-b')), findsOneWidget);
+        // A subject with no weekly times gets the button too: "Set the times" (a package is saved with its times).
+        expect(find.byKey(const ValueKey('sm-subject-package-b')), findsOneWidget);
+        expect(find.descendant(of: find.byKey(const ValueKey('sm-subject-package-b')), matching: find.text('تحديد المواعيد')), findsOneWidget);
         expect(find.byKey(const ValueKey('sm-subject-extra-a')), findsOneWidget);
         await tapKey(tester, 'sm-subject-extra-a');
         await tester.enterText(find.byKey(const ValueKey('sm-extra-reason')), 'Exam week');
         await tapKey(tester, 'sm-extra-save');
         expect(repo.calls.single, 'subjectExtra:a');
+      });
+
+      testWidgets('a package saves with the subject\'s weekly times (PD-102), prefilled', (tester) async {
+        final repo = FakeStudents(student: _student(), sub: sub)..subjectRows = subjects;
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-tab-subscription');
+        await tapKey(tester, 'sm-subject-package-a');
+        await tester.enterText(find.byKey(const ValueKey('sm-subj-pkg-lessons')), '8');
+        await tapKey(tester, 'sm-subj-pkg-save');
+        expect(repo.calls.single, 'subjectPackage:a');
+        expect(repo.lastBody, {'lessons': 8, 'times': ['3 17:00'], 'minutes': 30});
+      });
+
+      testWidgets('a time that overlaps another subject is refused before Save, in the web\'s words; nothing is sent', (tester) async {
+        final repo = FakeStudents(student: _student(), sub: sub)..subjectRows = subjects;
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-tab-subscription');
+        // Subject b has no times; its new Monday 16:15 overlaps the main subject's Monday 16:00 (30 minutes).
+        await tapKey(tester, 'sm-subject-package-b');
+        await tester.enterText(find.byKey(const ValueKey('sm-subj-pkg-lessons')), '8');
+        await tapKey(tester, 'sm-times-day-0');
+        await tester.tap(find.text('الاثنين').last);
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'sm-times-time-0');
+        await tester.tap(find.byType(TextButton).last); // OK on the picker's 4:00 PM
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sm-times-clash')), findsOneWidget);
+        await tapKey(tester, 'sm-subj-pkg-save');
+        expect(repo.calls, isEmpty);
+        // A clear slot saves.
+        await tester.enterText(find.byKey(const ValueKey('sm-times-duration')), '20');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sm-times-clash')), findsOneWidget); // 16:00-16:20 still overlaps 16:00-16:30
+      });
+
+      testWidgets('add a subject: course, teacher, package and times are required; it sends them together', (tester) async {
+        final info = FakeInfoRepo(candidates: const [TeacherCandidate(id: 't9', name: 'Mona')]);
+        final repo = FakeStudents(student: _student(), sub: sub)..subjectRows = [subjects.first];
+        await open(tester, supervisorUser, repo, info: info);
+        await tapKey(tester, 'sm-tab-subscription');
+        await tapKey(tester, 'sm-add-subject');
+        await tapKey(tester, 'sm-add-subject-save');
+        expect(repo.calls, isEmpty); // nothing chosen yet
+        await tapKey(tester, 'sm-add-subject-course');
+        await tester.tap(find.text('Math course').last);
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'sm-add-subject-teacher');
+        await tester.tap(find.text('Mona').last);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const ValueKey('sm-add-subject-lessons')), '12');
+        await tapKey(tester, 'sm-times-day-0');
+        await tester.tap(find.text('الأربعاء').last);
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'sm-times-time-0');
+        await tester.tap(find.byType(TextButton).last);
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'sm-add-subject-save');
+        expect(repo.calls.single, 'addSubject:k1');
+        expect(repo.lastBody, {'course': 'c-math', 'teacher': 't9', 'supervisor': null, 'sameChat': false, 'lessons': 12, 'times': ['3 16:00'], 'minutes': 30});
+      });
+
+      testWidgets('no "add subject" without the server\'s package flag', (tester) async {
+        final repo = FakeStudents(student: _student(), sub: const StudentSubscription(state: 'open', lessonsIncluded: 12))..subjectRows = subjects;
+        await open(tester, supervisorUser, repo);
+        await tapKey(tester, 'sm-tab-subscription');
+        expect(find.byKey(const ValueKey('sm-add-subject')), findsNothing);
+      });
+
+      test('clashWithOthers: the web\'s rule (own times skipped, missing length reads 30, touching is no clash)', () {
+        const main = StudentSubjectRow(id: 'p', isPrimary: true, times: [WeeklyTime(1, '16:00')], durationMinutes: 30);
+        const added = StudentSubjectRow(id: 'a', isPrimary: false, times: [WeeklyTime(3, '17:00')]);
+        expect(clashWithOthers(const [WeeklyTime(1, '16:29')], 30, [main, added], null), isNotNull);
+        expect(clashWithOthers(const [WeeklyTime(1, '16:30')], 30, [main, added], null), isNull);
+        expect(clashWithOthers(const [WeeklyTime(3, '17:10')], 30, [main, added], 'a'), isNull);
+        expect(clashWithOthers(const [WeeklyTime(3, '17:10')], 30, [main, added], null)?.other.id, 'a');
+        expect(clashWithOthers(const [WeeklyTime(2, '16:00')], 30, [main, added], null), isNull);
       });
 
       testWidgets('no flags, no subject buttons; a refused subjects list draws no section', (tester) async {
@@ -590,7 +680,7 @@ void main() {
 
     for (final (name, locale, dark) in [('Arabic dark', const Locale('ar'), true), ('English light', const Locale('en'), false)]) {
       testWidgets('every action and the whole subscription tab lay out at 200% text: $name', (tester) async {
-        tester.view.physicalSize = const Size(390, 3600);
+        tester.view.physicalSize = const Size(390, 5200);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         final repo = FakeStudents(
@@ -619,11 +709,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('sm-tab-subscription')));
         await tester.pumpAndSettle();
-        for (final k in ['sm-add-subscription', 'sm-grant-exception', 'sm-extra-lessons', 'sm-carried-correct', 'sm-subject-package-a', 'sm-void-s1', 'sm-revoke-x1']) {
+        for (final k in ['sm-add-subject', 'sm-add-subscription', 'sm-grant-exception', 'sm-extra-lessons', 'sm-carried-correct', 'sm-subject-package-a', 'sm-void-s1', 'sm-revoke-x1']) {
           expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
         }
         // Open each sheet at the large size too.
-        for (final k in ['sm-add-subscription', 'sm-grant-exception']) {
+        for (final k in ['sm-add-subject', 'sm-subject-package-a', 'sm-add-subscription', 'sm-grant-exception']) {
           await tester.ensureVisible(find.byKey(ValueKey(k)));
           await tester.tap(find.byKey(ValueKey(k)));
           await tester.pumpAndSettle();

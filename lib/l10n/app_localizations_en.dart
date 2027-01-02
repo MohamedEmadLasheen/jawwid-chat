@@ -12043,11 +12043,42 @@ class L10nEn extends L10n {
   String get smAddPackage => 'Add package';
 
   @override
-  String get smSubjectNoTimes =>
-      'This subject has no weekly times yet. Set them on the web, then add its package.';
+  String get smSubjectChange => 'Change teacher or supervisor';
 
   @override
-  String get smSubjectChange => 'Change teacher or supervisor';
+  String get smSetTimes => 'Set the times';
+
+  @override
+  String get smSubjectNoTimesYet =>
+      'This subject has no weekly times yet. Add them with the package.';
+
+  @override
+  String get smSubjectTimes => 'Weekly times';
+
+  @override
+  String get smSubjectTimesHint =>
+      'The lessons, the group and the teacher\'s reports follow these days and hours. A package is not saved without at least one.';
+
+  @override
+  String get smAddSubject => 'Add a subject';
+
+  @override
+  String get smAddSubjectHint =>
+      'A subject has its own course, teacher, package and lessons. No commission is made on an added subject.';
+
+  @override
+  String get smSubjectCourse => 'Course';
+
+  @override
+  String get smChoose => 'Choose…';
+
+  @override
+  String get smSubjectSameChat =>
+      'Use the student\'s current chat (same teacher)';
+
+  @override
+  String get smSubjectSameChatHint =>
+      'Only for the student\'s own teacher. Otherwise the subject gets its own chat.';
 
   @override
   String get smNoCourse => 'No course';
