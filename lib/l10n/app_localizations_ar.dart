@@ -8983,7 +8983,7 @@ class L10nAr extends L10n {
   String get prEmpty => 'لم يُضف أحد في هذا القسم بعد.';
 
   @override
-  String get prEmptyWeb => 'تُضاف الأسماء إلى المرتبات من الموقع.';
+  String get prEmptyWeb => 'يُضاف الأشخاص إلى المرتبات من الموقع.';
 
   @override
   String get prNet => 'الصافي';
