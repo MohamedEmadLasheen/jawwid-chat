@@ -151,7 +151,7 @@ describe('names ON: the caller line travels in the push itself', () => {
  * PD-104: a PARENT's name on a MANAGEMENT phone's locked call card, as «ولي أمر فلان». Management = super admin and
  * manager. Nobody else's lock screen gets a family name; the recipient's own "names off" is kept.
  */
-describe('PD-104: a parent calling a management phone', () => {
+describe('PD-104: a parent calling a super admin, manager or supervisor', () => {
   const PARENT_NAME = 'Mona Test';
 
   /** The parent calls `recipientId` directly; returns what that recipient's VoIP token received. */
@@ -197,11 +197,30 @@ describe('PD-104: a parent calling a management phone', () => {
     expect(wire).not.toContain('salary');
   });
 
-  it('a supervisor (not management) gets no family name', async () => {
-    const sent = await parentCalls(s.ownerId);
-    for (const m of sent) {
+  it('a supervisor sees it too (owner, 2027-01-02), and keeps it off when she turned names off', async () => {
+    const on = await parentCalls(s.ownerId);
+    expect(on).toHaveLength(1);
+    expect(on[0].data.callerDisplayName).toBe(`ولي أمر ${PARENT_NAME}`);
+    push.sent.length = 0;
+    await namesOn(s.ownerId, false);
+    const off = await parentCalls(s.ownerId);
+    for (const m of off) {
       expect(m.data).not.toHaveProperty('callerDisplayName');
       expect(JSON.stringify(m)).not.toContain(PARENT_NAME);
     }
+  });
+
+  it('the card brand جَوِّد goes to a manager and the super admin only; a supervisor, a parent and a teacher never get it', async () => {
+    const mgr = await parentCalls(s.managerId);
+    expect(mgr[0].data.cardBrand).toBe('جَوِّد');
+    const owner = await seedSuperAdmin(g.prisma);
+    expect((await parentCalls(owner))[0].data.cardBrand).toBe('جَوِّد');
+    const sup = await parentCalls(s.ownerId);
+    expect(sup[0].data).not.toHaveProperty('cardBrand');
+  });
+
+  it('a call to a parent (the parent app) carries no cardBrand', async () => {
+    const m = await ringParent(s.ownerId);
+    expect(m.data).not.toHaveProperty('cardBrand');
   });
 });

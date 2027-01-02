@@ -310,6 +310,19 @@ describe('PD-104 management on the phone app stays signed in ', () => {
     await expect(auth.refresh(pair.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
   });
 
+  it('a password change made from another device ends the phone session at once', async () => {
+    const actor = staffActor({ staffRole: 'super_admin' });
+    const row = await account('owner-pw', actor);
+    const phone = await auth.login('owner-pw', PASSWORD, { device: { platform: 'ios' } });
+    const web = await auth.login('owner-pw', PASSWORD, { device: { platform: 'web' } });
+    const kept = await auth.changePassword(row.id, web.sessionId, actor.actorId, PASSWORD, 'another-correct-password-2');
+    expect(await auth.authenticate(phone.accessToken)).toBeNull();
+    await expect(auth.refresh(phone.refreshToken)).rejects.toMatchObject({ code: AuthErrorCode.SESSION_REVOKED });
+    expect(db.sessions.find((s) => s.id === phone.sessionId)).toMatchObject({ revokedReason: expect.stringContaining('password') });
+    // The device that changed it carries on, on its rotated session.
+    expect(await auth.authenticate(kept.accessToken)).not.toBeNull();
+  });
+
   it('closing the account (revoking every session) ends it at once', async () => {
     const row = await account('owner-close', staffActor({ staffRole: 'super_admin' }));
     const pair = await auth.login('owner-close', PASSWORD, { device: { platform: 'ios' } });

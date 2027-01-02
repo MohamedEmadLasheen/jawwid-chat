@@ -8,8 +8,8 @@ describe('recipientSeesParentNames', () => {
   it.each([
     ['super_admin', true],
     ['manager', true],
-    ['admin', false],
-    ['coverage', false],
+    ['admin', true],
+    ['coverage', true],
     ['finance', false],
     ['technical', false],
     ['academic', false],

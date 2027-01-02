@@ -34,11 +34,12 @@ export async function recipientAllowsDetails(
 }
 
 /**
- * PD-104: the staff whose phone may show a PARENT's name on a locked screen while a call rings: the management accounts
- * (the organization owner and the department managers). Supervisors, finance and the rest keep the rule that a family
- * member's name never goes to a staff phone's lock screen; parents' and teachers' phones are not staff at all.
+ * PD-104: the staff whose phone may show a PARENT's name on a locked screen while a call rings: the organization owner,
+ * the department managers and the supervisors (main and backup; owner, 2027-01-02). Finance, technical and academic staff
+ * keep the rule that a family member's name never goes to a staff phone's lock screen; parents' and teachers' phones are
+ * not staff at all.
  */
-export const LOCK_SCREEN_PARENT_NAME_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER]);
+export const LOCK_SCREEN_PARENT_NAME_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER, StaffRole.ADMIN, StaffRole.COVERAGE]);
 
 export async function recipientSeesParentNames(
   prisma: Pick<PrismaService, 'staff'>,
@@ -55,4 +56,12 @@ export async function recipientSeesParentNames(
 export function parentCallerLine(name: string | null | undefined): string | null {
   const clean = (name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
   return clean ? `ولي أمر ${clean}` : null;
+}
+
+/** PD-104: the accounts whose call card reads «جَوِّد» on its academy line: the owner and the department managers. */
+export const CARD_BRAND_ROLES: ReadonlySet<string> = new Set([StaffRole.SUPER_ADMIN, StaffRole.MANAGER]);
+
+export async function recipientGetsCardBrand(prisma: Pick<PrismaService, 'staff'>, recipientId: string): Promise<boolean> {
+  const staff = await prisma.staff.findUnique({ where: { id: recipientId }, select: { role: true, isActive: true } });
+  return Boolean(staff && staff.isActive !== false && CARD_BRAND_ROLES.has(staff.role));
 }

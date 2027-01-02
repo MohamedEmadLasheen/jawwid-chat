@@ -52,6 +52,14 @@ class CallCardTextTests: XCTestCase {
     XCTAssertEqual(CallCardText.academyName(languageCode: "en"), "Jawwid Academy")
   }
 
+  // PD-104: a management account's push carries the brand; nobody else's does, so their card is unchanged.
+  func testTheBrandReplacesTheAcademyNameOnlyWhenThePushCarriesIt() {
+    XCTAssertEqual(CallCardText.academyName(languageCode: "ar", brand: "\u{062C}\u{064E}\u{0648}\u{0651}\u{0650}\u{062F}"), "\u{062C}\u{064E}\u{0648}\u{0651}\u{0650}\u{062F}")
+    XCTAssertEqual(CallCardText.academyName(languageCode: "ar", brand: nil), "أكاديمية جود")
+    XCTAssertEqual(CallCardText.academyName(languageCode: "en", brand: "  "), "Jawwid Academy")
+    XCTAssertEqual(CallCardText.callerLine(name: nil, role: nil, officialAcademy: false, languageCode: "ar", brand: "جَوِّد"), "جَوِّد")
+  }
+
   func testTheProviderConfigurationCarriesTheAcademyNameNotTheAppName() {
     XCTAssertEqual(CallKitBridge.makeConfiguration(academyName: CallCardText.academyName(languageCode: "ar")).localizedName, "أكاديمية جود")
     XCTAssertEqual(CallKitBridge.makeConfiguration(academyName: CallCardText.academyName(languageCode: "en")).localizedName, "Jawwid Academy")

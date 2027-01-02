@@ -14,7 +14,7 @@ import { ACADEMY_CALL_TEMPLATE, buildPushData, callIdFromDedupeKey, callerRoleLa
 import { DEFAULT_RING_WINDOW_SECONDS, callRingWindowPassed, retryWouldRingTooLate } from './call-ring-window';
 import { deviceStateColumns, type DeviceState } from './device-state';
 import { displayedAsPrimary } from '../conversations/display-identity';
-import { parentCallerLine, recipientAllowsDetails, recipientSeesParentNames, recipientShowsNames } from './lock-screen-names';
+import { parentCallerLine, recipientAllowsDetails, recipientGetsCardBrand, recipientSeesParentNames, recipientShowsNames } from './lock-screen-names';
 import { PushDetailsService } from './push-details.service';
 import { ACADEMY_ZONE, canonicalZone, clockIn as clockInEn, dayIn as dayInEn, zoneLabel } from '../../platform/time-zone';
 import { clock12, day12 } from './push-details';
@@ -304,6 +304,7 @@ export class NotificationService {
       action: entry?.action,
       officialAcademy: isCall && n.templateKey === ACADEMY_CALL_TEMPLATE,
       verified: isCall && (await this.callerIsVerified(n)),
+      cardBrand: isCall && (await recipientGetsCardBrand(this.prisma, n.recipientId)),
       ...(isCall ? { locale: PUSH_LOCALE, ...(await this.callerCard({ ...n, locale: PUSH_LOCALE })) } : {}),
     });
 
