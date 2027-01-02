@@ -45,7 +45,17 @@ export type ActionKind =
   /** PD-57 ENG-04: a report, opened in the moderation queue (refs.reportId), which re-checks the scope. */
   | 'open_report'
   /** PD-57 ENG-04: the reporter's own My reports (refs.reportId), with the answer. */
-  | 'open_my_reports';
+  | 'open_my_reports'
+  /** Management app: a trial lesson (the Sales trials page). */
+  | 'open_trial'
+  /** Management app: payroll (the Payroll tab). */
+  | 'open_payroll'
+  /** Management app: the payment receipts waiting for review. */
+  | 'open_receipts'
+  /** Management app: a teacher applicant (New teachers). */
+  | 'open_applicant'
+  /** Management app: a staff applicant (Hiring). */
+  | 'open_hiring';
 
 export interface CatalogEntry {
   version: number;
@@ -73,7 +83,7 @@ const BY_RULE: Readonly<Record<string, CatalogEntry>> = {
   missed_call: { version: 1, category: 'call', inbox: 'inbox.missed_call', action: 'open_calls' },
   // CHATSCHED-013: a 1:1 call ended because the connection was lost.
   // PD-72 phase 5: a trial lesson, 30 minutes before, to the salesperson who owns it (else the Sales manager). Staff, never the parent.
-  trial_owner_t30m: { version: 1, category: 'lesson', inbox: 'inbox.trial_reminder_owner', namedPush: 'trial_reminder_owner_named' },
+  trial_owner_t30m: { version: 1, category: 'lesson', inbox: 'inbox.trial_reminder_owner', namedPush: 'trial_reminder_owner_named', action: 'open_trial' },
   call_connection_lost: { version: 1, category: 'call', inbox: 'inbox.call_connection_lost', action: 'open_calls' },
   incoming_call: { version: 1, category: 'call', inbox: 'inbox.generic', listed: false },
   group_call_started: { version: 1, category: 'call', inbox: 'inbox.generic', listed: false },
@@ -179,6 +189,17 @@ const BY_EVENT: Readonly<Record<string, CatalogEntry>> = {
   // PD-57 closure plan §4: a report resolved as `warned`. A fixed Code of
   // Conduct reminder, no button: never a report, a reporter or a message.
   conduct_warning: { version: 1, category: 'system', inbox: 'inbox.conduct_warning' },
+  // Management app (owner, 2027-01-02): staff notices with FIXED generic texts -- never a salary amount, a family or an applicant
+  // on a lock screen (no namedPush on purpose: there is no named variant to turn on). Each opens its own place.
+  family_waiting_supervisor: { version: 1, category: 'conversation', inbox: 'inbox.family_waiting_supervisor', action: 'open_conversation' },
+  family_waiting_manager: { version: 1, category: 'conversation', inbox: 'inbox.family_waiting_manager', action: 'open_conversation' },
+  payroll_submitted: { version: 1, category: 'task', inbox: 'inbox.payroll_submitted', action: 'open_payroll' },
+  payroll_approved: { version: 1, category: 'task', inbox: 'inbox.payroll_approved', action: 'open_payroll' },
+  payroll_returned: { version: 1, category: 'task', inbox: 'inbox.payroll_returned', action: 'open_payroll' },
+  receipt_arrived: { version: 1, category: 'payment', inbox: 'inbox.receipt_arrived', action: 'open_receipts' },
+  applicant_staff: { version: 1, category: 'task', inbox: 'inbox.applicant_staff', action: 'open_hiring' },
+  applicant_teacher: { version: 1, category: 'task', inbox: 'inbox.applicant_teacher', action: 'open_applicant' },
+  applicant_final: { version: 1, category: 'task', inbox: 'inbox.applicant_final', action: 'open_hiring' },
 };
 
 const FALLBACK: CatalogEntry = { version: 1, category: 'system', inbox: 'inbox.generic' };

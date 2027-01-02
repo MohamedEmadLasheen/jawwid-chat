@@ -8209,6 +8209,36 @@ abstract class L10n {
   /// **'View feedback'**
   String get notificationsActionOpenFeedback;
 
+  /// Management app: the button on a trial reminder; opens the trials page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the trial lesson'**
+  String get notificationsActionOpenTrial;
+
+  /// Management app: the button on a payroll sent / approved / returned notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Payroll'**
+  String get notificationsActionOpenPayroll;
+
+  /// Management app: the button on a 'receipt arrived' notice; opens Payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Review receipts'**
+  String get notificationsActionOpenReceipts;
+
+  /// Management app: the button on a new teacher applicant notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Open teacher applicants'**
+  String get notificationsActionOpenApplicant;
+
+  /// Management app: the button on a staff applicant notice (new, or ready for final acceptance).
+  ///
+  /// In en, this message translates to:
+  /// **'Open Hiring'**
+  String get notificationsActionOpenHiring;
+
   /// PD-39 whiteboard. Teacher tab.
   ///
   /// In en, this message translates to:

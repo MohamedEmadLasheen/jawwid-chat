@@ -81,6 +81,14 @@ export const COMMUNICATION_CONFIG_DEFAULTS = {
    */
   'notification.chat.pushes_per_hour': 6,
   /**
+   * Management app (owner, 2027-01-02): a family that has waited for a reply is announced ONCE to its supervisor (and backup) after
+   * this many minutes, and ONCE to the supervisor's department manager after the second number. 0 switches a stage off. A wait
+   * older than the third number (hours) is not announced any more. Same waiting rule as the chat list.
+   */
+  'notification.family_waiting.supervisor_minutes': 30,
+  'notification.family_waiting.manager_minutes': 120,
+  'notification.family_waiting.max_age_hours': 24,
+  /**
    * Supervisor announcements (owner 2026-12-14): a family receives at most this many announcements sent by
    * supervisors (any sender who is not the super admin) in the rolling window below. Families at the limit are
    * skipped, never an error. The super admin's sends are not counted and not limited. initial hypothesis.

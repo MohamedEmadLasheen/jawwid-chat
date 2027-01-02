@@ -1,7 +1,7 @@
 import { TeacherPayFeedReader } from '../teacher-file/teacher-pay-feed.reader';
 import { StudentTierReader } from './student-tier.reader';
 import { isTierLesson, scopeUsesTier, tierRateFor, tiersApplyTo, type StudentCount, type TeacherScope, type TierSettings } from './student-tier-rules';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../platform/prisma.service';
 import { CommError, CommErrorCode } from '../platform/errors';
@@ -11,6 +11,7 @@ import { ACADEMY_ZONE, localDay } from '../occasions/occasion-rules';
 import { closed, forbidden, invalid, parseCurrency, parseMinor, parseMonth, parseText, parseUuid, toUsdMinor } from '../finance/finance-rules';
 import { mapLedgerError } from '../finance/finance.service';
 import { PayrollTabsService, type Who } from '../payroll-tabs/payroll-tabs.service';
+import { ManagementNoticesService } from '../communication/notifications/management-notices.service';
 import {
   type AdvanceState, type AwardCounts, type AwardKind, type Base, type BaseChange, type Conversion, type GroupPaidLesson, type InputLine, type ItemKind, type ItemLineInput, type PaidLesson, type PayDept, type PayRates, type PayeeKind, type PerUsd, type Slip, type SlipLine, type TeacherType, type TimeKind,
   type SlipStatus, type SubmissionStatus,
@@ -154,7 +155,32 @@ export class PayrollEngineService {
     private readonly tabs: PayrollTabsService,
     private readonly pay: TeacherPayFeedReader,
     private readonly tiers: StudentTierReader = new StudentTierReader(prisma),
+    // Management app notices (payroll sent / approved / returned). Optional so a hand-built engine behaves exactly as before.
+    @Optional() private readonly notices?: ManagementNoticesService,
   ) {}
+
+  /**
+   * Tell the owner (payroll sent) or a department's manager (approved, returned). The people are those the PAYROLL gate admits
+   * (`tabs.who`, the rule every payroll endpoint uses): the owner, or the manager of THAT department. Never an amount in the
+   * notice; never allowed to fail the payroll action that caused it.
+   */
+  private async noticePayroll(kind: 'payroll_submitted' | 'payroll_approved' | 'payroll_returned', orgId: string, departmentId: string, once: string): Promise<void> {
+    const notices = this.notices;
+    if (!notices) return;
+    await notices.safely(kind, async () => {
+      const toOwner = kind === 'payroll_submitted';
+      const recipients = toOwner ? await notices.superAdmins(orgId) : await notices.departmentManager(departmentId);
+      await notices.tell({
+        kind, organizationId: orgId, recipients, once,
+        subject: { type: 'payroll_department', id: departmentId },
+        authorize: async (id) => {
+          const who = await this.tabs.who(id);
+          if (!who) return false;
+          return toOwner ? isOwner(who.viewer) : who.managed.some((d) => d.id === departmentId);
+        },
+      });
+    });
+  }
 
   // ------------------------------------------------------------------ who
 
@@ -1083,6 +1109,8 @@ export class PayrollEngineService {
       return r;
     });
     if (!row) throw closed('this department was already submitted for the month');
+    // A fresh submission is its own notice; pressing it again after a person's return is "sent" again (once per minute at most).
+    await this.noticePayroll('payroll_submitted', w.orgId, dep.id, row.id === 'resubmitted' ? `${dep.id}:${first}:re:${Math.floor(Date.now() / 60_000)}` : row.id);
     return { departmentId: dep.id, month: first.slice(0, 7), status: 'submitted' as const };
   }
 
@@ -1140,17 +1168,20 @@ export class PayrollEngineService {
     for (const sub of subs) {
       if (sub.status !== 'submitted' || (await this.anySlipApproved(w.orgId, { id: sub.department_id, kind }, first))) throw closed('this payroll is already approved: take an approval back first');
     }
+    const returnIds: Array<{ departmentId: string; id: string }> = [];
     await this.prisma.$transaction(async (tx) => {
       for (const sub of subs) {
         await tx.$executeRaw`delete from chat.payroll_submission where id = ${sub.id}::uuid and status = 'submitted'`;
         await tx.$executeRaw`update chat.payroll_return set resolved_at = now() where department_id = ${sub.department_id}::uuid and month = ${first}::date and resolved_at is null`;
-        await tx.$executeRaw`
+        const [ret] = await tx.$queryRaw<{ id: string }[]>`
           insert into chat.payroll_return (organization_id, department_id, payee_id, month, note, by_staff_id)
-          values (${w.orgId}::uuid, ${sub.department_id}::uuid, null, ${first}::date, ${note}, ${w.staffId}::uuid)`;
+          values (${w.orgId}::uuid, ${sub.department_id}::uuid, null, ${first}::date, ${note}, ${w.staffId}::uuid) returning id::text`;
+        returnIds.push({ departmentId: sub.department_id, id: ret!.id });
         await this.logEvent(tx, w, { payeeRowId: null, departmentId: sub.department_id, first, action: 'returned_department', detail: { department: sub.name, note } });
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.department_returned', entity: 'payroll_submission', entityId: sub.id, after: { department: sub.name, month: first.slice(0, 7) }, reason: 'department payroll returned to its manager' });
       }
     });
+    for (const r of returnIds) await this.noticePayroll('payroll_returned', w.orgId, r.departmentId, r.id);
     return { month: first.slice(0, 7), dept, departments: subs.map((x) => ({ id: x.department_id, name: x.name, status: 'open' as const })) };
   }
 
@@ -1165,21 +1196,24 @@ export class PayrollEngineService {
     if (await this.isLocked(w.orgId, first)) throw closed('that month is locked: it cannot change');
     const st = (await this.standingFor(w.orgId, first, [p]))(p);
     if (!st.submitted || !st.departmentId) throw closed('this department was not submitted: there is nothing to return');
+    let personReturnId: string | null = null;
     try {
       await this.prisma.$transaction(async (tx) => {
         const row = await this.lockedRow(tx, w, p);
         const [slip] = await tx.$queryRaw<{ one: number }[]>`select 1 as one from chat.payroll_slip where payee_id = ${row}::uuid and month = ${first}::date`;
         if (slip) throw closed('this payslip is approved: take the approval back first');
         await tx.$executeRaw`update chat.payroll_return set resolved_at = now() where payee_id = ${row}::uuid and month = ${first}::date and resolved_at is null`;
-        await tx.$executeRaw`
+        const [ret] = await tx.$queryRaw<{ id: string }[]>`
           insert into chat.payroll_return (organization_id, department_id, payee_id, month, note, by_staff_id)
-          values (${w.orgId}::uuid, ${st.departmentId}::uuid, ${row}::uuid, ${first}::date, ${note}, ${w.staffId}::uuid)`;
+          values (${w.orgId}::uuid, ${st.departmentId}::uuid, ${row}::uuid, ${first}::date, ${note}, ${w.staffId}::uuid) returning id::text`;
+        personReturnId = ret!.id;
         await this.logEvent(tx, w, { payeeRowId: row, departmentId: st.departmentId, first, action: 'returned', detail: { note } });
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.slip_returned', entity: 'payroll_payee', entityId: row, after: { month: first.slice(0, 7), payee: p.name }, reason: 'payslip returned to its manager' });
       });
     } catch (e) {
       throw this.mapError(e);
     }
+    if (personReturnId) await this.noticePayroll('payroll_returned', w.orgId, st.departmentId, personReturnId);
     return this.slip(actorId, p.kind, p.id, first.slice(0, 7));
   }
 
@@ -1262,6 +1296,7 @@ export class PayrollEngineService {
         await this.audit.audit(tx, { actorId: w.staffId, action: 'payroll_engine.department_approved', entity: 'payroll_submission', entityId: sub.id, after: { department: sub.name, dept, month: body.month, approved: approved.length, skipped: skipped.length }, reason: 'department payroll approved by the owner' });
       }
     });
+    for (const sub of subs) await this.noticePayroll('payroll_approved', w.orgId, sub.department_id, sub.id);
     return { month: first.slice(0, 7), dept, approved: approved.length, skipped, departments: subs.map((x) => ({ id: x.department_id, name: x.name, status: 'approved' as const })) };
   }
 

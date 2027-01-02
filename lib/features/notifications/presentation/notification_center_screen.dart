@@ -252,6 +252,11 @@ class _EntryTile extends ConsumerWidget {
         InboxActionKind.openCalls => l10n.notificationsActionOpenCalls,
         InboxActionKind.openTask => l10n.notificationsActionOpenTask,
         InboxActionKind.openFeedback => l10n.notificationsActionOpenFeedback,
+        InboxActionKind.openTrial => l10n.notificationsActionOpenTrial,
+        InboxActionKind.openPayroll => l10n.notificationsActionOpenPayroll,
+        InboxActionKind.openReceipts => l10n.notificationsActionOpenReceipts,
+        InboxActionKind.openApplicant => l10n.notificationsActionOpenApplicant,
+        InboxActionKind.openHiring => l10n.notificationsActionOpenHiring,
       };
 }
 
@@ -271,11 +276,34 @@ String? routeFor(InboxAction action, UserRole? role) => switch (action.kind) {
           _ => null,
         },
       InboxActionKind.openStories => Routes.chats,
-      InboxActionKind.openCalls => Routes.calls,
-      // PD-47 PR-4: a teacher's tasks are the Schedule's To do; staff on the phone have
-      // no Tasks screen yet (plan §3.12), so no button rather than one that leads nowhere.
-      InboxActionKind.openTask => role == UserRole.teacher ? Routes.schedule : null,
+      // A missed call opens the chat it was in, where the call button is (management: calls live inside each chat).
+      // A parent or a teacher keeps the Calls tab, as before.
+      InboxActionKind.openCalls => role == UserRole.sales && action.conversationId != null
+          ? Routes.conversation(action.conversationId!)
+          : Routes.calls,
+      // PD-47 PR-4: a teacher's tasks are the Schedule's To do. Management: the My tasks page, at that task
+      // (TEMPORARY: that page is the marked placeholder until the native tasks screen ships; the id rides along).
+      InboxActionKind.openTask => switch (role) {
+          UserRole.teacher => Routes.schedule,
+          UserRole.sales => managementRoute('tasks', query: {'task': action.taskId}),
+          _ => null,
+        },
       // PD-32 amendment: the one item the reply is about -- a parent's only.
       InboxActionKind.openFeedback =>
         role == UserRole.parent && action.feedbackId != null ? Routes.feedbackItem(action.feedbackId!) : null,
+      // Management app (2027-01-02): management accounts only. Each opens the existing page that holds the thing (the
+      // server decides again on every request): the trials page, Payroll, Payments (receipts), New teachers' applicants,
+      // Hiring. The web's pages stand in where no native screen exists yet; none shows an amount or an applicant in the push.
+      InboxActionKind.openTrial => role == UserRole.sales ? Routes.manage('sales') : null,
+      InboxActionKind.openPayroll => role == UserRole.sales ? Routes.manage('payroll') : null,
+      InboxActionKind.openReceipts => role == UserRole.sales ? Routes.manage('payments') : null,
+      InboxActionKind.openApplicant => role == UserRole.sales ? Routes.manage('applicants') : null,
+      InboxActionKind.openHiring => role == UserRole.sales ? Routes.manage('hiring') : null,
     };
+
+/// A management page with optional query values (nulls dropped). The path alone decides which tab it is.
+String managementRoute(String area, {Map<String, String?> query = const {}}) {
+  final kept = {for (final e in query.entries) if (e.value != null) e.key: e.value!};
+  final path = Routes.manage(area);
+  return kept.isEmpty ? path : Uri(path: path, queryParameters: kept).toString();
+}

@@ -34,6 +34,7 @@ import { TeacherApplicationPublicController } from './applications/teacher-appli
 import { TeacherApplicationPublicService } from './applications/teacher-application-public.service';
 import { HiringApplicationController } from './applications/hiring-application.controller';
 import { HiringApplicationService } from './applications/hiring-application.service';
+import { ApplicantNotices } from './applications/applicant-notices';
 
 /**
  * PD-10: the administration-only Teacher File. The only module that may read
@@ -75,6 +76,8 @@ import { HiringApplicationService } from './applications/hiring-application.serv
     TeacherApplicationPublicService,
     // PD-95: staff hiring (وظائف جَوِّد) on the same tables, mail, storage and form editor.
     HiringApplicationService,
+    // Management app: who is told of an applicant (the managers / the owner), through the notice pipeline.
+    ApplicantNotices,
     { provide: OBJECT_STORAGE, useFactory: () => selectObjectStorage().storage },
   ],
   // PD-35 B5: escalation cases ask who a piece of feedback is about (ids only).
