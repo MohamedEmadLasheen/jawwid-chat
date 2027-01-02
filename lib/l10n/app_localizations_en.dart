@@ -9466,6 +9466,20 @@ class L10nEn extends L10n {
   String get mgsBoardCorner => 'Teacher';
 
   @override
+  String get mgsStudentsBoardLabel => 'Students board: students by time';
+
+  @override
+  String get mgsStudentsBoardCorner => 'Student';
+
+  @override
+  String get mgsNoStudents => 'No student matches these filters.';
+
+  @override
+  String mgsStudentLessonWith(String name, String teacher) {
+    return '$name with $teacher';
+  }
+
+  @override
   String get mgsBoardCount => 'Lessons';
 
   @override
