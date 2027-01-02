@@ -241,8 +241,28 @@ void main() {
     expect(last('PATCH', '/learner-subjects/b').json, {'supervisorId': null});
     await repo().addSubjectPackage('b', lessons: 8, planMonths: 3);
     expect(last('POST', '/learner-subjects/b/packages').json, {'lessons': 8, 'planMonths': 3});
+    // PD-102: with times, `schedule` + `durationMinutes` ride along and replace the subject's times.
+    await repo().addSubjectPackage('b', lessons: 8, times: const [WeeklyTime(3, '17:00')], durationMinutes: 45);
+    expect(last('POST', '/learner-subjects/b/packages').json, {'lessons': 8, 'schedule': [{'weekday': 3, 'time': '17:00'}], 'durationMinutes': 45});
     await repo().subjectExtraLessons('b', lessons: 2, reason: 'exam');
     expect(last('POST', '/learner-subjects/b/extra-lessons').json, {'lessons': 2, 'reason': 'exam'});
+  });
+
+  test('add a subject sends the course, teacher, package and weekly times in one body; courses lists the active ones', () async {
+    server.on('GET', '/courses', [
+      const Reply.ok({'canManage': false, 'courses': [{'id': 'c1', 'name': 'Arabic', 'isActive': true}, {'id': 'c2', 'name': 'Old', 'isActive': false}]}),
+    ]);
+    server.on('POST', '/learners/k1/subjects', [const Reply.ok({})]);
+    expect((await repo().courses()).map((c) => c.id), ['c1']);
+    await repo().addSubject('k1', const NewSubject(courseId: 'c1', teacherId: 't3', lessons: 8, times: [WeeklyTime(3, '17:00')], durationMinutes: 30));
+    expect(last('POST', '/learners/k1/subjects').json, {
+      'courseId': 'c1',
+      'teacherId': 't3',
+      'sameChat': false,
+      'lessons': 8,
+      'schedule': [{'weekday': 3, 'time': '17:00'}],
+      'durationMinutes': 30,
+    });
   });
 
   test('carried-over package: read as entered with the server flags; enter and correct', () async {

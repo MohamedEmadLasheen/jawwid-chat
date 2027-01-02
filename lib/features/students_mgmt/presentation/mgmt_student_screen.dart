@@ -537,6 +537,7 @@ class _SubscriptionTab extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (subjects != null && subjects.isNotEmpty)
         _Section(title: l10n.smSubjects, children: [
+          if (sub != null && sub.canAddSubscription) button(const ValueKey('sm-add-subject'), l10n.smAddSubject, () => open((_) => AddSubjectSheet(learnerId: learnerId, studentTeacherId: student.teacherId, subjects: subjects, repository: repo, info: info))),
           for (final x in subjects)
             Card(
               key: ValueKey('sm-subject-${x.id}'),
@@ -560,8 +561,13 @@ class _SubscriptionTab extends ConsumerWidget {
                   // The web offers these on a non-primary subject only, on the same server flags as the subscription.
                   if (!x.isPrimary && sub != null && (sub.canAddSubscription || sub.canGrantExtraLessons))
                     Wrap(spacing: Spacing.spacing2, children: [
-                      if (sub.canAddSubscription && x.times.isEmpty) Text(l10n.smSubjectNoTimes, key: ValueKey('sm-subject-notimes-${x.id}'), style: theme.textTheme.bodySmall),
-                      if (sub.canAddSubscription && x.times.isNotEmpty) TextButton(key: ValueKey('sm-subject-package-${x.id}'), onPressed: () => open((_) => SubjectPackageSheet(subject: x, repository: repo)), child: Text(l10n.smAddPackage)),
+                      // The web: with no weekly times the button reads "Set the times" (a package is saved with its times).
+                      if (sub.canAddSubscription)
+                        TextButton(
+                          key: ValueKey('sm-subject-package-${x.id}'),
+                          onPressed: () => open((_) => SubjectPackageSheet(subject: x, repository: repo, subjects: subjects)),
+                          child: Text(x.times.isEmpty ? l10n.smSetTimes : l10n.smAddPackage),
+                        ),
                       if (sub.canGrantExtraLessons)
                         TextButton(
                           key: ValueKey('sm-subject-extra-${x.id}'),

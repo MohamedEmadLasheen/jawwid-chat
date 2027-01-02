@@ -249,9 +249,14 @@ class StudentSubjectRow {
     this.packageState = 'none',
     this.extrasLeft = 0,
     this.times = const [],
+    this.durationMinutes,
+    this.hasChat = false,
   });
   final String id;
   final bool isPrimary;
+
+  /// The subject already has a chat (a new subject may share the student's own only then).
+  final bool hasChat;
   final String? courseName;
   final String? teacherId;
   final String teacherName;
@@ -265,6 +270,36 @@ class StudentSubjectRow {
   final String packageState;
   final int extrasLeft;
   final List<WeeklyTime> times;
+
+  /// The length of one of its lessons, when the server says (the web reads 30 when it does not).
+  final int? durationMinutes;
+}
+
+/// What `POST /learners/:id/subjects` takes (PD-97 + PD-102): the course, teacher and chat, the first package and the
+/// weekly times, saved together.
+class NewSubject {
+  const NewSubject({
+    required this.courseId,
+    required this.teacherId,
+    this.supervisorId,
+    this.sameChat = false,
+    required this.lessons,
+    this.planMonths,
+    this.startsOn,
+    this.note,
+    required this.times,
+    required this.durationMinutes,
+  });
+  final String courseId;
+  final String teacherId;
+  final String? supervisorId;
+  final bool sameChat;
+  final int lessons;
+  final int? planMonths;
+  final String? startsOn;
+  final String? note;
+  final List<WeeklyTime> times;
+  final int durationMinutes;
 }
 
 /// The package carried over from Jawwid Core (PD-42), as entered, and what the server lets this viewer do with it.
@@ -315,7 +350,15 @@ abstract interface class StudentsMgmtRepository {
   /// PD-97. Null when the server does not answer this viewer.
   Future<List<StudentSubjectRow>> subjects(String learnerId);
   Future<void> updateSubject(String subjectId, {String? teacherId, bool setSupervisor = false, String? supervisorId});
-  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note});
+
+  /// PD-102: `schedule` + `durationMinutes` replace the subject's weekly times with the package (omit both to keep them).
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note, List<WeeklyTime>? times, int? durationMinutes});
+
+  /// `POST /learners/:id/subjects`: no commission on an added subject (PD-97); the server checks and refuses in its words.
+  Future<void> addSubject(String learnerId, NewSubject subject);
+
+  /// `GET /courses`: the active courses, for the picker of a new subject. Throws when refused.
+  Future<List<NamedRef>> courses();
   Future<void> subjectExtraLessons(String subjectId, {required int lessons, required String reason});
 
   /// PD-42.
@@ -356,7 +399,11 @@ class NoStudentsMgmtRepository implements StudentsMgmtRepository {
   @override
   Future<void> updateSubject(String subjectId, {String? teacherId, bool setSupervisor = false, String? supervisorId}) async => _none();
   @override
-  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note}) async => _none();
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note, List<WeeklyTime>? times, int? durationMinutes}) async => _none();
+  @override
+  Future<void> addSubject(String learnerId, NewSubject subject) async => _none();
+  @override
+  Future<List<NamedRef>> courses() async => _none();
   @override
   Future<void> subjectExtraLessons(String subjectId, {required int lessons, required String reason}) async => _none();
   @override
@@ -580,6 +627,8 @@ class HttpStudentsMgmtRepository implements StudentsMgmtRepository {
             packageState: _s(_body(x['package'])['state']) ?? 'none',
             extrasLeft: _n(x['extrasLeft']) ?? 0,
             times: [for (final t in _list(x['times'])) WeeklyTime(_n(t['weekday']) ?? 1, _s(t['time']) ?? '')],
+            durationMinutes: _n(x['durationMinutes']),
+            hasChat: _s(x['conversationId']) != null,
           ),
     ]..sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
   }
@@ -590,9 +639,42 @@ class HttpStudentsMgmtRepository implements StudentsMgmtRepository {
   }
 
   @override
-  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note}) async {
-    // No `schedule`: the subject keeps the weekly times it has (the server refuses a subject with none).
-    await _post('/learner-subjects/${_e(subjectId)}/packages', {'lessons': lessons, 'planMonths': ?planMonths, 'startsOn': ?startsOn, if (note != null && note.trim().isNotEmpty) 'note': note.trim()});
+  Future<void> addSubjectPackage(String subjectId, {required int lessons, int? planMonths, String? startsOn, String? note, List<WeeklyTime>? times, int? durationMinutes}) async {
+    // `schedule` replaces the subject's times; without it the subject keeps them (the server refuses one that has none).
+    await _post('/learner-subjects/${_e(subjectId)}/packages', {
+      'lessons': lessons,
+      'planMonths': ?planMonths,
+      'startsOn': ?startsOn,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      if (times != null) 'schedule': [for (final t in times) {'weekday': t.weekday, 'time': t.time}],
+      if (times != null) 'durationMinutes': ?durationMinutes,
+    });
+  }
+
+  @override
+  Future<void> addSubject(String learnerId, NewSubject subject) async {
+    final note = subject.note?.trim();
+    await _post('/learners/${_e(learnerId)}/subjects', {
+      'courseId': subject.courseId,
+      'teacherId': subject.teacherId,
+      if (subject.supervisorId != null) 'supervisorId': subject.supervisorId,
+      'sameChat': subject.sameChat,
+      'lessons': subject.lessons,
+      'planMonths': ?subject.planMonths,
+      'startsOn': ?subject.startsOn,
+      if (note != null && note.isNotEmpty) 'note': note,
+      'schedule': [for (final t in subject.times) {'weekday': t.weekday, 'time': t.time}],
+      'durationMinutes': subject.durationMinutes,
+    });
+  }
+
+  @override
+  Future<List<NamedRef>> courses() async {
+    final raw = (await _client.get<Object?>('/courses')).data;
+    return [
+      for (final x in _list(raw is List ? raw : _body(raw)['courses']))
+        if (_s(x['id']) != null && x['isActive'] != false) NamedRef(id: x['id']! as String, name: _s(x['name']) ?? ''),
+    ];
   }
 
   @override
