@@ -12849,4 +12849,352 @@ class L10nAr extends L10n {
 
   @override
   String get apDone => 'تم';
+
+  @override
+  String get acPeople => 'الناس والأقسام';
+
+  @override
+  String get acPeopleBody => 'الموظفون والمعلمون والأقسام';
+
+  @override
+  String get acSupervisorMonthBody => 'الفلوس والطلاب لكل مشرفة';
+
+  @override
+  String get acNewTeachers => 'المعلمون الجدد';
+
+  @override
+  String get acNewTeachersBody => 'المتقدمون للتدريس';
+
+  @override
+  String get acNewStaff => 'الموظفون الجدد';
+
+  @override
+  String get acNewStaffBody => 'المتقدمون لوظائف الإدارة';
+
+  @override
+  String get acFinance => 'المالية';
+
+  @override
+  String get acMoneyIn => 'الداخل';
+
+  @override
+  String get acExpenses => 'إجمالي المصاريف';
+
+  @override
+  String get acMonthResult => 'نتيجة الشهر';
+
+  @override
+  String acMoneyInCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دفعة',
+      many: '$count دفعة',
+      few: '$count دفعات',
+      two: 'دفعتان',
+      one: 'دفعة واحدة',
+      zero: 'لا مدفوعات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String acExpensesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مصروف',
+      many: '$count مصروفًا',
+      few: '$count مصاريف',
+      two: 'مصروفان',
+      one: 'مصروف واحد',
+      zero: 'لا مصاريف',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get acWebOnlyNote =>
+      'تسجيل المصاريف وإغلاق الشهر يتمان من موقع الإدارة.';
+
+  @override
+  String get acBooksNotStarted =>
+      'الدفاتر لم تبدأ بعد، لذلك لا توجد أرقام لهذا الشهر.';
+
+  @override
+  String get acBeforeBooks =>
+      'هذا الشهر قبل بدء الدفاتر، لذلك لا توجد له أرقام.';
+
+  @override
+  String get acLocked => 'الشهر مُغلق';
+
+  @override
+  String get acProfit => 'فائض';
+
+  @override
+  String get acLoss => 'خسارة';
+
+  @override
+  String get acResult => 'النتيجة (الداخل ناقص الخارج)';
+
+  @override
+  String get acByDepartment => 'حسب القسم';
+
+  @override
+  String get acTotal => 'الإجمالي';
+
+  @override
+  String get acSalaries => 'المرتبات';
+
+  @override
+  String get acAds => 'الإعلانات';
+
+  @override
+  String get acTools => 'الأدوات';
+
+  @override
+  String get acOtherExpenses => 'مصاريف أخرى';
+
+  @override
+  String get acSales => 'المبيعات';
+
+  @override
+  String get acOperations => 'العمليات';
+
+  @override
+  String get acCostPerStudent => 'تكلفة الطالب الجديد';
+
+  @override
+  String get acNoNewStudents => 'لا يوجد طلاب جدد هذا الشهر';
+
+  @override
+  String get acNoRows => 'لا يوجد شيء مسجل في هذا الشهر.';
+
+  @override
+  String get acVoided => 'ملغاة';
+
+  @override
+  String get acReversed => 'معكوس';
+
+  @override
+  String get acMethodCard => 'بطاقة';
+
+  @override
+  String get acMethodBank => 'تحويل بنكي';
+
+  @override
+  String get acMethodCash => 'نقدًا';
+
+  @override
+  String get acMethodInvoice => 'فاتورة';
+
+  @override
+  String get acKindAds => 'إعلانات';
+
+  @override
+  String get acKindReversal => 'عكس';
+
+  @override
+  String get acFinanceFailed => 'تعذر تحميل هذا الرقم.';
+
+  @override
+  String get svmTitle => 'حصيلة المشرفات';
+
+  @override
+  String get svmIntro =>
+      'الفلوس والطلاب لكل مشرفة في الشهر. أرقام فقط: المرتبات والعمولات والمكافآت لا تتغير من هنا.';
+
+  @override
+  String get svmUnavailable => 'حصيلة المشرفات غير متاحة لك.';
+
+  @override
+  String get svmTotalAll => 'إجمالي كل المشرفات';
+
+  @override
+  String get svmTotalEgp => 'الإجمالي (جنيه)';
+
+  @override
+  String get svmAsPaid => 'كما دُفع';
+
+  @override
+  String get svmRateLabel => 'سعر الدولار للشهر';
+
+  @override
+  String svmRateValue(String rate) {
+    return '1 دولار = $rate جنيه';
+  }
+
+  @override
+  String get svmNoRate =>
+      'لا يوجد سعر دولار لهذا الشهر بعد: لا يمكن عرض الإجمالي بالجنيه، فتظهر كل عملة كما دُفعت.';
+
+  @override
+  String get svmEmpty => 'لا توجد فلوس أو طلاب لأي مشرفة في هذا الشهر.';
+
+  @override
+  String get svmNew => 'جدد';
+
+  @override
+  String get svmRenewal => 'تجديد';
+
+  @override
+  String get svmReturning => 'طالب رجوع';
+
+  @override
+  String get svmAdded => 'مادة إضافية';
+
+  @override
+  String svmOpenSupervisor(String name) {
+    return 'فتح $name';
+  }
+
+  @override
+  String svmFamilies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أسرة',
+      many: '$count أسرة',
+      few: '$count أسر',
+      two: 'أسرتان',
+      one: 'أسرة واحدة',
+      zero: 'لا أسر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String svmStudents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طالب',
+      many: '$count طالبًا',
+      few: '$count طلاب',
+      two: 'طالبان',
+      one: 'طالب واحد',
+      zero: 'لا طلاب',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get svmStudentLabel => 'الطالب';
+
+  @override
+  String get svmByType => 'حسب النوع';
+
+  @override
+  String get svmType => 'النوع';
+
+  @override
+  String get svmMoney => 'الفلوس';
+
+  @override
+  String get svmBySubject => 'حسب المادة والمدة';
+
+  @override
+  String get svmSubject => 'المادة';
+
+  @override
+  String get svmUnknownSubject => 'غير محددة';
+
+  @override
+  String get svmLength => 'المدة';
+
+  @override
+  String get svmM1 => 'شهر';
+
+  @override
+  String get svmM2 => 'شهرين';
+
+  @override
+  String get svmM3 => '3 شهور';
+
+  @override
+  String get svmM6 => '6 شهور';
+
+  @override
+  String get svmM12 => 'سنة';
+
+  @override
+  String get svmMOther => 'مدة أخرى';
+
+  @override
+  String svmLessonsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حصة',
+      many: '$count حصة',
+      few: '$count حصص',
+      two: 'حصتان',
+      one: 'حصة واحدة',
+      zero: 'لا حصص',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get svmInstalments => 'الأقساط';
+
+  @override
+  String get svmCollected => 'اتحصّل هذا الشهر (جزء من الإجمالي)';
+
+  @override
+  String get svmOverdue => 'متأخر (مستحق ولم يُحصَّل)';
+
+  @override
+  String svmDueOn(String date) {
+    return 'الاستحقاق $date';
+  }
+
+  @override
+  String get svmNothingOverdue => 'لا يوجد متأخر.';
+
+  @override
+  String get svmAddedSection => 'المواد الإضافية';
+
+  @override
+  String get svmCommission => 'عليها عمولة';
+
+  @override
+  String get svmNoCommission => 'من غير عمولة';
+
+  @override
+  String get svmCommissionUnknown => 'المدة غير مسجلة';
+
+  @override
+  String get svmEveryStudent => 'كل طالب على حدة';
+
+  @override
+  String get svmFromEarlier => 'قسط من شهر سابق';
+
+  @override
+  String get svmInstalmentTag => 'قسط';
+
+  @override
+  String get svmUndecided => 'محتاجة تحديد';
+
+  @override
+  String get svmUndecidedNote =>
+      'فلوس لا يمكن نسبتها لمشرفة بشكل مؤكد. هي داخلة في إجمالي الصفحة، ولا يتم التخمين.';
+
+  @override
+  String get svmReasonNoSupervisor => 'لا توجد مشرفة مسجلة معها';
+
+  @override
+  String get svmReasonNewOrMoved =>
+      'لا يمكن معرفة إن كان جديدًا أو منقولًا من النظام القديم';
+
+  @override
+  String get svmReasonStripe => 'خصم بطاقة بدون طالب مرتبط';
+
+  @override
+  String svmRecordedSupervisor(String name) {
+    return 'المشرفة المسجلة: $name';
+  }
+
+  @override
+  String get acNotAvailable => 'هذا غير متاح لك.';
 }

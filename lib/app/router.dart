@@ -48,9 +48,17 @@ import '../features/management/presentation/my_tasks_screen.dart';
 import '../features/notifications/presentation/notification_center_screen.dart';
 import '../features/notifications/presentation/notification_settings_screen.dart';
 import '../features/presence/application/presence.dart';
+<<<<<<< HEAD
 import '../features/applicants/domain/applicant_models.dart';
 import '../features/applicants/presentation/applicant_detail_screen.dart';
 import '../features/applicants/presentation/applicants_list_screen.dart';
+=======
+import '../features/academy/presentation/academy_routes.dart';
+import '../l10n/app_localizations.dart';
+import '../features/academy/presentation/academy_screen.dart';
+import '../features/academy/presentation/finance_screens.dart';
+import '../features/academy/presentation/supervisor_month_screen.dart';
+>>>>>>> origin/feat/mgmt-academy
 import '../features/payroll/domain/payroll_models.dart';
 import '../features/payroll/presentation/payroll_format.dart';
 import '../features/payroll/presentation/payroll_screen.dart';
@@ -273,6 +281,12 @@ const _roleTabPaths = <String>[
   '/manage/hiring',
 ];
 
+/// `?month=YYYY-MM` of a route, or null when absent or malformed.
+String? _monthParam(GoRouterState state) {
+  final m = state.uri.queryParameters['month'];
+  return m != null && isMonthKey(m) ? m : null;
+}
+
 /// Whether [location] (a path, with or without a query) is one of the shell's tabs.
 bool isShellTab(String location) => shellTabPaths.contains(Uri.parse(location).path);
 
@@ -450,9 +464,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/manage/academy',
+            path: AcademyRoutes.academy,
             pageBuilder: (context, state) =>
-                _still(state, const ManagePlaceholderScreen(key: ValueKey('manage-academy'))),
+                _still(state, const AcademyScreen(key: ValueKey('manage-academy'))),
           ),
           GoRoute(
             path: '/manage/operations',
@@ -640,6 +654,39 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // Outside the shell, like a conversation: pushed over the search, with a back
       // button. The family's name rides along only for the title while it loads.
+      // الأكاديمية: the read-only screens its cards open (pushed with a Back). Recording expenses and closing the
+      // month stay on the web; every screen draws only what the server's own answers allow.
+      GoRoute(
+        path: AcademyRoutes.supervisorMonth,
+        pageBuilder: (context, state) => _page(state, SupervisorMonthScreen(initialMonth: _monthParam(state))),
+      ),
+      GoRoute(
+        path: '${AcademyRoutes.supervisorMonth}/:staffId',
+        pageBuilder: (context, state) => _page(state, SupervisorMonthDetailScreen(
+          staffId: state.pathParameters['staffId']!,
+          month: _monthParam(state) ?? monthKeyOf(DateTime.now()),
+        )),
+      ),
+      GoRoute(
+        path: AcademyRoutes.moneyIn,
+        pageBuilder: (context, state) => _page(state, MoneyInScreen(initialMonth: _monthParam(state))),
+      ),
+      GoRoute(
+        path: AcademyRoutes.moneyOut,
+        pageBuilder: (context, state) => _page(state, MoneyOutScreen(initialMonth: _monthParam(state))),
+      ),
+      GoRoute(
+        path: AcademyRoutes.monthResult,
+        pageBuilder: (context, state) => _page(state, MonthResultScreen(initialMonth: _monthParam(state))),
+      ),
+      // TEMPORARY target of AcademyRoutes.people: the Admin Web organization page, until a native screen exists.
+      GoRoute(
+        path: AcademyRoutes.people,
+        pageBuilder: (context, state) => _page(state, Scaffold(
+          appBar: AppBar(title: Text(L10n.of(context).acPeople)),
+          body: const AdminWebScreen(area: ManageArea.organization),
+        )),
+      ),
       // المرتبات: one payslip, pushed over the Payroll tab with a Back (the server decides what it shows).
       // New teachers / new staff: one applicant, pushed over its list with a Back. The circle is checked; the server decides the rest.
       GoRoute(

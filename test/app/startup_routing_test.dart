@@ -344,7 +344,20 @@ void main() {
       testWidgets('a ${role.name} never reaches a Management (Admin Web) page', (tester) async {
         await signInAs(tester, role);
 
-        for (final location in ['/manage/schedule', '/manage/home', '/manage', '/manage/anything']) {
+        for (final location in [
+          '/manage/schedule',
+          '/manage/home',
+          '/manage',
+          '/manage/anything',
+          // الأكاديمية and its read-only screens (حصيلة المشرفات, the finance summaries)
+          '/manage/academy',
+          '/manage/supervisor-month',
+          '/manage/supervisor-month/s1?month=2027-01',
+          '/manage/money-in',
+          '/manage/money-out',
+          '/manage/month-result',
+          '/manage/people',
+        ]) {
           router().go(location);
           await settle(tester);
           expect(currentLocation(), Routes.chats, reason: location);
