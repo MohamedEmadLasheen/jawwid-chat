@@ -167,8 +167,14 @@ void main() {
   test('the family file never lets a phone number or an e-mail address reach a log, a push or a crash report', () {
     final sources = [
       File(parentFileRepository),
-      File('lib/features/sales_payments/presentation/parent_file_screen.dart'),
+      ...Directory('lib/features/sales_payments/presentation')
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.split('/').last.startsWith('parent_file')),
+      File('lib/features/sales_payments/data/family_ledger_repository.dart'),
+      File('lib/features/sales_payments/data/family_ownership_repository.dart'),
     ];
+    expect(sources.length, greaterThanOrEqualTo(7));
     final leaks = hitsIn(
       sources,
       (line) {

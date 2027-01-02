@@ -36,7 +36,7 @@ class InfoSection extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-              ?trailing,
+              if (trailing != null) Flexible(child: trailing!),
             ],
           ),
           const SizedBox(height: Spacing.spacing2),

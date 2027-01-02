@@ -13902,6 +13902,1050 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Report restored'**
   String get lrRevRestore;
+
+  /// No description provided for @pfEditLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit location'**
+  String get pfEditLocation;
+
+  /// No description provided for @pfCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get pfCountry;
+
+  /// No description provided for @pfSubdivision.
+  ///
+  /// In en, this message translates to:
+  /// **'Region'**
+  String get pfSubdivision;
+
+  /// No description provided for @pfPickCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a country'**
+  String get pfPickCountry;
+
+  /// No description provided for @pfPickSubdivision.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get pfPickSubdivision;
+
+  /// No description provided for @pfNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get pfNone;
+
+  /// No description provided for @pfOwnership.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in and ownership'**
+  String get pfOwnership;
+
+  /// No description provided for @pfSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in'**
+  String get pfSignIn;
+
+  /// No description provided for @pfHasSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Has a sign-in e-mail'**
+  String get pfHasSignIn;
+
+  /// No description provided for @pfNoSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'No sign-in e-mail'**
+  String get pfNoSignIn;
+
+  /// No description provided for @pfSetSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Set sign-in e-mail'**
+  String get pfSetSignIn;
+
+  /// No description provided for @pfSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations supervisor'**
+  String get pfSupervisor;
+
+  /// No description provided for @pfSalesOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales owner'**
+  String get pfSalesOwner;
+
+  /// No description provided for @pfNeedsSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a supervisor'**
+  String get pfNeedsSupervisor;
+
+  /// No description provided for @pfSuggestedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested: {name}'**
+  String pfSuggestedName(String name);
+
+  /// No description provided for @pfChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get pfChoose;
+
+  /// No description provided for @pfSuggest.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest'**
+  String get pfSuggest;
+
+  /// No description provided for @pfChangeOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Change owner'**
+  String get pfChangeOwner;
+
+  /// No description provided for @pfReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get pfReason;
+
+  /// No description provided for @pfReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a reason.'**
+  String get pfReasonRequired;
+
+  /// No description provided for @pfTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get pfTabHistory;
+
+  /// No description provided for @pfHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Family history'**
+  String get pfHistoryTitle;
+
+  /// No description provided for @pfHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded yet.'**
+  String get pfHistoryEmpty;
+
+  /// No description provided for @pfSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'The system'**
+  String get pfSystem;
+
+  /// No description provided for @pfFeedbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What the family sent about teachers'**
+  String get pfFeedbackTitle;
+
+  /// No description provided for @pfFeedbackEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing sent by this family.'**
+  String get pfFeedbackEmpty;
+
+  /// No description provided for @pfPraise.
+  ///
+  /// In en, this message translates to:
+  /// **'Praise'**
+  String get pfPraise;
+
+  /// No description provided for @pfSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion'**
+  String get pfSuggestion;
+
+  /// No description provided for @pfComplaint.
+  ///
+  /// In en, this message translates to:
+  /// **'Complaint'**
+  String get pfComplaint;
+
+  /// No description provided for @pfChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get pfChat;
+
+  /// No description provided for @pfCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get pfCall;
+
+  /// No description provided for @pfBillingTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment terms'**
+  String get pfBillingTerms;
+
+  /// No description provided for @pfEditTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit payment terms'**
+  String get pfEditTerms;
+
+  /// No description provided for @pfPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription'**
+  String get pfPlan;
+
+  /// No description provided for @pfMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual method'**
+  String get pfMethod;
+
+  /// No description provided for @pfCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get pfCurrency;
+
+  /// No description provided for @pfInstalments.
+  ///
+  /// In en, this message translates to:
+  /// **'Instalments'**
+  String get pfInstalments;
+
+  /// No description provided for @pfInstalmentsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{No instalments} =1{1 instalment} other{{n} instalments}}'**
+  String pfInstalmentsCount(int n);
+
+  /// No description provided for @pfRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment requests'**
+  String get pfRequests;
+
+  /// No description provided for @pfReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments received'**
+  String get pfReceived;
+
+  /// No description provided for @pfInvoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get pfInvoices;
+
+  /// No description provided for @pfReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts from the family'**
+  String get pfReceipts;
+
+  /// No description provided for @pfNothingHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here.'**
+  String get pfNothingHere;
+
+  /// No description provided for @pfPaymentLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment link'**
+  String get pfPaymentLink;
+
+  /// No description provided for @pfCreateLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Create link'**
+  String get pfCreateLink;
+
+  /// No description provided for @pfExpiresDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in (days)'**
+  String get pfExpiresDays;
+
+  /// No description provided for @pfInvalidDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 1 to 90 days.'**
+  String get pfInvalidDays;
+
+  /// No description provided for @pfVoid.
+  ///
+  /// In en, this message translates to:
+  /// **'Void'**
+  String get pfVoid;
+
+  /// No description provided for @pfVoidInstalment.
+  ///
+  /// In en, this message translates to:
+  /// **'Void this instalment'**
+  String get pfVoidInstalment;
+
+  /// No description provided for @pfVoidPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Void this payment'**
+  String get pfVoidPayment;
+
+  /// No description provided for @pfCancelRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this request'**
+  String get pfCancelRequest;
+
+  /// No description provided for @pfConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get pfConfirm;
+
+  /// No description provided for @pfRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get pfRefund;
+
+  /// No description provided for @pfRefundAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount to refund'**
+  String get pfRefundAmount;
+
+  /// No description provided for @pfRefundTooMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'More than can be refunded.'**
+  String get pfRefundTooMuch;
+
+  /// No description provided for @pfInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid amount.'**
+  String get pfInvalidAmount;
+
+  /// No description provided for @pfRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded {amount}'**
+  String pfRefunded(String amount);
+
+  /// No description provided for @pfPaidOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid on'**
+  String get pfPaidOn;
+
+  /// No description provided for @pfReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference'**
+  String get pfReference;
+
+  /// No description provided for @pfRecordInstalment.
+  ///
+  /// In en, this message translates to:
+  /// **'Record payment'**
+  String get pfRecordInstalment;
+
+  /// No description provided for @pfInstalmentMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get pfInstalmentMethod;
+
+  /// No description provided for @pfStatusOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get pfStatusOverdue;
+
+  /// No description provided for @pfStatusDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due'**
+  String get pfStatusDue;
+
+  /// No description provided for @pfStatusUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get pfStatusUpcoming;
+
+  /// No description provided for @pfStatusPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get pfStatusPaid;
+
+  /// No description provided for @pfStatusVoided.
+  ///
+  /// In en, this message translates to:
+  /// **'Voided'**
+  String get pfStatusVoided;
+
+  /// No description provided for @pfStatusOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get pfStatusOpen;
+
+  /// No description provided for @pfStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get pfStatusCancelled;
+
+  /// No description provided for @pfStatusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get pfStatusExpired;
+
+  /// No description provided for @pfStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for review'**
+  String get pfStatusPending;
+
+  /// No description provided for @pfStatusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get pfStatusApproved;
+
+  /// No description provided for @pfStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get pfStatusRejected;
+
+  /// No description provided for @pfDueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String pfDueOn(String date);
+
+  /// No description provided for @pfLinkReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The link'**
+  String get pfLinkReady;
+
+  /// No description provided for @pfDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get pfDone;
+
+  /// No description provided for @pfHistEntered.
+  ///
+  /// In en, this message translates to:
+  /// **'Entered the family'**
+  String get pfHistEntered;
+
+  /// No description provided for @pfHistChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Added children'**
+  String get pfHistChildren;
+
+  /// No description provided for @pfHistOwnerSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the Sales owner'**
+  String get pfHistOwnerSet;
+
+  /// No description provided for @pfHistOwnerChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed the Sales owner'**
+  String get pfHistOwnerChanged;
+
+  /// No description provided for @pfHistSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested an Operations supervisor'**
+  String get pfHistSuggested;
+
+  /// No description provided for @pfHistSupervisorSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Chose the Operations supervisor'**
+  String get pfHistSupervisorSet;
+
+  /// No description provided for @pfHistPlaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Placed a child on a supervisor'**
+  String get pfHistPlaced;
+
+  /// No description provided for @pfHistImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor brought in by an import'**
+  String get pfHistImported;
+
+  /// No description provided for @pfHistEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrolled from a trial'**
+  String get pfHistEnrolled;
+
+  /// No description provided for @pfHistCarried.
+  ///
+  /// In en, this message translates to:
+  /// **'Carried over the package'**
+  String get pfHistCarried;
+
+  /// No description provided for @pfHistPackageVoided.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed a package'**
+  String get pfHistPackageVoided;
+
+  /// No description provided for @pfHistSignInSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the sign-in e-mail'**
+  String get pfHistSignInSet;
+
+  /// No description provided for @pfSignInLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in e-mail'**
+  String get pfSignInLogin;
+
+  /// No description provided for @pfAddInstalments.
+  ///
+  /// In en, this message translates to:
+  /// **'Add instalments'**
+  String get pfAddInstalments;
+
+  /// No description provided for @pfEqualMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Equal instalments'**
+  String get pfEqualMode;
+
+  /// No description provided for @pfCustomMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom schedule'**
+  String get pfCustomMode;
+
+  /// No description provided for @pfLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get pfLabel;
+
+  /// No description provided for @pfAmountEach.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount of each instalment'**
+  String get pfAmountEach;
+
+  /// No description provided for @pfFirstDue.
+  ///
+  /// In en, this message translates to:
+  /// **'First due date'**
+  String get pfFirstDue;
+
+  /// No description provided for @pfCountN.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of instalments'**
+  String get pfCountN;
+
+  /// No description provided for @pfEveryMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'Every (months)'**
+  String get pfEveryMonths;
+
+  /// No description provided for @pfRowAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount {n}'**
+  String pfRowAmount(int n);
+
+  /// No description provided for @pfRowDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date {n}'**
+  String pfRowDue(int n);
+
+  /// No description provided for @pfAddRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a row'**
+  String get pfAddRow;
+
+  /// No description provided for @pfRemoveRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove row'**
+  String get pfRemoveRow;
+
+  /// No description provided for @pfScheduleTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {amount}'**
+  String pfScheduleTotal(String amount);
+
+  /// No description provided for @pfWholeFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole family'**
+  String get pfWholeFamily;
+
+  /// No description provided for @pfChild.
+  ///
+  /// In en, this message translates to:
+  /// **'Child'**
+  String get pfChild;
+
+  /// No description provided for @pfLessonsIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons in the package'**
+  String get pfLessonsIncluded;
+
+  /// No description provided for @pfLessonsPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Package length'**
+  String get pfLessonsPlan;
+
+  /// No description provided for @pfRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required.'**
+  String get pfRequired;
+
+  /// No description provided for @pfCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get pfCreate;
+
+  /// No description provided for @pfInvalidLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'A whole number from 1 to 1000.'**
+  String get pfInvalidLessons;
+
+  /// No description provided for @pfDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get pfDownload;
+
+  /// No description provided for @pfOpenFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the file'**
+  String get pfOpenFile;
+
+  /// No description provided for @pfReviewReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Review in Payments'**
+  String get pfReviewReceipts;
+
+  /// No description provided for @pfAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention now'**
+  String get pfAttention;
+
+  /// No description provided for @pfCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is waiting on this family.'**
+  String get pfCalm;
+
+  /// No description provided for @pfComingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming up'**
+  String get pfComingUp;
+
+  /// No description provided for @pfAllInstalments.
+  ///
+  /// In en, this message translates to:
+  /// **'All instalments'**
+  String get pfAllInstalments;
+
+  /// No description provided for @pfOpenRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Open request'**
+  String get pfOpenRequest;
+
+  /// No description provided for @pfLateDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 day late} other{{n} days late}}'**
+  String pfLateDays(int n);
+
+  /// No description provided for @pfSendLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a payment link'**
+  String get pfSendLink;
+
+  /// No description provided for @pfCalloutLateOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} overdue on one instalment.'**
+  String pfCalloutLateOne(String amount);
+
+  /// No description provided for @pfCalloutLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} overdue across {n} instalments.'**
+  String pfCalloutLate(String amount, int n);
+
+  /// No description provided for @pfCalloutOldest.
+  ///
+  /// In en, this message translates to:
+  /// **'The oldest, {label}, is {late}.'**
+  String pfCalloutOldest(String label, String late);
+
+  /// No description provided for @pfCalloutLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The subscription is locked: lessons stop until the family pays.'**
+  String get pfCalloutLocked;
+
+  /// No description provided for @pfCalloutGrace.
+  ///
+  /// In en, this message translates to:
+  /// **'The subscription is in its grace period.'**
+  String get pfCalloutGrace;
+
+  /// No description provided for @pfCalloutGraceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons stop when it ends unless the family pays.'**
+  String get pfCalloutGraceBody;
+
+  /// No description provided for @pfCalloutReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'A receipt the family uploaded waits to be checked.'**
+  String get pfCalloutReceipt;
+
+  /// No description provided for @pfCalloutReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} receipts the family uploaded wait to be checked.'**
+  String pfCalloutReceipts(int n);
+
+  /// No description provided for @pfCalloutNoSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'No Operations supervisor follows this family yet.'**
+  String get pfCalloutNoSupervisor;
+
+  /// No description provided for @pfAssignSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign a supervisor'**
+  String get pfAssignSupervisor;
+
+  /// No description provided for @pfHlOutstanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding'**
+  String get pfHlOutstanding;
+
+  /// No description provided for @pfHlNothingDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due'**
+  String get pfHlNothingDue;
+
+  /// No description provided for @pfHlNextInstalment.
+  ///
+  /// In en, this message translates to:
+  /// **'Next instalment'**
+  String get pfHlNextInstalment;
+
+  /// No description provided for @pfHlNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None scheduled'**
+  String get pfHlNone;
+
+  /// No description provided for @pfHlLastContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Last contact'**
+  String get pfHlLastContact;
+
+  /// No description provided for @pfHlNoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat yet'**
+  String get pfHlNoChat;
+
+  /// No description provided for @pfHlOpenRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Open requests'**
+  String get pfHlOpenRequests;
+
+  /// No description provided for @pfHlSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'E-mail set'**
+  String get pfHlSignedIn;
+
+  /// No description provided for @pfHlNoSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get pfHlNoSignIn;
+
+  /// No description provided for @pfOverdueOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue {amount}'**
+  String pfOverdueOf(String amount);
+
+  /// No description provided for @pfLessonsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {lessons}'**
+  String pfLessonsUsed(String lessons, String used);
+
+  /// No description provided for @pfLessonsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} left'**
+  String pfLessonsLeft(int n);
+
+  /// No description provided for @pfStateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get pfStateOpen;
+
+  /// No description provided for @pfStateGrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Grace period'**
+  String get pfStateGrace;
+
+  /// No description provided for @pfStateLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked subscription'**
+  String get pfStateLocked;
+
+  /// No description provided for @pfEditDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Birth and joining dates'**
+  String get pfEditDates;
+
+  /// No description provided for @pfBirthDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Birth date'**
+  String get pfBirthDate;
+
+  /// No description provided for @pfJoinedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined on'**
+  String get pfJoinedOn;
+
+  /// No description provided for @pfPickDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a date'**
+  String get pfPickDate;
+
+  /// No description provided for @pfClearDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get pfClearDate;
+
+  /// No description provided for @pfTimeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get pfTimeZone;
+
+  /// No description provided for @pfZoneEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {city} time (from location)'**
+  String pfZoneEstimate(String city);
+
+  /// No description provided for @pfZoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Location: {country} · App clock: {city}'**
+  String pfZoneHint(String city, String country);
+
+  /// No description provided for @pfAddChild.
+  ///
+  /// In en, this message translates to:
+  /// **'Add child'**
+  String get pfAddChild;
+
+  /// No description provided for @pfChildName.
+  ///
+  /// In en, this message translates to:
+  /// **'Child\'s name'**
+  String get pfChildName;
+
+  /// No description provided for @pfTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get pfTeacher;
+
+  /// No description provided for @pfNoTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher yet'**
+  String get pfNoTeacher;
+
+  /// No description provided for @pfAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Age'**
+  String get pfAge;
+
+  /// No description provided for @pfOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Arab or not'**
+  String get pfOrigin;
+
+  /// No description provided for @pfOriginArab.
+  ///
+  /// In en, this message translates to:
+  /// **'Arab'**
+  String get pfOriginArab;
+
+  /// No description provided for @pfOriginNonArab.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-Arab'**
+  String get pfOriginNonArab;
+
+  /// No description provided for @pfCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Course'**
+  String get pfCourse;
+
+  /// No description provided for @pfSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly times'**
+  String get pfSchedule;
+
+  /// No description provided for @pfAddTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a time'**
+  String get pfAddTime;
+
+  /// No description provided for @pfWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get pfWeekday;
+
+  /// No description provided for @pfTimeOfDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get pfTimeOfDay;
+
+  /// No description provided for @pfDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson length (minutes)'**
+  String get pfDuration;
+
+  /// No description provided for @pfCarried.
+  ///
+  /// In en, this message translates to:
+  /// **'Package carried over'**
+  String get pfCarried;
+
+  /// No description provided for @pfCarriedTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total lessons'**
+  String get pfCarriedTotal;
+
+  /// No description provided for @pfCarriedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed lessons'**
+  String get pfCarriedDone;
+
+  /// No description provided for @pfConfirmTwin.
+  ///
+  /// In en, this message translates to:
+  /// **'It is another child with the same name'**
+  String get pfConfirmTwin;
+
+  /// No description provided for @pfConfirmOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm completed lessons above the package'**
+  String get pfConfirmOver;
+
+  /// No description provided for @pfAddedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Added.'**
+  String get pfAddedDone;
+
+  /// No description provided for @pfNeedsSupervisorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A supervisor still needs to be chosen for this family.'**
+  String get pfNeedsSupervisorHint;
+
+  /// No description provided for @pfTimesNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Some times could not be set'**
+  String get pfTimesNotSet;
+
+  /// No description provided for @pfValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid date.'**
+  String get pfValid;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
