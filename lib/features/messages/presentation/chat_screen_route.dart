@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../group_staff/presentation/supervision_seat_bar.dart';
+import '../../new_chat/application/new_chat_providers.dart';
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../core/errors/app_error.dart';
@@ -160,6 +162,9 @@ class ChatScreenRoute extends ConsumerWidget {
           // A staff member a supervisor added to this group: members see them, they may leave at any time.
           addedStaffBar: value.isAddedStaffSeat
               ? AddedStaffSeatBar(conversationId: conversationId)
+              // PD-35: a teacher's supervisor who joined a student's group by choice (management only).
+              : value.viewerSeatReason != null && !value.isTrialGroup && ref.watch(newChatEntryEnabledProvider)
+              ? SupervisionSeatBar(conversationId: conversationId)
               : null,
           // PD-20: Sales sees every trial group but must join one to take part in it.
           banner: value.isObserved

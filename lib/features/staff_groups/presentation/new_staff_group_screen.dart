@@ -10,6 +10,7 @@ import '../../../design/tokens.dart';
 import '../../../design/widgets/searchable_picker.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../conversations/application/conversations_controller.dart';
+import '../../new_chat/application/new_chat_providers.dart';
 import '../application/staff_group_grouping.dart';
 import '../application/staff_groups_providers.dart';
 import '../data/staff_group_repository.dart';
@@ -88,11 +89,11 @@ class _NewStaffGroupScreenState extends ConsumerState<NewStaffGroupScreen> {
       } else {
         context.pushReplacement(Routes.conversation(created.id));
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = l10n.staffGroupCreateFailed;
+          _error = refusalText(error, l10n);
         });
       }
     }

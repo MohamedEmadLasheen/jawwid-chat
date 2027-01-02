@@ -15,6 +15,7 @@ import '../../../design/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../conversations/application/conversations_controller.dart';
 import '../../messages/presentation/chat_screen_route.dart';
+import '../../new_chat/application/new_chat_providers.dart';
 import '../application/staff_group_grouping.dart';
 import '../application/staff_groups_providers.dart';
 import '../data/staff_group_repository.dart';
@@ -51,8 +52,9 @@ class _StaffGroupInfoScreenState extends ConsumerState<StaffGroupInfoScreen> {
       ref.invalidate(staffGroupInfoProvider(widget.conversationId));
       ref.invalidate(conversationRouteProvider(widget.conversationId));
       if (refreshList) unawaited(ref.read(conversationsControllerProvider.notifier).refresh());
-    } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.staffGroupActionFailed)));
+    } catch (error) {
+      // The server's own sentence for a refusal, not a generic failure.
+      messenger.showSnackBar(SnackBar(content: Text(refusalText(error, l10n))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -136,8 +138,8 @@ class _StaffGroupInfoScreenState extends ConsumerState<StaffGroupInfoScreen> {
       } else {
         context.go(Routes.chats);
       }
-    } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.staffGroupActionFailed)));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(refusalText(error, l10n))));
       if (mounted) setState(() => _busy = false);
     }
   }

@@ -119,6 +119,7 @@ class ProfileView {
     this.isTrialGroup = false,
     this.summoned = const [],
     this.mayChangePhoto = false,
+    this.mayRename = false,
     this.hasOwnPhoto = false,
   });
 
@@ -151,6 +152,9 @@ class ProfileView {
 
   /// PD-71: a group the viewer may give a photo of its own (server-decided), and whether it already has one.
   final bool mayChangePhoto;
+
+  /// A family group this viewer may rename (server-decided `viewerMayRename`).
+  final bool mayRename;
   final bool hasOwnPhoto;
 
   /// Whether a contact file may be shown at all.
@@ -212,6 +216,7 @@ abstract final class ProfileViewBuilder {
       isTrialGroup: conversation.isTrialGroup,
       summoned: group?.summoned ?? const [],
       mayChangePhoto: isGroup && conversation.mayChangePhoto,
+      mayRename: isGroup && conversation.mayRename,
       hasOwnPhoto: isGroup && conversation.hasOwnPhoto,
     );
   }

@@ -6749,4 +6749,117 @@ class L10nAr extends L10n {
 
   @override
   String get manageSoonBody => 'هذه الصفحة قيد الإعداد وستصل قريباً.';
+
+  @override
+  String get newChatTooltip => 'محادثة جديدة';
+
+  @override
+  String get newChatDirect => 'محادثة مع شخص';
+
+  @override
+  String get newChatDirectHint =>
+      'محادثة فردية مع معلم أو زميل أو ولي أمر. اكتب جزءًا من الاسم للعثور على ولي أمر.';
+
+  @override
+  String get newChatDirectSearch => 'ابحث بالاسم';
+
+  @override
+  String get newChatDirectNone => 'لا يوجد أحد بهذا الاسم.';
+
+  @override
+  String get newChatKindTeacher => 'معلم';
+
+  @override
+  String get newChatKindStaff => 'زميل';
+
+  @override
+  String get newChatKindParent => 'ولي أمر';
+
+  @override
+  String get newChatFamilyGroup => 'مجموعة عائلة جديدة';
+
+  @override
+  String get newChatFamilyHint =>
+      'مجموعة عن طفل أو أكثر من أسرة واحدة يشرف عليهم المشرف نفسه، مع من تختار من أولياء الأمور ومعلمي هؤلاء الأطفال.';
+
+  @override
+  String get newChatFamilyPick => 'الأسرة';
+
+  @override
+  String get newChatFamilyChildren => 'الأطفال';
+
+  @override
+  String get newChatFamilyParents => 'أولياء الأمور';
+
+  @override
+  String get newChatFamilyTeachers => 'المعلمون';
+
+  @override
+  String get newChatFamilyTitle => 'اسم المجموعة (اختياري)';
+
+  @override
+  String get newChatFamilyOtherSupervisor => 'مشرف مختلف — مجموعة منفصلة';
+
+  @override
+  String get newChatFamilyNone => 'لا يوجد أطفال ضمن إشرافك لإنشاء مجموعة.';
+
+  @override
+  String get newChatFamilyNoParents =>
+      'لا يوجد ولي أمر مسموح له بالمراسلة في هذه الأسرة.';
+
+  @override
+  String get newChatFamilyNoTeachers => 'لا يوجد معلم نشط للأطفال المختارين.';
+
+  @override
+  String get newChatFamilyPickChild => 'اختر طفلًا واحدًا على الأقل.';
+
+  @override
+  String get newChatFamilyCreate => 'إنشاء المجموعة';
+
+  @override
+  String get newChatFamilyPickTitle => 'اختر أسرة';
+
+  @override
+  String get newChatJoinGroup => 'الانضمام إلى مجموعة';
+
+  @override
+  String get newChatJoinHint =>
+      'مجموعات طلاب معلميك. ينضم اسمك إلى المجموعة ويراه الأعضاء.';
+
+  @override
+  String get newChatJoinSearch => 'ابحث باسم الطالب أو المعلم';
+
+  @override
+  String get newChatJoinEmpty =>
+      'لا توجد مجموعات لمعلميك. اطلب من مدير المعلمين.';
+
+  @override
+  String get newChatJoinAction => 'انضمام';
+
+  @override
+  String get newChatJoinOpen => 'فتح';
+
+  @override
+  String get newChatJoinJoined => 'منضم';
+
+  @override
+  String get newChatJoinMember => 'عضو';
+
+  @override
+  String newChatJoinTeacher(String name) {
+    return 'المعلم: $name';
+  }
+
+  @override
+  String get supervisionSeatBar =>
+      'انضممت إلى هذه المحادثة للمساندة. يراك الأعضاء.';
+
+  @override
+  String get supervisionSeatLeave => 'مغادرة';
+
+  @override
+  String get familyGroupRenameLabel => 'اسم المجموعة';
+
+  @override
+  String get familyGroupRenameAction => 'تغيير الاسم';
 }
