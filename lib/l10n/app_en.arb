@@ -4828,5 +4828,739 @@
   "pfAddedDone": "Added.",
   "pfNeedsSupervisorHint": "A supervisor still needs to be chosen for this family.",
   "pfTimesNotSet": "Some times could not be set",
-  "pfValid": "Enter a valid date."
+  "pfValid": "Enter a valid date.",
+  "mgsTitle": "Schedule",
+  "mgsRange": "Choose a date",
+  "mgsToday": "Today",
+  "mgsPrevious": "Previous",
+  "mgsNext": "Next",
+  "mgsDate": "Date",
+  "mgsViewLabel": "View",
+  "mgsTeacher": "Teacher",
+  "mgsNoTeachers": "No teacher matches these filters.",
+  "mgsNoTeachersHint": "Clear a filter to see the others.",
+  "mgsFilters": "Filters",
+  "mgsMoreFilters": "More filters",
+  "mgsWeekStartsOn": "Week starts on",
+  "mgsClearAll": "Clear all",
+  "mgsSearch": "Search",
+  "mgsNoOptions": "Nothing to choose",
+  "mgsFTeacher": "Teacher",
+  "mgsFCategory": "Category",
+  "mgsFSupervisor": "Supervisor",
+  "mgsFStudent": "Student",
+  "mgsFStatus": "Status",
+  "mgsFKind": "Lesson type",
+  "mgsFDays": "Days",
+  "mgsFHours": "Hours",
+  "mgsFUtilization": "Shift used",
+  "mgsFEmpty": "Empty time",
+  "mgsNoSupervisor": "No supervisor",
+  "mgsFrom": "From",
+  "mgsTo": "To",
+  "mgsAny": "Any",
+  "mgsEmptyAtLeast": "At least {h} h empty",
+  "@mgsEmptyAtLeast": {
+    "placeholders": {
+      "h": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsOnlyMatching": "Only teachers with matching lessons",
+  "mgsLt50": "Under 50%",
+  "mgsTo80": "50–80%",
+  "mgsGte80": "80% or more",
+  "mgsMineDefault": "Showing your students. Clear the supervisor filter to see everyone's.",
+  "mgsStatsLabel": "Figures for this view",
+  "mgsTeachingHours": "Booked hours",
+  "mgsHeldSoFar": "{h} held",
+  "@mgsHeldSoFar": {
+    "placeholders": {
+      "h": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsStudents": "Students",
+  "mgsStudentsHint": "+{trial} trial · {paused} paused",
+  "@mgsStudentsHint": {
+    "placeholders": {
+      "trial": {
+        "type": "String"
+      },
+      "paused": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsTrialCount": "+{n} trial",
+  "@mgsTrialCount": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsPausedCount": "{n} paused",
+  "@mgsPausedCount": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsUtilization": "Shift used",
+  "mgsUtilizationHint": "{booked} of {base} shift hours",
+  "@mgsUtilizationHint": {
+    "placeholders": {
+      "booked": {
+        "type": "String"
+      },
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsEmptyHours": "Empty in shift",
+  "mgsOutsideHours": "Outside the shift",
+  "mgsLeaveHours": "Leave",
+  "mgsPausedHours": "Paused",
+  "mgsFreeHours": "Free (hourly)",
+  "mgsCapacityNote": "Shift, empty and leave count every lesson of the teachers shown; booked hours and students count only the matching lessons.",
+  "mgsByTeacher": "Figures by teacher",
+  "mgsHoursPeriod": "Period",
+  "mgsColTotal": "All teachers",
+  "mgsColShift": "Shift",
+  "mgsColBooked": "Booked",
+  "mgsColUsed": "Used",
+  "mgsColRemaining": "Empty",
+  "mgsColOutside": "Outside",
+  "mgsColLeave": "Leave",
+  "mgsHours": "{h} h",
+  "@mgsHours": {
+    "placeholders": {
+      "h": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsDash": "—",
+  "mgsViewStudents": "Students",
+  "mgsSearchPlaceholder": "Search teacher, student or family",
+  "mgsSearchTeacher": "Teacher",
+  "mgsSearchStudent": "Student",
+  "mgsSearchFamily": "Family",
+  "mgsSearchNone": "No match",
+  "mgsSavedViews": "Saved filters",
+  "mgsSavedViewsHint": "Save the current filter under a name and come back to it in one tap.",
+  "mgsShowAllN": "Show all {n}",
+  "@mgsShowAllN": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsWeekDays": "Days of the week",
+  "mgsShowFewer": "Show fewer",
+  "mgsViewAll": "Everyone, today",
+  "mgsViewMine": "My students today",
+  "mgsViewSave": "Save filter",
+  "mgsViewDelete": "Delete saved filter",
+  "mgsViewNamePlaceholder": "Name this filter",
+  "mgsFiltersButton": "Filters",
+  "mgsDone": "Done",
+  "mgsGroupLesson": "Group lesson",
+  "mgsLegendGroup": "Group or course lesson (one block for all its students)",
+  "mgsStudentClash": "A student of this group has another lesson at the same time.",
+  "mgsAvailableSlot": "Available, no student",
+  "mgsOnLeave": "On leave",
+  "mgsNoLessonsDay": "No lessons",
+  "mgsDayTotals": "Lessons: {lessons}, empty: {empty}",
+  "@mgsDayTotals": {
+    "placeholders": {
+      "lessons": {
+        "type": "String"
+      },
+      "empty": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAllTeachers": "All teachers",
+  "mgsLegend": "Legend",
+  "mgsLegendButton": "What the shapes mean",
+  "mgsLegendLessons": "Lessons",
+  "mgsLegendLane": "A teacher's day",
+  "mgsScheduled": "Booked",
+  "mgsPastLesson": "Already over",
+  "mgsNotHappening": "Moved away or called off",
+  "mgsClash": "Two lessons at once",
+  "mgsNeedsSubstitute": "Teacher on leave: needs a substitute",
+  "mgsNowLine": "Now",
+  "mgsSupervisorsLegend": "Supervisors",
+  "mgsSupervisorsFilter": "Supervisors",
+  "mgsSupervisorsHint": "Choose one to show only their students.",
+  "mgsOffHours": "Outside working hours (no lessons expected)",
+  "mgsHourlyBooked": "{h} h booked",
+  "@mgsHourlyBooked": {
+    "placeholders": {
+      "h": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsBookedOf": "{booked} of {base} h",
+  "@mgsBookedOf": {
+    "placeholders": {
+      "booked": {
+        "type": "String"
+      },
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsStatusLegend": "Status",
+  "mgsNoColor": "No color yet",
+  "mgsEmptySlot": "Available time without a student",
+  "mgsOutsideShift": "Outside working hours",
+  "mgsShiftBand": "Shift",
+  "mgsWorkBand": "Working hours",
+  "mgsLeaveBand": "Leave",
+  "mgsOtherBooking": "Other booking",
+  "mgsBooked": "Booked",
+  "mgsOutsideMark": "outside working hours",
+  "mgsLessonTitle": "Lesson",
+  "mgsWhen": "When",
+  "mgsStudent": "Student",
+  "mgsStatus": "Status",
+  "mgsOutcome": "Outcome",
+  "mgsOpenStudent": "Open student profile",
+  "mgsAnonymousLesson": "Another supervisor's student",
+  "mgsMovedHere": "Moved to this time",
+  "mgsPaymentHold": "Suspended until the family pays",
+  "mgsClose": "Close",
+  "mgsMoveThisLesson": "Move this lesson only",
+  "mgsChangeWeekly": "Change weekly times from now on",
+  "mgsReturning": "Returning",
+  "mgsReturningNote": "First lesson after the pause",
+  "mgsFreeWord": "Free",
+  "mgsFreeOf": "Free {h}",
+  "@mgsFreeOf": {
+    "placeholders": {
+      "h": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsNoHoursWarn": "No working hours set: free time can't be shown until they are",
+  "mgsLegendFree": "Free time inside working hours",
+  "mgsLegendClash": "Clash (two lessons at once)",
+  "mgsLegendSubstitute": "Needs a substitute teacher",
+  "mgsLegendPaused": "Paused student (back date on it)",
+  "mgsLegendReturning": "Returning: first lesson after a pause",
+  "mgsLegendTrial": "Trial lesson (dashed edge)",
+  "mgsLegendMakeup": "Make-up lesson",
+  "mgsLegendSupervisorFill": "Filled with its supervisor's colour",
+  "mgsPauseStudent": "Pause student",
+  "mgsMoveTrial": "Move trial",
+  "mgsCancelTrial": "Cancel trial",
+  "mgsCancelTrialFor": "Cancel the trial — {name}",
+  "@mgsCancelTrialFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsCancelTrialReason": "Reason",
+  "mgsCancelTrialSubmit": "Cancel the trial",
+  "mgsReadOnlyNote": "You can view this lesson. Changes belong to the student's supervisor and the Teachers department.",
+  "mgsPauseStudentFor": "Pause student: {name}",
+  "@mgsPauseStudentFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsPauseFromDate": "From date",
+  "mgsPauseReturnDate": "Return date (first day back)",
+  "mgsPauseNoteOptional": "Note (optional)",
+  "mgsPauseReasonLabel": "Reason",
+  "mgsPauseHint": "Lessons from the start date up to the return date are paused. The first lesson on or after the return date is marked Returning.",
+  "mgsPauseSubmit": "Pause",
+  "mgsReturnNow": "Return now",
+  "mgsReturnNowFor": "Return now: {name}",
+  "@mgsReturnNowFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsReturnNowHint": "The pause ends today and the paused lessons from today on are put back. This is recorded in the audit log.",
+  "mgsReturnNowSubmit": "Return now",
+  "mgsBackOn": "Back {date}",
+  "@mgsBackOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsPausedNow": "Paused until {date}",
+  "@mgsPausedNow": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsPausedUntil": "Paused until {date}",
+  "@mgsPausedUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsPausedNoReturn": "Paused",
+  "mgsPauseLabel": "Pause",
+  "mgsPauseNote": "Pause note",
+  "mgsFindButton": "Find free teacher",
+  "mgsFindTitle": "Find a free teacher",
+  "mgsFindDays": "Days",
+  "mgsFindStart": "Start time",
+  "mgsFindLength": "Lesson length (minutes)",
+  "mgsFindMinutes": "{n} min",
+  "@mgsFindMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsFindGo": "Find teachers",
+  "mgsFindAll": "Free on all the chosen days",
+  "mgsFindSome": "Free on some of the days",
+  "mgsFindNone": "No teacher is free at that time on any of those days.",
+  "mgsFindNoneAll": "No teacher is free on all the days.",
+  "mgsFindLeave": "On leave: {days}",
+  "@mgsFindLeave": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsFindBusy": "Not free: {days}",
+  "@mgsFindBusy": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsFindMost": "free {n} of {total} times",
+  "@mgsFindMost": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsFindOpen": "Open calendar",
+  "mgsFindWindow": "Every week for the next {weeks} weeks, from {from}. Free means inside working hours with no lesson or pause over the time; leave is only noted.",
+  "@mgsFindWindow": {
+    "placeholders": {
+      "weeks": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsOpenDesk": "Open Teachers' schedules",
+  "mgsOpenLesson": "Open the lesson",
+  "mgsReviewLesson": "Review the lesson",
+  "mgsReviewLessons": "Review the lessons",
+  "mgsChangeTeacher": "Open Teachers' schedules",
+  "mgsChangeTeacherHint": "In the Teachers' schedules desk, where a student's teacher is changed",
+  "mgsOpenWeek": "Open this week",
+  "mgsWithoutTeacher": "{n} without a teacher",
+  "@mgsWithoutTeacher": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsOutsideDays": "After hours, {n} days",
+  "@mgsOutsideDays": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsNoColorLesson": "Booked, supervisor has no colour",
+  "mgsHeatLess": "Less free time",
+  "mgsHeatMore": "More free time",
+  "mgsShowOnGrid": "Show on the schedule",
+  "mgsAttnTitle": "Needs your attention",
+  "mgsAttnNone": "Nothing needs you here",
+  "mgsAttnNoneHint": "Two lessons at once, a teacher on leave with lessons, a lesson suspended for payment or booked outside working hours will appear here.",
+  "mgsAttnFold": "Hide what needs attention",
+  "mgsAttnOpen": "Show what needs attention",
+  "mgsAttnConflict": "{teacher} has two lessons at {time}: {a} and {b}.",
+  "@mgsAttnConflict": {
+    "placeholders": {
+      "teacher": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnConflictMany": "{teacher} has {n} lessons at once from {time}.",
+  "@mgsAttnConflictMany": {
+    "placeholders": {
+      "teacher": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnStudentClash": "A student of {group} (with {teacher}, {time}) has another lesson at the same time.",
+  "@mgsAttnStudentClash": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "teacher": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnAbsent": "{teacher} is on leave with {n} that need a substitute, the first at {time}.",
+  "@mgsAttnAbsent": {
+    "placeholders": {
+      "teacher": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnPayment": "The lesson of {student} with {teacher} at {time} is suspended until the family pays.",
+  "@mgsAttnPayment": {
+    "placeholders": {
+      "student": {
+        "type": "String"
+      },
+      "teacher": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnConflictAt": "{teacher} has two lessons at {time}, one with another supervisor's student.",
+  "@mgsAttnConflictAt": {
+    "placeholders": {
+      "teacher": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnMonth": "Open a week or a day to see clashes, teachers on leave with lessons and payment holds.",
+  "mgsEarlier": "Earlier hours",
+  "mgsLater": "Later hours",
+  "mgsPastLessons": "Show {n} already over",
+  "@mgsPastLessons": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnOutside": "{teacher} has {n} outside working hours, the first at {time}.",
+  "@mgsAttnOutside": {
+    "placeholders": {
+      "teacher": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnOutsideOne": "{teacher} has a lesson outside working hours at {time}.",
+  "@mgsAttnOutsideOne": {
+    "placeholders": {
+      "teacher": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAttnAbsentOne": "{teacher} is on leave with a lesson at {time} that needs a substitute.",
+  "@mgsAttnAbsentOne": {
+    "placeholders": {
+      "teacher": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsOfHours": "/ {base} h",
+  "@mgsOfHours": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsNoWorkingHours": "No working hours",
+  "mgsMarkConflict": "Clash",
+  "mgsMarkAbsent": "Leave",
+  "mgsMarkPayment": "On hold",
+  "mgsMarkOutside": "After hours",
+  "mgsTodayMark": "Today",
+  "mgsBoardLabel": "Day board: teachers by time",
+  "mgsBoardTools": "Board tools",
+  "mgsBoardCorner": "Teacher",
+  "mgsBoardCount": "Lessons",
+  "mgsBoardCountAt": "Lessons at {time}: {n}",
+  "@mgsBoardCountAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsBoardCountNone": "No lessons at {time}",
+  "@mgsBoardCountNone": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsBoardCountTitle": "Lessons at {time}",
+  "@mgsBoardCountTitle": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsHideEmpty": "Hide teachers with no lessons",
+  "mgsHideEmptyShort": "Hide empty",
+  "mgsZoom": "Zoom",
+  "mgsZoomCompact": "Compact",
+  "mgsZoomDetailed": "Detailed",
+  "mgsDaySummary": "Day summary",
+  "mgsSummaryTitleDay": "Day summary",
+  "mgsSummaryTitleRange": "Summary of the range",
+  "mgsSumLessons": "Lessons",
+  "mgsSumHours": "Scheduled hours",
+  "mgsSumDelivered": "Hours actually given",
+  "mgsSumDeliveredHint": "Scheduled hours less apologies, absences and cancellations.",
+  "mgsSumHoursUnit": "{n} h",
+  "@mgsSumHoursUnit": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsSumStates": "Lessons by state",
+  "mgsSumStateActive": "Scheduled",
+  "mgsSumMakeup": "of them make-up",
+  "mgsSumHeldBack": "Paused or moved away, not counted above: {n}",
+  "@mgsSumHeldBack": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsSumSupervisors": "By supervisor",
+  "mgsSumTeachers": "By teacher",
+  "mgsSumNoSupervisor": "No supervisor",
+  "mgsSumShowAll": "Show all ({n})",
+  "@mgsSumShowAll": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsSumShowLess": "Show fewer",
+  "mgsSumBusiestFirst": "Busiest first",
+  "mgsSumMore": "Also today",
+  "mgsSumPeak": "Busiest half hour",
+  "mgsSumPeakValue": "{time}, {n} at once",
+  "@mgsSumPeakValue": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsSumWorking": "Teachers working",
+  "mgsSumWorkingValue": "{n} working, {idle} with no lesson",
+  "@mgsSumWorkingValue": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "idle": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsSumPassed": "Lessons so far",
+  "mgsSumPassedValue": "{done} over, {left} still to come",
+  "@mgsSumPassedValue": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsSumEmpty": "No lessons in this view.",
+  "mgsSumScope": "Follows the day and the filters on the page.",
+  "mgsZoneLabel": "Time zone",
+  "mgsZoneDisplayOnly": "Display only: lessons do not move",
+  "mgsNowAt": "Now, {time}",
+  "@mgsNowAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsAtCairo": "Cairo time",
+  "mgsInZone": "In {zone}",
+  "@mgsInZone": {
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "mgsDayStrip": "Days of the week",
+  "mgsViewDay": "Day",
+  "mgsViewWeek": "Week",
+  "mgsViewMonth": "Month",
+  "mgsGroupFullShift": "Full-time",
+  "mgsGroupPartShift": "Part-time",
+  "mgsGroupHourly": "Hourly",
+  "mgsGroupUnset": "No working hours set",
+  "mgsCategoryFullShift": "Full shift",
+  "mgsCategoryPartShift": "Part shift",
+  "mgsCategoryHourly": "Hourly",
+  "mgsCategoryUnset": "Not set",
+  "mgsStatusActive": "Active",
+  "mgsStatusTrial": "Trial",
+  "mgsStatusPaused": "Temporarily paused",
+  "mgsStatusMoved": "Moved away",
+  "mgsKindRegular": "Regular",
+  "mgsKindMakeup": "Make-up",
+  "mgsKindTrial": "Trial",
+  "mgsKindGroup": "Group lesson",
+  "mgsOutcomeHeld": "Held",
+  "mgsOutcomeStudentApology": "Student apologised",
+  "mgsOutcomeTeacherApology": "Teacher apologised",
+  "mgsOutcomeStudentNoShow": "Student absent",
+  "mgsOutcomeTeacherNoShow": "Teacher absent",
+  "mgsOutcomeAdminCancelled": "Cancelled",
+  "mgsOutcomeRescheduled": "Moved",
+  "mgsOutcomeSuspended": "Paused",
+  "mgsWeekdayD6": "Saturday",
+  "mgsWeekdayD7": "Sunday",
+  "mgsWeekdayD1": "Monday",
+  "mgsWeekdayD2": "Tuesday",
+  "mgsWeekdayD3": "Wednesday",
+  "mgsWeekdayD4": "Thursday",
+  "mgsWeekdayD5": "Friday",
+  "mgsWeekdayShortD6": "Sat",
+  "mgsWeekdayShortD7": "Sun",
+  "mgsWeekdayShortD1": "Mon",
+  "mgsWeekdayShortD2": "Tue",
+  "mgsWeekdayShortD3": "Wed",
+  "mgsWeekdayShortD4": "Thu",
+  "mgsWeekdayShortD5": "Fri",
+  "mgsZoneCairo": "Cairo",
+  "mgsZoneDubai": "UAE",
+  "mgsZoneRiyadh": "Saudi Arabia",
+  "mgsZoneQatar": "Qatar",
+  "mgsZoneLondon": "UK",
+  "mgsZoneNewYork": "US Eastern",
+  "mgsZoneChicago": "US Central",
+  "mgsZoneLosAngeles": "US Pacific",
+  "mgsLessonsCount": "{count, plural, =1{1 lesson} other{{count} lessons}}",
+  "@mgsLessonsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mgsStudentsCount": "{count, plural, =1{1 student} other{{count} students}}",
+  "@mgsStudentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

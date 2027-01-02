@@ -8719,4 +8719,1067 @@ class L10nEn extends L10n {
 
   @override
   String get pfValid => 'Enter a valid date.';
+
+  @override
+  String get mgsTitle => 'Schedule';
+
+  @override
+  String get mgsRange => 'Choose a date';
+
+  @override
+  String get mgsToday => 'Today';
+
+  @override
+  String get mgsPrevious => 'Previous';
+
+  @override
+  String get mgsNext => 'Next';
+
+  @override
+  String get mgsDate => 'Date';
+
+  @override
+  String get mgsViewLabel => 'View';
+
+  @override
+  String get mgsTeacher => 'Teacher';
+
+  @override
+  String get mgsNoTeachers => 'No teacher matches these filters.';
+
+  @override
+  String get mgsNoTeachersHint => 'Clear a filter to see the others.';
+
+  @override
+  String get mgsFilters => 'Filters';
+
+  @override
+  String get mgsMoreFilters => 'More filters';
+
+  @override
+  String get mgsWeekStartsOn => 'Week starts on';
+
+  @override
+  String get mgsClearAll => 'Clear all';
+
+  @override
+  String get mgsSearch => 'Search';
+
+  @override
+  String get mgsNoOptions => 'Nothing to choose';
+
+  @override
+  String get mgsFTeacher => 'Teacher';
+
+  @override
+  String get mgsFCategory => 'Category';
+
+  @override
+  String get mgsFSupervisor => 'Supervisor';
+
+  @override
+  String get mgsFStudent => 'Student';
+
+  @override
+  String get mgsFStatus => 'Status';
+
+  @override
+  String get mgsFKind => 'Lesson type';
+
+  @override
+  String get mgsFDays => 'Days';
+
+  @override
+  String get mgsFHours => 'Hours';
+
+  @override
+  String get mgsFUtilization => 'Shift used';
+
+  @override
+  String get mgsFEmpty => 'Empty time';
+
+  @override
+  String get mgsNoSupervisor => 'No supervisor';
+
+  @override
+  String get mgsFrom => 'From';
+
+  @override
+  String get mgsTo => 'To';
+
+  @override
+  String get mgsAny => 'Any';
+
+  @override
+  String mgsEmptyAtLeast(String h) {
+    return 'At least $h h empty';
+  }
+
+  @override
+  String get mgsOnlyMatching => 'Only teachers with matching lessons';
+
+  @override
+  String get mgsLt50 => 'Under 50%';
+
+  @override
+  String get mgsTo80 => '50–80%';
+
+  @override
+  String get mgsGte80 => '80% or more';
+
+  @override
+  String get mgsMineDefault =>
+      'Showing your students. Clear the supervisor filter to see everyone\'s.';
+
+  @override
+  String get mgsStatsLabel => 'Figures for this view';
+
+  @override
+  String get mgsTeachingHours => 'Booked hours';
+
+  @override
+  String mgsHeldSoFar(String h) {
+    return '$h held';
+  }
+
+  @override
+  String get mgsStudents => 'Students';
+
+  @override
+  String mgsStudentsHint(String trial, String paused) {
+    return '+$trial trial · $paused paused';
+  }
+
+  @override
+  String mgsTrialCount(String n) {
+    return '+$n trial';
+  }
+
+  @override
+  String mgsPausedCount(String n) {
+    return '$n paused';
+  }
+
+  @override
+  String get mgsUtilization => 'Shift used';
+
+  @override
+  String mgsUtilizationHint(String booked, String base) {
+    return '$booked of $base shift hours';
+  }
+
+  @override
+  String get mgsEmptyHours => 'Empty in shift';
+
+  @override
+  String get mgsOutsideHours => 'Outside the shift';
+
+  @override
+  String get mgsLeaveHours => 'Leave';
+
+  @override
+  String get mgsPausedHours => 'Paused';
+
+  @override
+  String get mgsFreeHours => 'Free (hourly)';
+
+  @override
+  String get mgsCapacityNote =>
+      'Shift, empty and leave count every lesson of the teachers shown; booked hours and students count only the matching lessons.';
+
+  @override
+  String get mgsByTeacher => 'Figures by teacher';
+
+  @override
+  String get mgsHoursPeriod => 'Period';
+
+  @override
+  String get mgsColTotal => 'All teachers';
+
+  @override
+  String get mgsColShift => 'Shift';
+
+  @override
+  String get mgsColBooked => 'Booked';
+
+  @override
+  String get mgsColUsed => 'Used';
+
+  @override
+  String get mgsColRemaining => 'Empty';
+
+  @override
+  String get mgsColOutside => 'Outside';
+
+  @override
+  String get mgsColLeave => 'Leave';
+
+  @override
+  String mgsHours(String h) {
+    return '$h h';
+  }
+
+  @override
+  String get mgsDash => '—';
+
+  @override
+  String get mgsViewStudents => 'Students';
+
+  @override
+  String get mgsSearchPlaceholder => 'Search teacher, student or family';
+
+  @override
+  String get mgsSearchTeacher => 'Teacher';
+
+  @override
+  String get mgsSearchStudent => 'Student';
+
+  @override
+  String get mgsSearchFamily => 'Family';
+
+  @override
+  String get mgsSearchNone => 'No match';
+
+  @override
+  String get mgsSavedViews => 'Saved filters';
+
+  @override
+  String get mgsSavedViewsHint =>
+      'Save the current filter under a name and come back to it in one tap.';
+
+  @override
+  String mgsShowAllN(String n) {
+    return 'Show all $n';
+  }
+
+  @override
+  String get mgsWeekDays => 'Days of the week';
+
+  @override
+  String get mgsShowFewer => 'Show fewer';
+
+  @override
+  String get mgsViewAll => 'Everyone, today';
+
+  @override
+  String get mgsViewMine => 'My students today';
+
+  @override
+  String get mgsViewSave => 'Save filter';
+
+  @override
+  String get mgsViewDelete => 'Delete saved filter';
+
+  @override
+  String get mgsViewNamePlaceholder => 'Name this filter';
+
+  @override
+  String get mgsFiltersButton => 'Filters';
+
+  @override
+  String get mgsDone => 'Done';
+
+  @override
+  String get mgsGroupLesson => 'Group lesson';
+
+  @override
+  String get mgsLegendGroup =>
+      'Group or course lesson (one block for all its students)';
+
+  @override
+  String get mgsStudentClash =>
+      'A student of this group has another lesson at the same time.';
+
+  @override
+  String get mgsAvailableSlot => 'Available, no student';
+
+  @override
+  String get mgsOnLeave => 'On leave';
+
+  @override
+  String get mgsNoLessonsDay => 'No lessons';
+
+  @override
+  String mgsDayTotals(String lessons, String empty) {
+    return 'Lessons: $lessons, empty: $empty';
+  }
+
+  @override
+  String get mgsAllTeachers => 'All teachers';
+
+  @override
+  String get mgsLegend => 'Legend';
+
+  @override
+  String get mgsLegendButton => 'What the shapes mean';
+
+  @override
+  String get mgsLegendLessons => 'Lessons';
+
+  @override
+  String get mgsLegendLane => 'A teacher\'s day';
+
+  @override
+  String get mgsScheduled => 'Booked';
+
+  @override
+  String get mgsPastLesson => 'Already over';
+
+  @override
+  String get mgsNotHappening => 'Moved away or called off';
+
+  @override
+  String get mgsClash => 'Two lessons at once';
+
+  @override
+  String get mgsNeedsSubstitute => 'Teacher on leave: needs a substitute';
+
+  @override
+  String get mgsNowLine => 'Now';
+
+  @override
+  String get mgsSupervisorsLegend => 'Supervisors';
+
+  @override
+  String get mgsSupervisorsFilter => 'Supervisors';
+
+  @override
+  String get mgsSupervisorsHint => 'Choose one to show only their students.';
+
+  @override
+  String get mgsOffHours => 'Outside working hours (no lessons expected)';
+
+  @override
+  String mgsHourlyBooked(String h) {
+    return '$h h booked';
+  }
+
+  @override
+  String mgsBookedOf(String booked, String base) {
+    return '$booked of $base h';
+  }
+
+  @override
+  String get mgsStatusLegend => 'Status';
+
+  @override
+  String get mgsNoColor => 'No color yet';
+
+  @override
+  String get mgsEmptySlot => 'Available time without a student';
+
+  @override
+  String get mgsOutsideShift => 'Outside working hours';
+
+  @override
+  String get mgsShiftBand => 'Shift';
+
+  @override
+  String get mgsWorkBand => 'Working hours';
+
+  @override
+  String get mgsLeaveBand => 'Leave';
+
+  @override
+  String get mgsOtherBooking => 'Other booking';
+
+  @override
+  String get mgsBooked => 'Booked';
+
+  @override
+  String get mgsOutsideMark => 'outside working hours';
+
+  @override
+  String get mgsLessonTitle => 'Lesson';
+
+  @override
+  String get mgsWhen => 'When';
+
+  @override
+  String get mgsStudent => 'Student';
+
+  @override
+  String get mgsStatus => 'Status';
+
+  @override
+  String get mgsOutcome => 'Outcome';
+
+  @override
+  String get mgsOpenStudent => 'Open student profile';
+
+  @override
+  String get mgsAnonymousLesson => 'Another supervisor\'s student';
+
+  @override
+  String get mgsMovedHere => 'Moved to this time';
+
+  @override
+  String get mgsPaymentHold => 'Suspended until the family pays';
+
+  @override
+  String get mgsClose => 'Close';
+
+  @override
+  String get mgsMoveThisLesson => 'Move this lesson only';
+
+  @override
+  String get mgsChangeWeekly => 'Change weekly times from now on';
+
+  @override
+  String get mgsReturning => 'Returning';
+
+  @override
+  String get mgsReturningNote => 'First lesson after the pause';
+
+  @override
+  String get mgsFreeWord => 'Free';
+
+  @override
+  String mgsFreeOf(String h) {
+    return 'Free $h';
+  }
+
+  @override
+  String get mgsNoHoursWarn =>
+      'No working hours set: free time can\'t be shown until they are';
+
+  @override
+  String get mgsLegendFree => 'Free time inside working hours';
+
+  @override
+  String get mgsLegendClash => 'Clash (two lessons at once)';
+
+  @override
+  String get mgsLegendSubstitute => 'Needs a substitute teacher';
+
+  @override
+  String get mgsLegendPaused => 'Paused student (back date on it)';
+
+  @override
+  String get mgsLegendReturning => 'Returning: first lesson after a pause';
+
+  @override
+  String get mgsLegendTrial => 'Trial lesson (dashed edge)';
+
+  @override
+  String get mgsLegendMakeup => 'Make-up lesson';
+
+  @override
+  String get mgsLegendSupervisorFill => 'Filled with its supervisor\'s colour';
+
+  @override
+  String get mgsPauseStudent => 'Pause student';
+
+  @override
+  String get mgsMoveTrial => 'Move trial';
+
+  @override
+  String get mgsCancelTrial => 'Cancel trial';
+
+  @override
+  String mgsCancelTrialFor(String name) {
+    return 'Cancel the trial — $name';
+  }
+
+  @override
+  String get mgsCancelTrialReason => 'Reason';
+
+  @override
+  String get mgsCancelTrialSubmit => 'Cancel the trial';
+
+  @override
+  String get mgsReadOnlyNote =>
+      'You can view this lesson. Changes belong to the student\'s supervisor and the Teachers department.';
+
+  @override
+  String mgsPauseStudentFor(String name) {
+    return 'Pause student: $name';
+  }
+
+  @override
+  String get mgsPauseFromDate => 'From date';
+
+  @override
+  String get mgsPauseReturnDate => 'Return date (first day back)';
+
+  @override
+  String get mgsPauseNoteOptional => 'Note (optional)';
+
+  @override
+  String get mgsPauseReasonLabel => 'Reason';
+
+  @override
+  String get mgsPauseHint =>
+      'Lessons from the start date up to the return date are paused. The first lesson on or after the return date is marked Returning.';
+
+  @override
+  String get mgsPauseSubmit => 'Pause';
+
+  @override
+  String get mgsReturnNow => 'Return now';
+
+  @override
+  String mgsReturnNowFor(String name) {
+    return 'Return now: $name';
+  }
+
+  @override
+  String get mgsReturnNowHint =>
+      'The pause ends today and the paused lessons from today on are put back. This is recorded in the audit log.';
+
+  @override
+  String get mgsReturnNowSubmit => 'Return now';
+
+  @override
+  String mgsBackOn(String date) {
+    return 'Back $date';
+  }
+
+  @override
+  String mgsPausedNow(String date) {
+    return 'Paused until $date';
+  }
+
+  @override
+  String mgsPausedUntil(String date) {
+    return 'Paused until $date';
+  }
+
+  @override
+  String get mgsPausedNoReturn => 'Paused';
+
+  @override
+  String get mgsPauseLabel => 'Pause';
+
+  @override
+  String get mgsPauseNote => 'Pause note';
+
+  @override
+  String get mgsFindButton => 'Find free teacher';
+
+  @override
+  String get mgsFindTitle => 'Find a free teacher';
+
+  @override
+  String get mgsFindDays => 'Days';
+
+  @override
+  String get mgsFindStart => 'Start time';
+
+  @override
+  String get mgsFindLength => 'Lesson length (minutes)';
+
+  @override
+  String mgsFindMinutes(String n) {
+    return '$n min';
+  }
+
+  @override
+  String get mgsFindGo => 'Find teachers';
+
+  @override
+  String get mgsFindAll => 'Free on all the chosen days';
+
+  @override
+  String get mgsFindSome => 'Free on some of the days';
+
+  @override
+  String get mgsFindNone =>
+      'No teacher is free at that time on any of those days.';
+
+  @override
+  String get mgsFindNoneAll => 'No teacher is free on all the days.';
+
+  @override
+  String mgsFindLeave(String days) {
+    return 'On leave: $days';
+  }
+
+  @override
+  String mgsFindBusy(String days) {
+    return 'Not free: $days';
+  }
+
+  @override
+  String mgsFindMost(String n, String total) {
+    return 'free $n of $total times';
+  }
+
+  @override
+  String get mgsFindOpen => 'Open calendar';
+
+  @override
+  String mgsFindWindow(String weeks, String from) {
+    return 'Every week for the next $weeks weeks, from $from. Free means inside working hours with no lesson or pause over the time; leave is only noted.';
+  }
+
+  @override
+  String get mgsOpenDesk => 'Open Teachers\' schedules';
+
+  @override
+  String get mgsOpenLesson => 'Open the lesson';
+
+  @override
+  String get mgsReviewLesson => 'Review the lesson';
+
+  @override
+  String get mgsReviewLessons => 'Review the lessons';
+
+  @override
+  String get mgsChangeTeacher => 'Open Teachers\' schedules';
+
+  @override
+  String get mgsChangeTeacherHint =>
+      'In the Teachers\' schedules desk, where a student\'s teacher is changed';
+
+  @override
+  String get mgsOpenWeek => 'Open this week';
+
+  @override
+  String mgsWithoutTeacher(String n) {
+    return '$n without a teacher';
+  }
+
+  @override
+  String mgsOutsideDays(String n) {
+    return 'After hours, $n days';
+  }
+
+  @override
+  String get mgsNoColorLesson => 'Booked, supervisor has no colour';
+
+  @override
+  String get mgsHeatLess => 'Less free time';
+
+  @override
+  String get mgsHeatMore => 'More free time';
+
+  @override
+  String get mgsShowOnGrid => 'Show on the schedule';
+
+  @override
+  String get mgsAttnTitle => 'Needs your attention';
+
+  @override
+  String get mgsAttnNone => 'Nothing needs you here';
+
+  @override
+  String get mgsAttnNoneHint =>
+      'Two lessons at once, a teacher on leave with lessons, a lesson suspended for payment or booked outside working hours will appear here.';
+
+  @override
+  String get mgsAttnFold => 'Hide what needs attention';
+
+  @override
+  String get mgsAttnOpen => 'Show what needs attention';
+
+  @override
+  String mgsAttnConflict(String teacher, String time, String a, String b) {
+    return '$teacher has two lessons at $time: $a and $b.';
+  }
+
+  @override
+  String mgsAttnConflictMany(String teacher, String n, String time) {
+    return '$teacher has $n lessons at once from $time.';
+  }
+
+  @override
+  String mgsAttnStudentClash(String group, String teacher, String time) {
+    return 'A student of $group (with $teacher, $time) has another lesson at the same time.';
+  }
+
+  @override
+  String mgsAttnAbsent(String teacher, String n, String time) {
+    return '$teacher is on leave with $n that need a substitute, the first at $time.';
+  }
+
+  @override
+  String mgsAttnPayment(String student, String teacher, String time) {
+    return 'The lesson of $student with $teacher at $time is suspended until the family pays.';
+  }
+
+  @override
+  String mgsAttnConflictAt(String teacher, String time) {
+    return '$teacher has two lessons at $time, one with another supervisor\'s student.';
+  }
+
+  @override
+  String get mgsAttnMonth =>
+      'Open a week or a day to see clashes, teachers on leave with lessons and payment holds.';
+
+  @override
+  String get mgsEarlier => 'Earlier hours';
+
+  @override
+  String get mgsLater => 'Later hours';
+
+  @override
+  String mgsPastLessons(String n) {
+    return 'Show $n already over';
+  }
+
+  @override
+  String mgsAttnOutside(String teacher, String n, String time) {
+    return '$teacher has $n outside working hours, the first at $time.';
+  }
+
+  @override
+  String mgsAttnOutsideOne(String teacher, String time) {
+    return '$teacher has a lesson outside working hours at $time.';
+  }
+
+  @override
+  String mgsAttnAbsentOne(String teacher, String time) {
+    return '$teacher is on leave with a lesson at $time that needs a substitute.';
+  }
+
+  @override
+  String mgsOfHours(String base) {
+    return '/ $base h';
+  }
+
+  @override
+  String get mgsNoWorkingHours => 'No working hours';
+
+  @override
+  String get mgsMarkConflict => 'Clash';
+
+  @override
+  String get mgsMarkAbsent => 'Leave';
+
+  @override
+  String get mgsMarkPayment => 'On hold';
+
+  @override
+  String get mgsMarkOutside => 'After hours';
+
+  @override
+  String get mgsTodayMark => 'Today';
+
+  @override
+  String get mgsBoardLabel => 'Day board: teachers by time';
+
+  @override
+  String get mgsBoardTools => 'Board tools';
+
+  @override
+  String get mgsBoardCorner => 'Teacher';
+
+  @override
+  String get mgsBoardCount => 'Lessons';
+
+  @override
+  String mgsBoardCountAt(String time, String n) {
+    return 'Lessons at $time: $n';
+  }
+
+  @override
+  String mgsBoardCountNone(String time) {
+    return 'No lessons at $time';
+  }
+
+  @override
+  String mgsBoardCountTitle(String time) {
+    return 'Lessons at $time';
+  }
+
+  @override
+  String get mgsHideEmpty => 'Hide teachers with no lessons';
+
+  @override
+  String get mgsHideEmptyShort => 'Hide empty';
+
+  @override
+  String get mgsZoom => 'Zoom';
+
+  @override
+  String get mgsZoomCompact => 'Compact';
+
+  @override
+  String get mgsZoomDetailed => 'Detailed';
+
+  @override
+  String get mgsDaySummary => 'Day summary';
+
+  @override
+  String get mgsSummaryTitleDay => 'Day summary';
+
+  @override
+  String get mgsSummaryTitleRange => 'Summary of the range';
+
+  @override
+  String get mgsSumLessons => 'Lessons';
+
+  @override
+  String get mgsSumHours => 'Scheduled hours';
+
+  @override
+  String get mgsSumDelivered => 'Hours actually given';
+
+  @override
+  String get mgsSumDeliveredHint =>
+      'Scheduled hours less apologies, absences and cancellations.';
+
+  @override
+  String mgsSumHoursUnit(String n) {
+    return '$n h';
+  }
+
+  @override
+  String get mgsSumStates => 'Lessons by state';
+
+  @override
+  String get mgsSumStateActive => 'Scheduled';
+
+  @override
+  String get mgsSumMakeup => 'of them make-up';
+
+  @override
+  String mgsSumHeldBack(String n) {
+    return 'Paused or moved away, not counted above: $n';
+  }
+
+  @override
+  String get mgsSumSupervisors => 'By supervisor';
+
+  @override
+  String get mgsSumTeachers => 'By teacher';
+
+  @override
+  String get mgsSumNoSupervisor => 'No supervisor';
+
+  @override
+  String mgsSumShowAll(String n) {
+    return 'Show all ($n)';
+  }
+
+  @override
+  String get mgsSumShowLess => 'Show fewer';
+
+  @override
+  String get mgsSumBusiestFirst => 'Busiest first';
+
+  @override
+  String get mgsSumMore => 'Also today';
+
+  @override
+  String get mgsSumPeak => 'Busiest half hour';
+
+  @override
+  String mgsSumPeakValue(String time, String n) {
+    return '$time, $n at once';
+  }
+
+  @override
+  String get mgsSumWorking => 'Teachers working';
+
+  @override
+  String mgsSumWorkingValue(String n, String idle) {
+    return '$n working, $idle with no lesson';
+  }
+
+  @override
+  String get mgsSumPassed => 'Lessons so far';
+
+  @override
+  String mgsSumPassedValue(String done, String left) {
+    return '$done over, $left still to come';
+  }
+
+  @override
+  String get mgsSumEmpty => 'No lessons in this view.';
+
+  @override
+  String get mgsSumScope => 'Follows the day and the filters on the page.';
+
+  @override
+  String get mgsZoneLabel => 'Time zone';
+
+  @override
+  String get mgsZoneDisplayOnly => 'Display only: lessons do not move';
+
+  @override
+  String mgsNowAt(String time) {
+    return 'Now, $time';
+  }
+
+  @override
+  String get mgsAtCairo => 'Cairo time';
+
+  @override
+  String mgsInZone(String zone) {
+    return 'In $zone';
+  }
+
+  @override
+  String get mgsDayStrip => 'Days of the week';
+
+  @override
+  String get mgsViewDay => 'Day';
+
+  @override
+  String get mgsViewWeek => 'Week';
+
+  @override
+  String get mgsViewMonth => 'Month';
+
+  @override
+  String get mgsGroupFullShift => 'Full-time';
+
+  @override
+  String get mgsGroupPartShift => 'Part-time';
+
+  @override
+  String get mgsGroupHourly => 'Hourly';
+
+  @override
+  String get mgsGroupUnset => 'No working hours set';
+
+  @override
+  String get mgsCategoryFullShift => 'Full shift';
+
+  @override
+  String get mgsCategoryPartShift => 'Part shift';
+
+  @override
+  String get mgsCategoryHourly => 'Hourly';
+
+  @override
+  String get mgsCategoryUnset => 'Not set';
+
+  @override
+  String get mgsStatusActive => 'Active';
+
+  @override
+  String get mgsStatusTrial => 'Trial';
+
+  @override
+  String get mgsStatusPaused => 'Temporarily paused';
+
+  @override
+  String get mgsStatusMoved => 'Moved away';
+
+  @override
+  String get mgsKindRegular => 'Regular';
+
+  @override
+  String get mgsKindMakeup => 'Make-up';
+
+  @override
+  String get mgsKindTrial => 'Trial';
+
+  @override
+  String get mgsKindGroup => 'Group lesson';
+
+  @override
+  String get mgsOutcomeHeld => 'Held';
+
+  @override
+  String get mgsOutcomeStudentApology => 'Student apologised';
+
+  @override
+  String get mgsOutcomeTeacherApology => 'Teacher apologised';
+
+  @override
+  String get mgsOutcomeStudentNoShow => 'Student absent';
+
+  @override
+  String get mgsOutcomeTeacherNoShow => 'Teacher absent';
+
+  @override
+  String get mgsOutcomeAdminCancelled => 'Cancelled';
+
+  @override
+  String get mgsOutcomeRescheduled => 'Moved';
+
+  @override
+  String get mgsOutcomeSuspended => 'Paused';
+
+  @override
+  String get mgsWeekdayD6 => 'Saturday';
+
+  @override
+  String get mgsWeekdayD7 => 'Sunday';
+
+  @override
+  String get mgsWeekdayD1 => 'Monday';
+
+  @override
+  String get mgsWeekdayD2 => 'Tuesday';
+
+  @override
+  String get mgsWeekdayD3 => 'Wednesday';
+
+  @override
+  String get mgsWeekdayD4 => 'Thursday';
+
+  @override
+  String get mgsWeekdayD5 => 'Friday';
+
+  @override
+  String get mgsWeekdayShortD6 => 'Sat';
+
+  @override
+  String get mgsWeekdayShortD7 => 'Sun';
+
+  @override
+  String get mgsWeekdayShortD1 => 'Mon';
+
+  @override
+  String get mgsWeekdayShortD2 => 'Tue';
+
+  @override
+  String get mgsWeekdayShortD3 => 'Wed';
+
+  @override
+  String get mgsWeekdayShortD4 => 'Thu';
+
+  @override
+  String get mgsWeekdayShortD5 => 'Fri';
+
+  @override
+  String get mgsZoneCairo => 'Cairo';
+
+  @override
+  String get mgsZoneDubai => 'UAE';
+
+  @override
+  String get mgsZoneRiyadh => 'Saudi Arabia';
+
+  @override
+  String get mgsZoneQatar => 'Qatar';
+
+  @override
+  String get mgsZoneLondon => 'UK';
+
+  @override
+  String get mgsZoneNewYork => 'US Eastern';
+
+  @override
+  String get mgsZoneChicago => 'US Central';
+
+  @override
+  String get mgsZoneLosAngeles => 'US Pacific';
+
+  @override
+  String mgsLessonsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lessons',
+      one: '1 lesson',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mgsStudentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count students',
+      one: '1 student',
+    );
+    return '$_temp0';
+  }
 }

@@ -14946,6 +14946,1884 @@ abstract class L10n {
   /// In en, this message translates to:
   /// **'Enter a valid date.'**
   String get pfValid;
+
+  /// No description provided for @mgsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get mgsTitle;
+
+  /// No description provided for @mgsRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a date'**
+  String get mgsRange;
+
+  /// No description provided for @mgsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get mgsToday;
+
+  /// No description provided for @mgsPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get mgsPrevious;
+
+  /// No description provided for @mgsNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get mgsNext;
+
+  /// No description provided for @mgsDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get mgsDate;
+
+  /// No description provided for @mgsViewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get mgsViewLabel;
+
+  /// No description provided for @mgsTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get mgsTeacher;
+
+  /// No description provided for @mgsNoTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher matches these filters.'**
+  String get mgsNoTeachers;
+
+  /// No description provided for @mgsNoTeachersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear a filter to see the others.'**
+  String get mgsNoTeachersHint;
+
+  /// No description provided for @mgsFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get mgsFilters;
+
+  /// No description provided for @mgsMoreFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'More filters'**
+  String get mgsMoreFilters;
+
+  /// No description provided for @mgsWeekStartsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Week starts on'**
+  String get mgsWeekStartsOn;
+
+  /// No description provided for @mgsClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get mgsClearAll;
+
+  /// No description provided for @mgsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get mgsSearch;
+
+  /// No description provided for @mgsNoOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to choose'**
+  String get mgsNoOptions;
+
+  /// No description provided for @mgsFTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get mgsFTeacher;
+
+  /// No description provided for @mgsFCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get mgsFCategory;
+
+  /// No description provided for @mgsFSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor'**
+  String get mgsFSupervisor;
+
+  /// No description provided for @mgsFStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get mgsFStudent;
+
+  /// No description provided for @mgsFStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get mgsFStatus;
+
+  /// No description provided for @mgsFKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson type'**
+  String get mgsFKind;
+
+  /// No description provided for @mgsFDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get mgsFDays;
+
+  /// No description provided for @mgsFHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get mgsFHours;
+
+  /// No description provided for @mgsFUtilization.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift used'**
+  String get mgsFUtilization;
+
+  /// No description provided for @mgsFEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty time'**
+  String get mgsFEmpty;
+
+  /// No description provided for @mgsNoSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor'**
+  String get mgsNoSupervisor;
+
+  /// No description provided for @mgsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get mgsFrom;
+
+  /// No description provided for @mgsTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get mgsTo;
+
+  /// No description provided for @mgsAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any'**
+  String get mgsAny;
+
+  /// No description provided for @mgsEmptyAtLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {h} h empty'**
+  String mgsEmptyAtLeast(String h);
+
+  /// No description provided for @mgsOnlyMatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Only teachers with matching lessons'**
+  String get mgsOnlyMatching;
+
+  /// No description provided for @mgsLt50.
+  ///
+  /// In en, this message translates to:
+  /// **'Under 50%'**
+  String get mgsLt50;
+
+  /// No description provided for @mgsTo80.
+  ///
+  /// In en, this message translates to:
+  /// **'50–80%'**
+  String get mgsTo80;
+
+  /// No description provided for @mgsGte80.
+  ///
+  /// In en, this message translates to:
+  /// **'80% or more'**
+  String get mgsGte80;
+
+  /// No description provided for @mgsMineDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing your students. Clear the supervisor filter to see everyone\'s.'**
+  String get mgsMineDefault;
+
+  /// No description provided for @mgsStatsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Figures for this view'**
+  String get mgsStatsLabel;
+
+  /// No description provided for @mgsTeachingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked hours'**
+  String get mgsTeachingHours;
+
+  /// No description provided for @mgsHeldSoFar.
+  ///
+  /// In en, this message translates to:
+  /// **'{h} held'**
+  String mgsHeldSoFar(String h);
+
+  /// No description provided for @mgsStudents.
+  ///
+  /// In en, this message translates to:
+  /// **'Students'**
+  String get mgsStudents;
+
+  /// No description provided for @mgsStudentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'+{trial} trial · {paused} paused'**
+  String mgsStudentsHint(String trial, String paused);
+
+  /// No description provided for @mgsTrialCount.
+  ///
+  /// In en, this message translates to:
+  /// **'+{n} trial'**
+  String mgsTrialCount(String n);
+
+  /// No description provided for @mgsPausedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} paused'**
+  String mgsPausedCount(String n);
+
+  /// No description provided for @mgsUtilization.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift used'**
+  String get mgsUtilization;
+
+  /// No description provided for @mgsUtilizationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{booked} of {base} shift hours'**
+  String mgsUtilizationHint(String booked, String base);
+
+  /// No description provided for @mgsEmptyHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty in shift'**
+  String get mgsEmptyHours;
+
+  /// No description provided for @mgsOutsideHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside the shift'**
+  String get mgsOutsideHours;
+
+  /// No description provided for @mgsLeaveHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get mgsLeaveHours;
+
+  /// No description provided for @mgsPausedHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get mgsPausedHours;
+
+  /// No description provided for @mgsFreeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Free (hourly)'**
+  String get mgsFreeHours;
+
+  /// No description provided for @mgsCapacityNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift, empty and leave count every lesson of the teachers shown; booked hours and students count only the matching lessons.'**
+  String get mgsCapacityNote;
+
+  /// No description provided for @mgsByTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Figures by teacher'**
+  String get mgsByTeacher;
+
+  /// No description provided for @mgsHoursPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Period'**
+  String get mgsHoursPeriod;
+
+  /// No description provided for @mgsColTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'All teachers'**
+  String get mgsColTotal;
+
+  /// No description provided for @mgsColShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get mgsColShift;
+
+  /// No description provided for @mgsColBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get mgsColBooked;
+
+  /// No description provided for @mgsColUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get mgsColUsed;
+
+  /// No description provided for @mgsColRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get mgsColRemaining;
+
+  /// No description provided for @mgsColOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside'**
+  String get mgsColOutside;
+
+  /// No description provided for @mgsColLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get mgsColLeave;
+
+  /// No description provided for @mgsHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{h} h'**
+  String mgsHours(String h);
+
+  /// No description provided for @mgsDash.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get mgsDash;
+
+  /// No description provided for @mgsViewStudents.
+  ///
+  /// In en, this message translates to:
+  /// **'Students'**
+  String get mgsViewStudents;
+
+  /// No description provided for @mgsSearchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search teacher, student or family'**
+  String get mgsSearchPlaceholder;
+
+  /// No description provided for @mgsSearchTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get mgsSearchTeacher;
+
+  /// No description provided for @mgsSearchStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get mgsSearchStudent;
+
+  /// No description provided for @mgsSearchFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get mgsSearchFamily;
+
+  /// No description provided for @mgsSearchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No match'**
+  String get mgsSearchNone;
+
+  /// No description provided for @mgsSavedViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved filters'**
+  String get mgsSavedViews;
+
+  /// No description provided for @mgsSavedViewsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the current filter under a name and come back to it in one tap.'**
+  String get mgsSavedViewsHint;
+
+  /// No description provided for @mgsShowAllN.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {n}'**
+  String mgsShowAllN(String n);
+
+  /// No description provided for @mgsWeekDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days of the week'**
+  String get mgsWeekDays;
+
+  /// No description provided for @mgsShowFewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get mgsShowFewer;
+
+  /// No description provided for @mgsViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone, today'**
+  String get mgsViewAll;
+
+  /// No description provided for @mgsViewMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My students today'**
+  String get mgsViewMine;
+
+  /// No description provided for @mgsViewSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save filter'**
+  String get mgsViewSave;
+
+  /// No description provided for @mgsViewDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete saved filter'**
+  String get mgsViewDelete;
+
+  /// No description provided for @mgsViewNamePlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this filter'**
+  String get mgsViewNamePlaceholder;
+
+  /// No description provided for @mgsFiltersButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get mgsFiltersButton;
+
+  /// No description provided for @mgsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get mgsDone;
+
+  /// No description provided for @mgsGroupLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Group lesson'**
+  String get mgsGroupLesson;
+
+  /// No description provided for @mgsLegendGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group or course lesson (one block for all its students)'**
+  String get mgsLegendGroup;
+
+  /// No description provided for @mgsStudentClash.
+  ///
+  /// In en, this message translates to:
+  /// **'A student of this group has another lesson at the same time.'**
+  String get mgsStudentClash;
+
+  /// No description provided for @mgsAvailableSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Available, no student'**
+  String get mgsAvailableSlot;
+
+  /// No description provided for @mgsOnLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'On leave'**
+  String get mgsOnLeave;
+
+  /// No description provided for @mgsNoLessonsDay.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons'**
+  String get mgsNoLessonsDay;
+
+  /// No description provided for @mgsDayTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons: {lessons}, empty: {empty}'**
+  String mgsDayTotals(String lessons, String empty);
+
+  /// No description provided for @mgsAllTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'All teachers'**
+  String get mgsAllTeachers;
+
+  /// No description provided for @mgsLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Legend'**
+  String get mgsLegend;
+
+  /// No description provided for @mgsLegendButton.
+  ///
+  /// In en, this message translates to:
+  /// **'What the shapes mean'**
+  String get mgsLegendButton;
+
+  /// No description provided for @mgsLegendLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get mgsLegendLessons;
+
+  /// No description provided for @mgsLegendLane.
+  ///
+  /// In en, this message translates to:
+  /// **'A teacher\'s day'**
+  String get mgsLegendLane;
+
+  /// No description provided for @mgsScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get mgsScheduled;
+
+  /// No description provided for @mgsPastLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Already over'**
+  String get mgsPastLesson;
+
+  /// No description provided for @mgsNotHappening.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved away or called off'**
+  String get mgsNotHappening;
+
+  /// No description provided for @mgsClash.
+  ///
+  /// In en, this message translates to:
+  /// **'Two lessons at once'**
+  String get mgsClash;
+
+  /// No description provided for @mgsNeedsSubstitute.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher on leave: needs a substitute'**
+  String get mgsNeedsSubstitute;
+
+  /// No description provided for @mgsNowLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get mgsNowLine;
+
+  /// No description provided for @mgsSupervisorsLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisors'**
+  String get mgsSupervisorsLegend;
+
+  /// No description provided for @mgsSupervisorsFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisors'**
+  String get mgsSupervisorsFilter;
+
+  /// No description provided for @mgsSupervisorsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one to show only their students.'**
+  String get mgsSupervisorsHint;
+
+  /// No description provided for @mgsOffHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside working hours (no lessons expected)'**
+  String get mgsOffHours;
+
+  /// No description provided for @mgsHourlyBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'{h} h booked'**
+  String mgsHourlyBooked(String h);
+
+  /// No description provided for @mgsBookedOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{booked} of {base} h'**
+  String mgsBookedOf(String booked, String base);
+
+  /// No description provided for @mgsStatusLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get mgsStatusLegend;
+
+  /// No description provided for @mgsNoColor.
+  ///
+  /// In en, this message translates to:
+  /// **'No color yet'**
+  String get mgsNoColor;
+
+  /// No description provided for @mgsEmptySlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Available time without a student'**
+  String get mgsEmptySlot;
+
+  /// No description provided for @mgsOutsideShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside working hours'**
+  String get mgsOutsideShift;
+
+  /// No description provided for @mgsShiftBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get mgsShiftBand;
+
+  /// No description provided for @mgsWorkBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Working hours'**
+  String get mgsWorkBand;
+
+  /// No description provided for @mgsLeaveBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get mgsLeaveBand;
+
+  /// No description provided for @mgsOtherBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Other booking'**
+  String get mgsOtherBooking;
+
+  /// No description provided for @mgsBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get mgsBooked;
+
+  /// No description provided for @mgsOutsideMark.
+  ///
+  /// In en, this message translates to:
+  /// **'outside working hours'**
+  String get mgsOutsideMark;
+
+  /// No description provided for @mgsLessonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson'**
+  String get mgsLessonTitle;
+
+  /// No description provided for @mgsWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get mgsWhen;
+
+  /// No description provided for @mgsStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get mgsStudent;
+
+  /// No description provided for @mgsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get mgsStatus;
+
+  /// No description provided for @mgsOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Outcome'**
+  String get mgsOutcome;
+
+  /// No description provided for @mgsOpenStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Open student profile'**
+  String get mgsOpenStudent;
+
+  /// No description provided for @mgsAnonymousLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Another supervisor\'s student'**
+  String get mgsAnonymousLesson;
+
+  /// No description provided for @mgsMovedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to this time'**
+  String get mgsMovedHere;
+
+  /// No description provided for @mgsPaymentHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended until the family pays'**
+  String get mgsPaymentHold;
+
+  /// No description provided for @mgsClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get mgsClose;
+
+  /// No description provided for @mgsMoveThisLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Move this lesson only'**
+  String get mgsMoveThisLesson;
+
+  /// No description provided for @mgsChangeWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Change weekly times from now on'**
+  String get mgsChangeWeekly;
+
+  /// No description provided for @mgsReturning.
+  ///
+  /// In en, this message translates to:
+  /// **'Returning'**
+  String get mgsReturning;
+
+  /// No description provided for @mgsReturningNote.
+  ///
+  /// In en, this message translates to:
+  /// **'First lesson after the pause'**
+  String get mgsReturningNote;
+
+  /// No description provided for @mgsFreeWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get mgsFreeWord;
+
+  /// No description provided for @mgsFreeOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Free {h}'**
+  String mgsFreeOf(String h);
+
+  /// No description provided for @mgsNoHoursWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'No working hours set: free time can\'t be shown until they are'**
+  String get mgsNoHoursWarn;
+
+  /// No description provided for @mgsLegendFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free time inside working hours'**
+  String get mgsLegendFree;
+
+  /// No description provided for @mgsLegendClash.
+  ///
+  /// In en, this message translates to:
+  /// **'Clash (two lessons at once)'**
+  String get mgsLegendClash;
+
+  /// No description provided for @mgsLegendSubstitute.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a substitute teacher'**
+  String get mgsLegendSubstitute;
+
+  /// No description provided for @mgsLegendPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused student (back date on it)'**
+  String get mgsLegendPaused;
+
+  /// No description provided for @mgsLegendReturning.
+  ///
+  /// In en, this message translates to:
+  /// **'Returning: first lesson after a pause'**
+  String get mgsLegendReturning;
+
+  /// No description provided for @mgsLegendTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial lesson (dashed edge)'**
+  String get mgsLegendTrial;
+
+  /// No description provided for @mgsLegendMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up lesson'**
+  String get mgsLegendMakeup;
+
+  /// No description provided for @mgsLegendSupervisorFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled with its supervisor\'s colour'**
+  String get mgsLegendSupervisorFill;
+
+  /// No description provided for @mgsPauseStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause student'**
+  String get mgsPauseStudent;
+
+  /// No description provided for @mgsMoveTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Move trial'**
+  String get mgsMoveTrial;
+
+  /// No description provided for @mgsCancelTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel trial'**
+  String get mgsCancelTrial;
+
+  /// No description provided for @mgsCancelTrialFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the trial — {name}'**
+  String mgsCancelTrialFor(String name);
+
+  /// No description provided for @mgsCancelTrialReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get mgsCancelTrialReason;
+
+  /// No description provided for @mgsCancelTrialSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the trial'**
+  String get mgsCancelTrialSubmit;
+
+  /// No description provided for @mgsReadOnlyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You can view this lesson. Changes belong to the student\'s supervisor and the Teachers department.'**
+  String get mgsReadOnlyNote;
+
+  /// No description provided for @mgsPauseStudentFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause student: {name}'**
+  String mgsPauseStudentFor(String name);
+
+  /// No description provided for @mgsPauseFromDate.
+  ///
+  /// In en, this message translates to:
+  /// **'From date'**
+  String get mgsPauseFromDate;
+
+  /// No description provided for @mgsPauseReturnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Return date (first day back)'**
+  String get mgsPauseReturnDate;
+
+  /// No description provided for @mgsPauseNoteOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get mgsPauseNoteOptional;
+
+  /// No description provided for @mgsPauseReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get mgsPauseReasonLabel;
+
+  /// No description provided for @mgsPauseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons from the start date up to the return date are paused. The first lesson on or after the return date is marked Returning.'**
+  String get mgsPauseHint;
+
+  /// No description provided for @mgsPauseSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get mgsPauseSubmit;
+
+  /// No description provided for @mgsReturnNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Return now'**
+  String get mgsReturnNow;
+
+  /// No description provided for @mgsReturnNowFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Return now: {name}'**
+  String mgsReturnNowFor(String name);
+
+  /// No description provided for @mgsReturnNowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The pause ends today and the paused lessons from today on are put back. This is recorded in the audit log.'**
+  String get mgsReturnNowHint;
+
+  /// No description provided for @mgsReturnNowSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Return now'**
+  String get mgsReturnNowSubmit;
+
+  /// No description provided for @mgsBackOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {date}'**
+  String mgsBackOn(String date);
+
+  /// No description provided for @mgsPausedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused until {date}'**
+  String mgsPausedNow(String date);
+
+  /// No description provided for @mgsPausedUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused until {date}'**
+  String mgsPausedUntil(String date);
+
+  /// No description provided for @mgsPausedNoReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get mgsPausedNoReturn;
+
+  /// No description provided for @mgsPauseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get mgsPauseLabel;
+
+  /// No description provided for @mgsPauseNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause note'**
+  String get mgsPauseNote;
+
+  /// No description provided for @mgsFindButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Find free teacher'**
+  String get mgsFindButton;
+
+  /// No description provided for @mgsFindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a free teacher'**
+  String get mgsFindTitle;
+
+  /// No description provided for @mgsFindDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get mgsFindDays;
+
+  /// No description provided for @mgsFindStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start time'**
+  String get mgsFindStart;
+
+  /// No description provided for @mgsFindLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson length (minutes)'**
+  String get mgsFindLength;
+
+  /// No description provided for @mgsFindMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String mgsFindMinutes(String n);
+
+  /// No description provided for @mgsFindGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Find teachers'**
+  String get mgsFindGo;
+
+  /// No description provided for @mgsFindAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Free on all the chosen days'**
+  String get mgsFindAll;
+
+  /// No description provided for @mgsFindSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Free on some of the days'**
+  String get mgsFindSome;
+
+  /// No description provided for @mgsFindNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher is free at that time on any of those days.'**
+  String get mgsFindNone;
+
+  /// No description provided for @mgsFindNoneAll.
+  ///
+  /// In en, this message translates to:
+  /// **'No teacher is free on all the days.'**
+  String get mgsFindNoneAll;
+
+  /// No description provided for @mgsFindLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'On leave: {days}'**
+  String mgsFindLeave(String days);
+
+  /// No description provided for @mgsFindBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Not free: {days}'**
+  String mgsFindBusy(String days);
+
+  /// No description provided for @mgsFindMost.
+  ///
+  /// In en, this message translates to:
+  /// **'free {n} of {total} times'**
+  String mgsFindMost(String n, String total);
+
+  /// No description provided for @mgsFindOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open calendar'**
+  String get mgsFindOpen;
+
+  /// No description provided for @mgsFindWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Every week for the next {weeks} weeks, from {from}. Free means inside working hours with no lesson or pause over the time; leave is only noted.'**
+  String mgsFindWindow(String weeks, String from);
+
+  /// No description provided for @mgsOpenDesk.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Teachers\' schedules'**
+  String get mgsOpenDesk;
+
+  /// No description provided for @mgsOpenLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the lesson'**
+  String get mgsOpenLesson;
+
+  /// No description provided for @mgsReviewLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the lesson'**
+  String get mgsReviewLesson;
+
+  /// No description provided for @mgsReviewLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the lessons'**
+  String get mgsReviewLessons;
+
+  /// No description provided for @mgsChangeTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Teachers\' schedules'**
+  String get mgsChangeTeacher;
+
+  /// No description provided for @mgsChangeTeacherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In the Teachers\' schedules desk, where a student\'s teacher is changed'**
+  String get mgsChangeTeacherHint;
+
+  /// No description provided for @mgsOpenWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this week'**
+  String get mgsOpenWeek;
+
+  /// No description provided for @mgsWithoutTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} without a teacher'**
+  String mgsWithoutTeacher(String n);
+
+  /// No description provided for @mgsOutsideDays.
+  ///
+  /// In en, this message translates to:
+  /// **'After hours, {n} days'**
+  String mgsOutsideDays(String n);
+
+  /// No description provided for @mgsNoColorLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked, supervisor has no colour'**
+  String get mgsNoColorLesson;
+
+  /// No description provided for @mgsHeatLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less free time'**
+  String get mgsHeatLess;
+
+  /// No description provided for @mgsHeatMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More free time'**
+  String get mgsHeatMore;
+
+  /// No description provided for @mgsShowOnGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on the schedule'**
+  String get mgsShowOnGrid;
+
+  /// No description provided for @mgsAttnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your attention'**
+  String get mgsAttnTitle;
+
+  /// No description provided for @mgsAttnNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needs you here'**
+  String get mgsAttnNone;
+
+  /// No description provided for @mgsAttnNoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Two lessons at once, a teacher on leave with lessons, a lesson suspended for payment or booked outside working hours will appear here.'**
+  String get mgsAttnNoneHint;
+
+  /// No description provided for @mgsAttnFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide what needs attention'**
+  String get mgsAttnFold;
+
+  /// No description provided for @mgsAttnOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Show what needs attention'**
+  String get mgsAttnOpen;
+
+  /// No description provided for @mgsAttnConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'{teacher} has two lessons at {time}: {a} and {b}.'**
+  String mgsAttnConflict(String teacher, String time, String a, String b);
+
+  /// No description provided for @mgsAttnConflictMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{teacher} has {n} lessons at once from {time}.'**
+  String mgsAttnConflictMany(String teacher, String n, String time);
+
+  /// No description provided for @mgsAttnStudentClash.
+  ///
+  /// In en, this message translates to:
+  /// **'A student of {group} (with {teacher}, {time}) has another lesson at the same time.'**
+  String mgsAttnStudentClash(String group, String teacher, String time);
+
+  /// No description provided for @mgsAttnAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'{teacher} is on leave with {n} that need a substitute, the first at {time}.'**
+  String mgsAttnAbsent(String teacher, String n, String time);
+
+  /// No description provided for @mgsAttnPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'The lesson of {student} with {teacher} at {time} is suspended until the family pays.'**
+  String mgsAttnPayment(String student, String teacher, String time);
+
+  /// No description provided for @mgsAttnConflictAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{teacher} has two lessons at {time}, one with another supervisor\'s student.'**
+  String mgsAttnConflictAt(String teacher, String time);
+
+  /// No description provided for @mgsAttnMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a week or a day to see clashes, teachers on leave with lessons and payment holds.'**
+  String get mgsAttnMonth;
+
+  /// No description provided for @mgsEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier hours'**
+  String get mgsEarlier;
+
+  /// No description provided for @mgsLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later hours'**
+  String get mgsLater;
+
+  /// No description provided for @mgsPastLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {n} already over'**
+  String mgsPastLessons(String n);
+
+  /// No description provided for @mgsAttnOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'{teacher} has {n} outside working hours, the first at {time}.'**
+  String mgsAttnOutside(String teacher, String n, String time);
+
+  /// No description provided for @mgsAttnOutsideOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{teacher} has a lesson outside working hours at {time}.'**
+  String mgsAttnOutsideOne(String teacher, String time);
+
+  /// No description provided for @mgsAttnAbsentOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{teacher} is on leave with a lesson at {time} that needs a substitute.'**
+  String mgsAttnAbsentOne(String teacher, String time);
+
+  /// No description provided for @mgsOfHours.
+  ///
+  /// In en, this message translates to:
+  /// **'/ {base} h'**
+  String mgsOfHours(String base);
+
+  /// No description provided for @mgsNoWorkingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'No working hours'**
+  String get mgsNoWorkingHours;
+
+  /// No description provided for @mgsMarkConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Clash'**
+  String get mgsMarkConflict;
+
+  /// No description provided for @mgsMarkAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get mgsMarkAbsent;
+
+  /// No description provided for @mgsMarkPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'On hold'**
+  String get mgsMarkPayment;
+
+  /// No description provided for @mgsMarkOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'After hours'**
+  String get mgsMarkOutside;
+
+  /// No description provided for @mgsTodayMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get mgsTodayMark;
+
+  /// No description provided for @mgsBoardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Day board: teachers by time'**
+  String get mgsBoardLabel;
+
+  /// No description provided for @mgsBoardTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Board tools'**
+  String get mgsBoardTools;
+
+  /// No description provided for @mgsBoardCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get mgsBoardCorner;
+
+  /// No description provided for @mgsBoardCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get mgsBoardCount;
+
+  /// No description provided for @mgsBoardCountAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons at {time}: {n}'**
+  String mgsBoardCountAt(String time, String n);
+
+  /// No description provided for @mgsBoardCountNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons at {time}'**
+  String mgsBoardCountNone(String time);
+
+  /// No description provided for @mgsBoardCountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons at {time}'**
+  String mgsBoardCountTitle(String time);
+
+  /// No description provided for @mgsHideEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide teachers with no lessons'**
+  String get mgsHideEmpty;
+
+  /// No description provided for @mgsHideEmptyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide empty'**
+  String get mgsHideEmptyShort;
+
+  /// No description provided for @mgsZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get mgsZoom;
+
+  /// No description provided for @mgsZoomCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get mgsZoomCompact;
+
+  /// No description provided for @mgsZoomDetailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed'**
+  String get mgsZoomDetailed;
+
+  /// No description provided for @mgsDaySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Day summary'**
+  String get mgsDaySummary;
+
+  /// No description provided for @mgsSummaryTitleDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day summary'**
+  String get mgsSummaryTitleDay;
+
+  /// No description provided for @mgsSummaryTitleRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary of the range'**
+  String get mgsSummaryTitleRange;
+
+  /// No description provided for @mgsSumLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get mgsSumLessons;
+
+  /// No description provided for @mgsSumHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled hours'**
+  String get mgsSumHours;
+
+  /// No description provided for @mgsSumDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours actually given'**
+  String get mgsSumDelivered;
+
+  /// No description provided for @mgsSumDeliveredHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled hours less apologies, absences and cancellations.'**
+  String get mgsSumDeliveredHint;
+
+  /// No description provided for @mgsSumHoursUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} h'**
+  String mgsSumHoursUnit(String n);
+
+  /// No description provided for @mgsSumStates.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons by state'**
+  String get mgsSumStates;
+
+  /// No description provided for @mgsSumStateActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get mgsSumStateActive;
+
+  /// No description provided for @mgsSumMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'of them make-up'**
+  String get mgsSumMakeup;
+
+  /// No description provided for @mgsSumHeldBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused or moved away, not counted above: {n}'**
+  String mgsSumHeldBack(String n);
+
+  /// No description provided for @mgsSumSupervisors.
+  ///
+  /// In en, this message translates to:
+  /// **'By supervisor'**
+  String get mgsSumSupervisors;
+
+  /// No description provided for @mgsSumTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'By teacher'**
+  String get mgsSumTeachers;
+
+  /// No description provided for @mgsSumNoSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor'**
+  String get mgsSumNoSupervisor;
+
+  /// No description provided for @mgsSumShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all ({n})'**
+  String mgsSumShowAll(String n);
+
+  /// No description provided for @mgsSumShowLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get mgsSumShowLess;
+
+  /// No description provided for @mgsSumBusiestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest first'**
+  String get mgsSumBusiestFirst;
+
+  /// No description provided for @mgsSumMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Also today'**
+  String get mgsSumMore;
+
+  /// No description provided for @mgsSumPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest half hour'**
+  String get mgsSumPeak;
+
+  /// No description provided for @mgsSumPeakValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}, {n} at once'**
+  String mgsSumPeakValue(String time, String n);
+
+  /// No description provided for @mgsSumWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Teachers working'**
+  String get mgsSumWorking;
+
+  /// No description provided for @mgsSumWorkingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} working, {idle} with no lesson'**
+  String mgsSumWorkingValue(String n, String idle);
+
+  /// No description provided for @mgsSumPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons so far'**
+  String get mgsSumPassed;
+
+  /// No description provided for @mgsSumPassedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} over, {left} still to come'**
+  String mgsSumPassedValue(String done, String left);
+
+  /// No description provided for @mgsSumEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons in this view.'**
+  String get mgsSumEmpty;
+
+  /// No description provided for @mgsSumScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows the day and the filters on the page.'**
+  String get mgsSumScope;
+
+  /// No description provided for @mgsZoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get mgsZoneLabel;
+
+  /// No description provided for @mgsZoneDisplayOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Display only: lessons do not move'**
+  String get mgsZoneDisplayOnly;
+
+  /// No description provided for @mgsNowAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Now, {time}'**
+  String mgsNowAt(String time);
+
+  /// No description provided for @mgsAtCairo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cairo time'**
+  String get mgsAtCairo;
+
+  /// No description provided for @mgsInZone.
+  ///
+  /// In en, this message translates to:
+  /// **'In {zone}'**
+  String mgsInZone(String zone);
+
+  /// No description provided for @mgsDayStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Days of the week'**
+  String get mgsDayStrip;
+
+  /// No description provided for @mgsViewDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get mgsViewDay;
+
+  /// No description provided for @mgsViewWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get mgsViewWeek;
+
+  /// No description provided for @mgsViewMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get mgsViewMonth;
+
+  /// No description provided for @mgsGroupFullShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-time'**
+  String get mgsGroupFullShift;
+
+  /// No description provided for @mgsGroupPartShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Part-time'**
+  String get mgsGroupPartShift;
+
+  /// No description provided for @mgsGroupHourly.
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly'**
+  String get mgsGroupHourly;
+
+  /// No description provided for @mgsGroupUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'No working hours set'**
+  String get mgsGroupUnset;
+
+  /// No description provided for @mgsCategoryFullShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Full shift'**
+  String get mgsCategoryFullShift;
+
+  /// No description provided for @mgsCategoryPartShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Part shift'**
+  String get mgsCategoryPartShift;
+
+  /// No description provided for @mgsCategoryHourly.
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly'**
+  String get mgsCategoryHourly;
+
+  /// No description provided for @mgsCategoryUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get mgsCategoryUnset;
+
+  /// No description provided for @mgsStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get mgsStatusActive;
+
+  /// No description provided for @mgsStatusTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial'**
+  String get mgsStatusTrial;
+
+  /// No description provided for @mgsStatusPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily paused'**
+  String get mgsStatusPaused;
+
+  /// No description provided for @mgsStatusMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved away'**
+  String get mgsStatusMoved;
+
+  /// No description provided for @mgsKindRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get mgsKindRegular;
+
+  /// No description provided for @mgsKindMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up'**
+  String get mgsKindMakeup;
+
+  /// No description provided for @mgsKindTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial'**
+  String get mgsKindTrial;
+
+  /// No description provided for @mgsKindGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group lesson'**
+  String get mgsKindGroup;
+
+  /// No description provided for @mgsOutcomeHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get mgsOutcomeHeld;
+
+  /// No description provided for @mgsOutcomeStudentApology.
+  ///
+  /// In en, this message translates to:
+  /// **'Student apologised'**
+  String get mgsOutcomeStudentApology;
+
+  /// No description provided for @mgsOutcomeTeacherApology.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher apologised'**
+  String get mgsOutcomeTeacherApology;
+
+  /// No description provided for @mgsOutcomeStudentNoShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Student absent'**
+  String get mgsOutcomeStudentNoShow;
+
+  /// No description provided for @mgsOutcomeTeacherNoShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher absent'**
+  String get mgsOutcomeTeacherNoShow;
+
+  /// No description provided for @mgsOutcomeAdminCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get mgsOutcomeAdminCancelled;
+
+  /// No description provided for @mgsOutcomeRescheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved'**
+  String get mgsOutcomeRescheduled;
+
+  /// No description provided for @mgsOutcomeSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get mgsOutcomeSuspended;
+
+  /// No description provided for @mgsWeekdayD6.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturday'**
+  String get mgsWeekdayD6;
+
+  /// No description provided for @mgsWeekdayD7.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunday'**
+  String get mgsWeekdayD7;
+
+  /// No description provided for @mgsWeekdayD1.
+  ///
+  /// In en, this message translates to:
+  /// **'Monday'**
+  String get mgsWeekdayD1;
+
+  /// No description provided for @mgsWeekdayD2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday'**
+  String get mgsWeekdayD2;
+
+  /// No description provided for @mgsWeekdayD3.
+  ///
+  /// In en, this message translates to:
+  /// **'Wednesday'**
+  String get mgsWeekdayD3;
+
+  /// No description provided for @mgsWeekdayD4.
+  ///
+  /// In en, this message translates to:
+  /// **'Thursday'**
+  String get mgsWeekdayD4;
+
+  /// No description provided for @mgsWeekdayD5.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get mgsWeekdayD5;
+
+  /// No description provided for @mgsWeekdayShortD6.
+  ///
+  /// In en, this message translates to:
+  /// **'Sat'**
+  String get mgsWeekdayShortD6;
+
+  /// No description provided for @mgsWeekdayShortD7.
+  ///
+  /// In en, this message translates to:
+  /// **'Sun'**
+  String get mgsWeekdayShortD7;
+
+  /// No description provided for @mgsWeekdayShortD1.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon'**
+  String get mgsWeekdayShortD1;
+
+  /// No description provided for @mgsWeekdayShortD2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tue'**
+  String get mgsWeekdayShortD2;
+
+  /// No description provided for @mgsWeekdayShortD3.
+  ///
+  /// In en, this message translates to:
+  /// **'Wed'**
+  String get mgsWeekdayShortD3;
+
+  /// No description provided for @mgsWeekdayShortD4.
+  ///
+  /// In en, this message translates to:
+  /// **'Thu'**
+  String get mgsWeekdayShortD4;
+
+  /// No description provided for @mgsWeekdayShortD5.
+  ///
+  /// In en, this message translates to:
+  /// **'Fri'**
+  String get mgsWeekdayShortD5;
+
+  /// No description provided for @mgsZoneCairo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cairo'**
+  String get mgsZoneCairo;
+
+  /// No description provided for @mgsZoneDubai.
+  ///
+  /// In en, this message translates to:
+  /// **'UAE'**
+  String get mgsZoneDubai;
+
+  /// No description provided for @mgsZoneRiyadh.
+  ///
+  /// In en, this message translates to:
+  /// **'Saudi Arabia'**
+  String get mgsZoneRiyadh;
+
+  /// No description provided for @mgsZoneQatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Qatar'**
+  String get mgsZoneQatar;
+
+  /// No description provided for @mgsZoneLondon.
+  ///
+  /// In en, this message translates to:
+  /// **'UK'**
+  String get mgsZoneLondon;
+
+  /// No description provided for @mgsZoneNewYork.
+  ///
+  /// In en, this message translates to:
+  /// **'US Eastern'**
+  String get mgsZoneNewYork;
+
+  /// No description provided for @mgsZoneChicago.
+  ///
+  /// In en, this message translates to:
+  /// **'US Central'**
+  String get mgsZoneChicago;
+
+  /// No description provided for @mgsZoneLosAngeles.
+  ///
+  /// In en, this message translates to:
+  /// **'US Pacific'**
+  String get mgsZoneLosAngeles;
+
+  /// No description provided for @mgsLessonsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 lesson} other{{count} lessons}}'**
+  String mgsLessonsCount(int count);
+
+  /// No description provided for @mgsStudentsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 student} other{{count} students}}'**
+  String mgsStudentsCount(int count);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
