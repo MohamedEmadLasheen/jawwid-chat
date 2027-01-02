@@ -100,6 +100,12 @@ class _FrozenGridState extends State<FrozenGrid> {
       itemBuilder: (context, i) => RepaintBoundary(key: ValueKey(rows[i].key ?? i), child: SizedBox(height: rows[i].height, child: heads ? rows[i].head : rows[i].track)),
     );
 
+    // A phone with large text and the tools open can leave the grid less room than its own top rows: draw nothing rather
+    // than overflow (the tools fold away, or scroll, to give it back).
+    return LayoutBuilder(builder: (context, box) => box.maxHeight < _topHeight + 1 ? const SizedBox.shrink() : _frame(context, rows, theme, list));
+  }
+
+  Widget _frame(BuildContext context, List<FrozenRow> rows, ThemeData theme, Widget Function(bool) list) {
     return Row(
       children: [
         SizedBox(

@@ -5078,5 +5078,8 @@
   "svmReasonNewOrMoved": "لا يمكن معرفة إن كان جديدًا أو منقولًا من النظام القديم",
   "svmReasonStripe": "خصم بطاقة بدون طالب مرتبط",
   "svmRecordedSupervisor": "المشرفة المسجلة: {name}",
-  "acNotAvailable": "هذا غير متاح لك."
+  "acNotAvailable": "هذا غير متاح لك.",
+  "mgsHeaderFold": "إخفاء أدوات الجدول",
+  "mgsHeaderOpen": "عرض أدوات الجدول",
+  "mgsSearchClear": "مسح البحث"
 }

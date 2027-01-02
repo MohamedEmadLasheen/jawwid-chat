@@ -13227,4 +13227,13 @@ class L10nAr extends L10n {
 
   @override
   String get acNotAvailable => 'هذا غير متاح لك.';
+
+  @override
+  String get mgsHeaderFold => 'إخفاء أدوات الجدول';
+
+  @override
+  String get mgsHeaderOpen => 'عرض أدوات الجدول';
+
+  @override
+  String get mgsSearchClear => 'مسح البحث';
 }

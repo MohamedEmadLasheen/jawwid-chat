@@ -10712,5 +10712,8 @@
   "acNotAvailable": "This is not available to you.",
   "@acNotAvailable": {
     "description": "Academy tab / supervisor month (management): acNotAvailable"
-  }
+  },
+  "mgsHeaderFold": "Hide the schedule controls",
+  "mgsHeaderOpen": "Show the schedule controls",
+  "mgsSearchClear": "Clear the search"
 }

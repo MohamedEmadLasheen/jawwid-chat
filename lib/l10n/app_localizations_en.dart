@@ -12957,4 +12957,13 @@ class L10nEn extends L10n {
 
   @override
   String get acNotAvailable => 'This is not available to you.';
+
+  @override
+  String get mgsHeaderFold => 'Hide the schedule controls';
+
+  @override
+  String get mgsHeaderOpen => 'Show the schedule controls';
+
+  @override
+  String get mgsSearchClear => 'Clear the search';
 }
