@@ -9962,4 +9962,227 @@ class L10nAr extends L10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get mgaMove => 'نقل هذه الحصة فقط';
+
+  @override
+  String mgaMoveTitle(String name) {
+    return 'نقل: $name';
+  }
+
+  @override
+  String get mgaMoveHint =>
+      'تنتقل هذه الحصة وحدها وتبقى المواعيد الأسبوعية. ليس اعتذارًا ولا يُحتسب على أحد.';
+
+  @override
+  String get mgaMoveSave => 'نقل الحصة';
+
+  @override
+  String mgaMoveSummary(String from, String to) {
+    return '$from ← $to';
+  }
+
+  @override
+  String get mgaChooseTime => 'اختر وقتًا متاحًا.';
+
+  @override
+  String get mgaJustTaken =>
+      'حُجز هذا الوقت للتو. حُدّثت الأوقات المتاحة: اختر وقتًا آخر.';
+
+  @override
+  String get mgaLeaveDayNote => 'المعلم في إجازة هذا اليوم.';
+
+  @override
+  String get mgaRefusalStarted => 'بدأت هذه الحصة؛ لا يمكن نقلها الآن.';
+
+  @override
+  String get mgaRefusalNotMovable =>
+      'لا يمكن نقل هذه الحصة (مغلقة أو ملغاة أو نُقلت من قبل).';
+
+  @override
+  String get mgaRefusalFamilyMoved => 'نقلت الأسرة هذه الحصة مرة من قبل.';
+
+  @override
+  String get mgaRefusalFamilyLimit => 'استنفدت الأسرة مرات النقل لهذا الشهر.';
+
+  @override
+  String get mgaRefusalTooLate => 'الوقت قريب جدًا من بداية الحصة للنقل.';
+
+  @override
+  String get mgaCancelLesson => 'إلغاء الحصة';
+
+  @override
+  String mgaCancelTitle(String name) {
+    return 'إلغاء الحصة: $name';
+  }
+
+  @override
+  String get mgaCancelSubmit => 'إلغاء الحصة';
+
+  @override
+  String get mgaReason => 'السبب';
+
+  @override
+  String get mgaReasonRequired => 'اكتب السبب.';
+
+  @override
+  String get mgaTeacherAbsent => 'غياب المعلم';
+
+  @override
+  String mgaTeacherAbsentTitle(String name) {
+    return 'غياب المعلم: $name';
+  }
+
+  @override
+  String get mgaTeacherAbsentSubmit => 'تسجيل غياب المعلم';
+
+  @override
+  String get mgaNote => 'ملاحظة';
+
+  @override
+  String get mgaNoteRequired => 'اكتب ملاحظة.';
+
+  @override
+  String get mgaMakeup => 'حجز حصة التعويض';
+
+  @override
+  String get mgaDaysOff => 'إجازة المعلم';
+
+  @override
+  String mgaDaysOffTitle(String name) {
+    return 'إجازة: $name';
+  }
+
+  @override
+  String get mgaDaysOffNone => 'لا توجد أيام إجازة مسجلة.';
+
+  @override
+  String get mgaAddDayOff => 'إضافة يوم إجازة';
+
+  @override
+  String get mgaDayOffDay => 'اليوم';
+
+  @override
+  String get mgaDayOffReason => 'السبب (اختياري)';
+
+  @override
+  String get mgaDayOffReturn => 'العودة من الإجازة';
+
+  @override
+  String get mgaPauseStudent => 'إيقاف الطالب مؤقتًا';
+
+  @override
+  String get mgaReturnNow => 'عودة الآن';
+
+  @override
+  String mgaReturnNowTitle(String name) {
+    return 'عودة الآن: $name';
+  }
+
+  @override
+  String get mgaReturnNowHint =>
+      'ينتهي الإيقاف اليوم وتعود الحصص الموقوفة من اليوم فصاعدًا، ويُسجَّل ذلك في سجل المراجعة.';
+
+  @override
+  String get mgaMoveTrial => 'نقل الحصة التجريبية';
+
+  @override
+  String get mgaCancelTrial => 'إلغاء الحصة التجريبية';
+
+  @override
+  String mgaCancelTrialTitle(String name) {
+    return 'إلغاء الحصة التجريبية: $name';
+  }
+
+  @override
+  String get mgaCancelTrialSubmit => 'إلغاء الحصة التجريبية';
+
+  @override
+  String mgaEditTrialTitle(String name) {
+    return 'نقل الحصة التجريبية: $name';
+  }
+
+  @override
+  String mgaNowBooked(String when) {
+    return 'الموعد الحالي: $when';
+  }
+
+  @override
+  String get mgaBookTrial => 'حجز حصة تجريبية';
+
+  @override
+  String get mgaStudentName => 'اسم الطالب';
+
+  @override
+  String get mgaStudentLevel => 'المستوى (اختياري)';
+
+  @override
+  String get mgaAddStudent => 'إضافة طالب آخر';
+
+  @override
+  String get mgaRemoveStudent => 'إزالة';
+
+  @override
+  String get mgaTeacher => 'المعلم';
+
+  @override
+  String get mgaLength => 'المدة (بالدقائق)';
+
+  @override
+  String get mgaLengthHint => 'من 15 إلى 120 دقيقة.';
+
+  @override
+  String get mgaMissingStudent => 'اكتب اسم الطالب.';
+
+  @override
+  String get mgaMissingTeacher => 'اختر المعلم.';
+
+  @override
+  String get mgaMissingLength => 'اكتب مدة من 15 إلى 120 دقيقة.';
+
+  @override
+  String get mgaBook => 'احجز';
+
+  @override
+  String get mgaOtherTime => 'وقت آخر';
+
+  @override
+  String get mgaGroupStudents => 'طلاب هذه الحصة';
+
+  @override
+  String get mgaPresent => 'حاضر';
+
+  @override
+  String get mgaAbsent => 'غائب';
+
+  @override
+  String get mgaStudentsHidden => 'قائمة الطلاب غير متاحة لك.';
+
+  @override
+  String get mgaPostpone => 'تأجيل الحصة للمجموعة كلها';
+
+  @override
+  String get mgaPostponeHint => 'لا يخسر أي طالب حصة.';
+
+  @override
+  String get mgaSubstitute => 'معلم بديل';
+
+  @override
+  String get mgaSubstitutePick => 'المعلم البديل لهذه الحصة';
+
+  @override
+  String get mgaSubstituteConfirm => 'تعيين البديل';
+
+  @override
+  String get mgaSubstituteSuggested => 'مقترح: البديل الثابت للمادة.';
+
+  @override
+  String get mgaSaving => 'جارٍ الحفظ…';
+
+  @override
+  String get mgaClose => 'إغلاق';
+
+  @override
+  String get mgaNoTeachersToPick => 'لا يوجد معلمون للاختيار.';
 }
