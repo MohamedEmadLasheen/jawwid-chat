@@ -74,12 +74,14 @@ import '../features/messages/data/message_draft_repository.dart';
 import '../features/messages/data/message_marks_repository.dart';
 import '../features/messages/data/message_search_repository.dart';
 import '../features/messages/data/pending_message_store.dart';
+import '../features/messages/data/quick_reply_repository.dart';
 import '../features/messages/data/receipt_repository.dart';
 import '../features/messages/data/scheduled_message_repository.dart';
 import '../features/messages/data/typing_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/occasions/data/occasions_repository.dart';
 import '../features/presence/application/presence.dart';
+import '../features/presence/data/presence_privacy_repository.dart';
 import '../features/presence/data/presence_repository.dart';
 import '../features/profile/data/profile_photo_repository.dart';
 import '../features/rewards/data/rewards_repository.dart';
@@ -325,6 +327,8 @@ List<Override> _httpOverrides() {
     messageDraftRepositoryProvider.overrideWithValue(HttpMessageDraftRepository(client: client)),
     // PD-81: "Send later" (staff and teachers; the server refuses everyone else).
     scheduledMessageRepositoryProvider.overrideWithValue(HttpScheduledMessageRepository(client: client)),
+    quickReplyRepositoryProvider.overrideWithValue(HttpQuickReplyRepository(client: client)),
+    presencePrivacyRepositoryProvider.overrideWithValue(HttpPresencePrivacyRepository(client: client)),
     trialRepositoryProvider.overrideWithValue(
       HttpTrialRepository(client: client),
     ),

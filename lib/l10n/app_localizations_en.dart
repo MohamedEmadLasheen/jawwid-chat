@@ -6582,6 +6582,82 @@ class L10nEn extends L10n {
   String get notificationPermissionContinue => 'Continue';
 
   @override
+  String get composerModeMessage => 'Message';
+
+  @override
+  String get composerModeNote => 'Internal note';
+
+  @override
+  String get composerNoteStaffOnly => 'Team only. The family never sees this.';
+
+  @override
+  String get composerNoteHint => 'Write a note for the team';
+
+  @override
+  String get composerSpeakAsLabel => 'Sent under the name of';
+
+  @override
+  String get composerSpeakAsSelf => 'Me';
+
+  @override
+  String composerSpeakAsSupervisor(String name) {
+    return 'Supervisor $name';
+  }
+
+  @override
+  String get quickRepliesTitle => 'Quick replies';
+
+  @override
+  String get quickRepliesHint =>
+      'Ready texts. Insert puts the text in the message box; nothing is sent.';
+
+  @override
+  String get quickTeam => 'Team';
+
+  @override
+  String get quickMine => 'Mine';
+
+  @override
+  String get quickNone => 'No quick replies here yet.';
+
+  @override
+  String get quickNoMatch => 'No quick reply starts with this.';
+
+  @override
+  String get quickInsert => 'Insert';
+
+  @override
+  String get quickEdit => 'Edit';
+
+  @override
+  String get quickDelete => 'Delete';
+
+  @override
+  String get quickAdd => 'New quick reply';
+
+  @override
+  String get quickShortcut => 'Shortcut (type / then this)';
+
+  @override
+  String get quickBody => 'Text';
+
+  @override
+  String get quickSave => 'Save';
+
+  @override
+  String get quickCancel => 'Cancel';
+
+  @override
+  String get quickSaveFailed => 'Could not save the quick reply.';
+
+  @override
+  String get hideLastSeenTitle => 'Hide my last seen';
+
+  @override
+  String get hideLastSeenHint =>
+      'When on, nobody sees when you were last online, and you do not see theirs. Online stays visible.';
+
+  @override
   String get composerEmoji => 'Emoji';
 
   @override

@@ -19,7 +19,10 @@ import '../../app_lock/application/app_lock_controller.dart';
 import '../../app_lock/data/device_security_settings.dart';
 import '../../app_lock/domain/app_lock_settings.dart';
 import '../../app_lock/presentation/unlock_platform.dart';
+import '../../messages/application/staff_writing_tools.dart';
 import '../../occasions/presentation/my_birth_date_tile.dart';
+import '../../presence/data/presence_privacy_repository.dart';
+import '../../presence/presentation/presence_privacy_tile.dart';
 import '../../profile/presentation/profile_photos_section.dart';
 import '../../rewards/application/reward_feed.dart';
 import '../application/app_version.dart';
@@ -251,6 +254,9 @@ class SettingsScreen extends ConsumerWidget {
             value: ref.watch(rewardSoundProvider).value ?? false,
             onChanged: (on) => ref.read(rewardSoundProvider.notifier).set(on),
           ),
+          // PD-37: staff only -- "hide my last seen".
+          if (ref.watch(staffWritingToolsProvider) && ref.watch(presencePrivacyRepositoryProvider).isAvailable)
+            const PresencePrivacyTile(),
           // PD-23: every device this account is signed in on.
           ListTile(
             key: const ValueKey('settings-devices'),

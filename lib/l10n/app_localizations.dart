@@ -11257,6 +11257,150 @@ abstract class L10n {
   /// **'Continue'**
   String get notificationPermissionContinue;
 
+  /// Note mode switch: a message the family reads.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get composerModeMessage;
+
+  /// Note mode switch: a note only the team reads.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal note'**
+  String get composerModeNote;
+
+  /// Shown beside the note switch while writing an internal note.
+  ///
+  /// In en, this message translates to:
+  /// **'Team only. The family never sees this.'**
+  String get composerNoteStaffOnly;
+
+  /// Hint of the message box in note mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note for the team'**
+  String get composerNoteHint;
+
+  /// Label of the speak-as switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent under the name of'**
+  String get composerSpeakAsLabel;
+
+  /// Speak as: the own name (the default for every message).
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get composerSpeakAsSelf;
+
+  /// Speak as: the responsible supervisor's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor {name}'**
+  String composerSpeakAsSupervisor(String name);
+
+  /// Title of the quick replies sheet and its composer button.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick replies'**
+  String get quickRepliesTitle;
+
+  /// Hint under the quick replies title.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready texts. Insert puts the text in the message box; nothing is sent.'**
+  String get quickRepliesHint;
+
+  /// Quick replies tab: the shared library.
+  ///
+  /// In en, this message translates to:
+  /// **'Team'**
+  String get quickTeam;
+
+  /// Quick replies tab: the viewer's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Mine'**
+  String get quickMine;
+
+  /// Empty list of quick replies.
+  ///
+  /// In en, this message translates to:
+  /// **'No quick replies here yet.'**
+  String get quickNone;
+
+  /// Typing / found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No quick reply starts with this.'**
+  String get quickNoMatch;
+
+  /// Quick reply action: put the text in the message box.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
+  String get quickInsert;
+
+  /// Quick reply action.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get quickEdit;
+
+  /// Quick reply action.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get quickDelete;
+
+  /// Button that starts a new quick reply.
+  ///
+  /// In en, this message translates to:
+  /// **'New quick reply'**
+  String get quickAdd;
+
+  /// Field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut (type / then this)'**
+  String get quickShortcut;
+
+  /// Field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get quickBody;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get quickSave;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get quickCancel;
+
+  /// Fallback error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the quick reply.'**
+  String get quickSaveFailed;
+
+  /// Settings switch title (staff).
+  ///
+  /// In en, this message translates to:
+  /// **'Hide my last seen'**
+  String get hideLastSeenTitle;
+
+  /// Settings switch subtitle (staff).
+  ///
+  /// In en, this message translates to:
+  /// **'When on, nobody sees when you were last online, and you do not see theirs. Online stays visible.'**
+  String get hideLastSeenHint;
+
   /// Tooltip of the emoji button beside the message box (web only).
   ///
   /// In en, this message translates to:

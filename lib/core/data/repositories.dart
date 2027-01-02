@@ -334,7 +334,15 @@ class OutgoingMessage {
     this.stickerId,
     this.stickerCreate = false,
     this.stickerSound,
+    this.isInternal = false,
+    this.speakAsSupervisor = false,
   });
+
+  /// An internal note (`visibility: internal`): staff only, never reaches the family.
+  final bool isInternal;
+
+  /// PD-61: be shown under the responsible supervisor's name for this one message. Never with [isInternal].
+  final bool speakAsSupervisor;
 
   /// PD-90 4/4: the optional recording of a sticker being created. Uploaded like a voice note (after
   /// the picture) and sent as the second attachment.
@@ -390,6 +398,8 @@ class OutgoingMessage {
       stickerCreate: stickerCreate,
       // The picture just went up: the sound is still to come. Otherwise the sound went up.
       stickerSound: pendingAttachment != null ? stickerSound : null,
+      isInternal: isInternal,
+      speakAsSupervisor: speakAsSupervisor,
     );
   }
 }

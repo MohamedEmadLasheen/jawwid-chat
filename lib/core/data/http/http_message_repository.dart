@@ -151,6 +151,9 @@ class HttpMessageRepository implements MessageRepository, CachedMessageReads {
         // the server returns the original message rather than creating a second one.
         'clientMessageId': message.clientMessageId,
         'replyToMessageId': ?message.replyToMessageId,
+        // An internal note is staff only; speaking as the supervisor never applies to one.
+        if (message.isInternal) 'visibility': 'internal',
+        if (message.speakAsSupervisor && !message.isInternal) 'speakAs': 'supervisor',
         // PD-90: a ready sticker by id (no attachment), or one created from the single WebP.
         if (message.stickerId != null) 'sticker': {'id': message.stickerId}
         else if (message.stickerCreate) 'sticker': {'create': true},

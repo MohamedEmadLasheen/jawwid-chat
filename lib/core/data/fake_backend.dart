@@ -438,6 +438,7 @@ class FakeBackend {
       deliveryState: DeliveryState.sent,
       approvalState: approval,
       isMine: true,
+      isInternal: outgoing.isInternal,
       isSticker: outgoing.isSticker,
       stickerVideo: _stickerClip(outgoing),
     );

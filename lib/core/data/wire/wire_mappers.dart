@@ -381,6 +381,7 @@ abstract final class WireMappers {
       wallpaperUrl: _nonEmpty(viewerState?['wallpaperUrl']),
       handledByLabel: handledByLabel,
       cover: _cover(json['cover']),
+      speakAs: _speakAs(json['speakAs']),
       isMentioned: viewerState?['mention'] is Map && (viewerState!['mention']! as Map)['seen'] == false,
       requiresApproval: requiresApproval,
       // An archived conversation is read-only for this client; the backend also refuses
@@ -534,6 +535,15 @@ abstract final class WireMappers {
         return _nonEmpty(m['displayName']);
     }
     return null;
+  }
+
+  /// PD-61: `speakAs` as the server sends it, or null when absent or malformed.
+  static ConversationSpeakAs? _speakAs(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _nonEmpty(raw['supervisorId']);
+    final name = _nonEmpty(raw['supervisorName']);
+    if (id == null || name == null) return null;
+    return ConversationSpeakAs(supervisorId: id, supervisorName: name);
   }
 
   static ConversationCover? _cover(Object? raw) {

@@ -96,6 +96,15 @@ class ConversationSupervisor {
   final String name;
 }
 
+/// PD-61: the responsible supervisor this viewer may choose to be shown as, per message. Straight from the server's
+/// `speakAs`; absent means no choice is offered (the client never works it out from a role).
+class ConversationSpeakAs {
+  const ConversationSpeakAs({required this.supervisorId, required this.supervisorName});
+
+  final String supervisorId;
+  final String supervisorName;
+}
+
 /// PD-30: a family / student group locked for payment, as `GET /conversations/:id`
 /// describes it to THIS viewer (`paymentLock`). Null when nothing is locked, when
 /// enforcement is off, or from a server that predates PD-30.
@@ -259,6 +268,7 @@ class Conversation {
     this.lastAuthorName,
     this.lastFromViewer = false,
     this.summonsPending = false,
+    this.speakAs,
   });
 
   final String id;
@@ -340,6 +350,9 @@ class Conversation {
 
   /// PD-33: who covers for the away supervisor here, and until when; null when nobody.
   final ConversationCover? cover;
+
+  /// PD-61: whose name the viewer may choose to write under here (`speakAs`); null = no choice.
+  final ConversationSpeakAs? speakAs;
 
   /// PD-36: the viewer was @mentioned here and has not opened the chat since (server
   /// `viewerState.mention`, unseen). An "@" on the row until then.
@@ -490,6 +503,7 @@ class Conversation {
       lastAuthorName: lastAuthorName,
       lastFromViewer: lastFromViewer,
       summonsPending: summonsPending,
+      speakAs: speakAs,
     );
   }
 }
